@@ -33,7 +33,8 @@ COPY --from=backend-builder /app/backend/prisma/schema.prisma ./prisma/schema.pr
 COPY --from=frontend-builder /app/frontend/dist ./public
 COPY docker-entrypoint.sh /usr/local/bin/opticore-entrypoint
 
-RUN mkdir -p /app/data \
+RUN sed -i 's/\r$//' /usr/local/bin/opticore-entrypoint \
+  && mkdir -p /app/data \
   && chown -R node:node /app /usr/local/bin/opticore-entrypoint \
   && chmod 755 /usr/local/bin/opticore-entrypoint
 

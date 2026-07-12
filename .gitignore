@@ -1,0 +1,17 @@
+# Dependencies and build output
+**/node_modules/
+**/dist/
+
+# Runtime data and secrets
+**/.env
+**/.env.*
+!**/.env.example
+backend/prisma/*.db
+backend/prisma/*.db-*
+*.log
+
+# Local tooling
+.chrome-profile/
+_shots/
+.codex/
+

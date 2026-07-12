@@ -6,6 +6,7 @@
 **/.env
 **/.env.*
 !**/.env.example
+!.env.opticore.example
 backend/prisma/*.db
 backend/prisma/*.db-*
 *.log
@@ -14,4 +15,3 @@ backend/prisma/*.db-*
 .chrome-profile/
 _shots/
 .codex/
-

@@ -1,0 +1,16 @@
+.git
+.superpowers
+.agents
+.chrome-profile
+_shots
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+backend/prisma/*.db
+backend/prisma/*.db-*
+**/*.log
+pulso-infra
+legacy_v1
+assets
+docs

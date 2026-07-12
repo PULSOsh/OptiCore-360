@@ -1,0 +1,9 @@
+﻿import {Router} from 'express'; import {prisma} from '../prisma'; export const teamRouter=Router();
+teamRouter.get('/users',async(_q,r)=>r.json(await prisma.systemUser.findMany({orderBy:{name:'asc'}})));
+teamRouter.post('/users',async(q,r)=>r.status(201).json(await prisma.systemUser.create({data:q.body})));
+teamRouter.patch('/users/:id',async(q,r)=>r.json(await prisma.systemUser.update({where:{id:q.params.id},data:q.body})));
+teamRouter.get('/profiles',async(_q,r)=>r.json(await prisma.accessProfile.findMany({orderBy:{name:'asc'}})));
+teamRouter.post('/profiles',async(q,r)=>r.status(201).json(await prisma.accessProfile.create({data:q.body})));
+teamRouter.get('/goals',async(q,r)=>r.json(q.query.month ? await prisma.salesGoal.findMany({where:{referenceMonth:new Date(String(q.query.month))}}) : await prisma.salesGoal.findMany()));
+teamRouter.post('/goals',async(q,r)=>r.status(201).json(await prisma.salesGoal.create({data:{...q.body,referenceMonth:new Date(q.body.referenceMonth)}})));
+teamRouter.get('/performance/:userId',async(q,r)=>{const user=await prisma.systemUser.findUnique({where:{id:q.params.userId}});if(!user)return r.status(404).json({message:'Usuário não encontrado'});const orders=await prisma.order.findMany({where:{sellerName:user.name,status:{in:['CONFIRMED','IN_PRODUCTION','READY','DELIVERED']}}});const sales=orders.reduce((s,o)=>s+(o.totalCents||Math.round(o.value*100)),0);const goal=await prisma.salesGoal.findFirst({where:{sellerId:user.id},orderBy:{referenceMonth:'desc'}});r.json({user,goalCents:goal?.targetCents||0,salesCents:sales,commissionCents:Math.round(sales*user.commissionRateBasisPoints/10000)})});

@@ -1,0 +1,10 @@
+﻿import { Router } from 'express';
+import { approveHandler, createHandler, getHandler, listHandler, repairErrorHandler, transitionHandler, updateHandler } from './repair.controller';
+export const repairRouter = Router();
+repairRouter.get('/', listHandler);
+repairRouter.post('/', createHandler);
+repairRouter.get('/:id', getHandler);
+repairRouter.patch('/:id', updateHandler);
+repairRouter.post('/:id/approve', approveHandler);
+repairRouter.post('/:id/transition', transitionHandler);
+repairRouter.use(repairErrorHandler);

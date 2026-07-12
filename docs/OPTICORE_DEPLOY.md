@@ -8,9 +8,13 @@
 
 1. Criar o volume Docker `opticore-data`.
 2. Copiar o banco mockado aprovado para `/app/data/opticore.db` dentro desse volume antes de iniciar a aplicação.
-3. Criar a aplicação no projeto `SOS` do Dokploy usando `docker-compose.opticore.yml` e a branch `main`.
-4. Configurar o domínio `opticore.pulsosh.cloud` no Dokploy; não publicar portas do serviço diretamente.
+3. Criar o serviço Swarm `sos-opticore` na rede `dokploy-network`, sem publicar portas diretamente.
+4. Configurar os rótulos Traefik para `opticore.pulsosh.cloud`, com redirecionamento HTTPS e LetsEncrypt.
 5. Confirmar `GET /health`, `GET /api/health` e a interface HTTPS.
+
+## Estado atual
+
+O primeiro deploy usa o serviço Swarm `sos-opticore` e o Traefik instalado pelo Dokploy. O código está no GitHub, mas a conexão do repositório privado ao Dokploy ainda precisa ser autorizada para que commits em `main` publiquem automaticamente.
 
 ## Atualizações
 
@@ -19,13 +23,13 @@ alterar localmente
 -> npm run build no frontend e backend
 -> git commit
 -> git push origin main
--> Dokploy publica
+-> publicar a imagem e atualizar sos-opticore
 -> checar https://opticore.pulsosh.cloud/health
 ```
 
 ## Rollback
 
-No Dokploy, reimplantar o commit anterior. O volume `opticore-data` não é recriado durante deploys normais; não removê-lo ao fazer rollback.
+Publicar a imagem correspondente ao commit anterior e atualizar `sos-opticore`. O volume `opticore-data` não é recriado durante deploys normais; não removê-lo ao fazer rollback.
 
 ## Segurança
 

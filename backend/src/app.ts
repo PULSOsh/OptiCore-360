@@ -17,7 +17,7 @@ import { teamRouter } from './team/team.routes';
 
 export function createApp() {
   const app = express();
-  const publicDirectory = path.resolve(__dirname, '..', 'public');
+  const publicDirectory = path.resolve(__dirname, '..', '..', 'public');
   app.use(cors());
   app.use(express.json());
 

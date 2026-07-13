@@ -38,7 +38,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
-export function listAppointments(params: Record<string, string>) {
+export interface ListAppointmentsParams {
+  consultantId?: string;
+  from?: string;
+  to?: string;
+}
+
+export function listAppointments(params: ListAppointmentsParams = {}) {
   const query = new URLSearchParams(
     Object.entries(params).filter(([, value]) => Boolean(value)),
   );

@@ -1,0 +1,67 @@
+import { apiPath } from './apiBase';
+
+const API_BASE = apiPath('/api');
+
+export interface ConsultantDashboardUser {
+  id: string;
+  name: string;
+  role: string;
+}
+
+export interface ConsultantDashboardSales {
+  commissionCents: number;
+  eligibleOrderCount: number;
+  monthlyCents: number;
+  ticketAverageCents: number;
+  todayCents: number;
+}
+
+export interface ConsultantDashboardGoal {
+  monthlyTargetCents: number;
+  progressPercent: number;
+}
+
+export interface ConsultantDashboard {
+  goal: ConsultantDashboardGoal | null;
+  sales: ConsultantDashboardSales;
+  user: ConsultantDashboardUser;
+}
+
+export class DashboardApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+interface DashboardApiErrorPayload {
+  code?: string;
+  error?: string;
+  message?: string;
+}
+
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(API_BASE + path);
+  const payload: unknown = await response.json();
+
+  if (!response.ok) {
+    const error = payload as DashboardApiErrorPayload;
+    throw new DashboardApiError(
+      error.message ?? error.error ?? 'Não foi possível carregar os dados do dashboard.',
+      error.code ?? 'REQUEST_FAILED',
+      response.status,
+    );
+  }
+
+  return payload as T;
+}
+
+export function getConsultantDashboard(consultantId: string): Promise<ConsultantDashboard> {
+  const query = new URLSearchParams({ consultantId });
+
+  return request<ConsultantDashboard>('/dashboard?' + query.toString());
+}

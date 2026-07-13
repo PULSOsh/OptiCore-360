@@ -51,6 +51,7 @@ test('HTTP: reset uses opaque hash, expires, is one-use, and rotates sessions', 
   process.env.PASSWORD_RESET_DELIVERY_URL = delivery.endpoint;
   try {
     const app = request(createApp());
+    await auth.createSession(user.id, new Date(Date.now() + 60_000));
     const generic = await app.post('/api/auth/password-reset').send({ email: user.email }).expect(202);
     assert.equal(Object.hasOwn(generic.body as object, 'token'), false);
     const firstPayload = delivery.received();
@@ -74,6 +75,7 @@ test('HTTP: reset uses opaque hash, expires, is one-use, and rotates sessions', 
     if (updated.passwordHash === null) throw new Error('Password hash was not updated.');
     assert.equal(await auth.verifyPassword(updated.passwordHash, 'ReplacementPassword1!'), true);
     const sessions = await prisma.authSession.findMany({ where: { userId: user.id } });
+    assert.equal(sessions.length, 1);
     assert.equal(sessions.every((session) => session.revokedAt !== null), true);
   } finally {
     if (priorEndpoint === undefined) delete process.env.PASSWORD_RESET_DELIVERY_URL; else process.env.PASSWORD_RESET_DELIVERY_URL = priorEndpoint;

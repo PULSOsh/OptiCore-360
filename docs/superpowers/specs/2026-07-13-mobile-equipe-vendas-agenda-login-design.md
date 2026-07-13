@@ -47,7 +47,7 @@ As consultas e mutações aplicam o escopo no serviço/repositório, além do mi
 ## Equipe e Acesso
 
 - Substituir a página atual compactada por uma lista mobile-first de membros, mostrando nome, papel, estado, comissão e meta.
-- Criar e editar usuário em painel/modal com nome, e-mail, papel, comissão, perfil de acesso, limite de desconto, estado e senha temporária.
+- Criar e editar usuário em painel/modal com nome, e-mail, papel, comissão, perfil de acesso, limite de desconto, estado e senha temporária. O limite individual usa pontos-base e é opcional.
 - Administrador pode desativar/reativar membros e redefinir senha. Não excluir registros com histórico comercial.
 - E-mail normalizado é único. Desativado é um estado reversível: impede login, atribuição futura e novas vendas/agendamentos, mas preserva autoria e histórico existentes. Compromissos futuros atribuídos são sinalizados para reatribuição.
 - Separar visualmente membros, perfis de acesso e metas; no celular, cada bloco é uma seção expansível, sem tabelas largas.
@@ -57,7 +57,7 @@ As consultas e mutações aplicam o escopo no serviço/repositório, além do mi
 - A interface recebe percentual de desconto por item e desconto geral da venda em pontos-base inteiros (por exemplo, `1250` = 12,50%).
 - Exibir simultaneamente percentual e valor calculado para transparência.
 - O backend calcula e persiste o `discountCents` autoritativo com arredondamento para o centavo mais próximo; o cliente mostra apenas a prévia. Item: percentual sobre `quantidade × preço unitário`; desconto geral: percentual sobre subtotal já descontado dos itens. Recalcular sempre que item, quantidade ou preço mudar.
-- Limitar o desconto entre 0% e 100% e aplicar o menor limite entre papel/perfil; nunca confiar em valores monetários enviados pelo cliente.
+- Limitar o desconto entre 0% e 100%. As fontes autoritativas são: limite do papel, limite do perfil de acesso e limite individual do usuário, todos em pontos-base. Aplicar o menor limite configurado; fonte ausente significa 100% e um limite `0` bloqueia desconto. O backend busca essas fontes para cada venda, ignora limites enviados pelo cliente e testa conflitos/bypass entre elas.
 
 ## Agenda
 

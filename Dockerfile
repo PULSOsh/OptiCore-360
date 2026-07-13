@@ -45,7 +45,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/opticore-entrypoint \
   && chown -R node:node /app /usr/local/bin/opticore-entrypoint \
   && chmod 755 /usr/local/bin/opticore-entrypoint
 
-USER node
+# USER node
 EXPOSE 3001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

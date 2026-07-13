@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { EmptyState, MetricCard, SurfaceCard } from '../components/PageChrome';
 import { ACTIVE_USER, resolveActiveUser } from '../dashboard/activeUser';
 import { selectNextAppointment, selectOpenTasks } from '../dashboard/dashboard.utils';
-import type { ScheduleAppointment, ScheduleConsultant } from '../calendar/schedule.constants';
+import { APPOINTMENT_TYPE, type ScheduleAppointment, type ScheduleConsultant } from '../calendar/schedule.constants';
 import { getConsultantDashboard, type ConsultantDashboard } from '../services/dashboardApi';
 import { listAppointments } from '../services/scheduleApi';
 
@@ -29,6 +29,25 @@ function fortalezaTodayRange(now: Date = new Date()): RoutineRange {
   return { from: startDate.toISOString(), to: nextDate.toISOString() };
 }
 
+function fortalezaRoutineRange(now: Date = new Date()): RoutineRange {
+  const today = fortalezaTodayRange(now);
+  const thirtyDaysAhead = new Date(Date.parse(today.to) + (29 * 86_400_000));
+  return { from: today.from, to: thirtyDaysAhead.toISOString() };
+}
+
+function selectTodaysTasks(appointments: ScheduleAppointment[], now: Date = new Date()): ScheduleAppointment[] {
+  const { from, to } = fortalezaTodayRange(now);
+  const todayStart = Date.parse(from);
+  const tomorrowStart = Date.parse(to);
+  return appointments.filter((appointment) => {
+    const startsAt = Date.parse(appointment.date);
+    return appointment.type === APPOINTMENT_TYPE.TASK
+      && !Number.isNaN(startsAt)
+      && startsAt >= todayStart
+      && startsAt < tomorrowStart;
+  });
+}
+
 function firstName(name: string): string { return name.trim().split(/\s+/)[0] || ACTIVE_USER.name; }
 function formatCents(value: number): string { return money.format(value / 100); }
 function isConsultant(role: string): role is UserRole { return role === USER_ROLE.CONSULTANT; }
@@ -39,11 +58,11 @@ function SectionFailure({ message, onRetry }: { message: string; onRetry: () => 
 
 function RoutineList({ appointments }: { appointments: ScheduleAppointment[] }) {
   const nextAppointment = selectNextAppointment(appointments);
-  const tasks = selectOpenTasks(appointments);
+  const tasks = selectOpenTasks(selectTodaysTasks(appointments));
   return <div className="grid gap-4 xl:grid-cols-2">
     <SurfaceCard className="p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-textMuted">Próxima agenda</p><h2 className="mt-1 font-display text-xl font-semibold text-textPrimary">Seu próximo compromisso</h2></div><CalendarDays className="text-brandPrimary" size={21} /></div>
-      {nextAppointment ? <div className="mt-5 rounded-2xl bg-brandPrimary-soft/60 p-4"><p className="font-semibold text-textPrimary">{nextAppointment.title}</p><p className="mt-1 text-sm text-textSecondary">{shortTime.format(new Date(nextAppointment.date))} · {nextAppointment.customer.name}</p></div> : <p className="mt-5 text-sm text-textSecondary">Nenhum compromisso restante hoje.</p>}
+      {nextAppointment ? <div className="mt-5 rounded-2xl bg-brandPrimary-soft/60 p-4"><p className="font-semibold text-textPrimary">{nextAppointment.title}</p><p className="mt-1 text-sm text-textSecondary">{shortTime.format(new Date(nextAppointment.date))} · {nextAppointment.customer.name}</p></div> : <p className="mt-5 text-sm text-textSecondary">Nenhum compromisso futuro nos próximos 30 dias.</p>}
       <Link to="/calendar" className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brandPrimary">Ver agenda <ChevronRight size={16} /></Link>
     </SurfaceCard>
     <SurfaceCard className="p-5">
@@ -64,12 +83,12 @@ export function Dashboard() {
   const [routineLoading, setRoutineLoading] = useState(false);
 
   const loadCommercial = useCallback(async (consultantId: string) => {
-    setCommercialLoading(true); setCommercialError(false);
-    try { setCommercial(await getConsultantDashboard(consultantId)); } catch { setCommercialError(true); } finally { setCommercialLoading(false); }
+    setCommercial(null); setCommercialLoading(true); setCommercialError(false);
+    try { setCommercial(await getConsultantDashboard(consultantId)); } catch { setCommercial(null); setCommercialError(true); } finally { setCommercialLoading(false); }
   }, []);
   const loadRoutine = useCallback(async (consultantId: string) => {
-    setRoutineLoading(true); setRoutineError(false);
-    try { setAppointments(await listAppointments({ consultantId, ...fortalezaTodayRange() })); } catch { setRoutineError(true); } finally { setRoutineLoading(false); }
+    setAppointments(null); setRoutineLoading(true); setRoutineError(false);
+    try { setAppointments(await listAppointments({ consultantId, ...fortalezaRoutineRange() })); } catch { setAppointments(null); setRoutineError(true); } finally { setRoutineLoading(false); }
   }, []);
   const loadProfile = useCallback(async () => {
     setProfile(undefined);

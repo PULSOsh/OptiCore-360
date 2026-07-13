@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { requireCsrf, requireRole } from './auth.middleware';
+import { passwordIsValid } from './auth.controller';
+import { requireCsrf, requirePasswordChangeCompleted, requireRole } from './auth.middleware';
 
 interface ResponseCapture {
   body: unknown;
@@ -34,4 +35,17 @@ test('auth role middleware permits administrador', () => {
   let continued = false;
   requireRole('ADMIN')({ auth: { email: 'admin@example.test', id: 'admin', mustChangePassword: false, name: 'Admin', role: 'ADMIN' } } as never, response as never, () => { continued = true; });
   assert.equal(continued, true);
+});
+
+test('auth temporary-password users cannot access operations before changing password', () => {
+  const { capture, response } = responseCapture();
+  let continued = false;
+  requirePasswordChangeCompleted({ auth: { email: 'temporary@example.test', id: 'temporary', mustChangePassword: true, name: 'Temporary', role: 'CONSULTANT' } } as never, response as never, () => { continued = true; });
+  assert.equal(continued, false);
+  assert.equal(capture.statusCode, 403);
+});
+
+test('auth password policy accepts only the secure reset/change-password shape', () => {
+  assert.equal(passwordIsValid('short'), false);
+  assert.equal(passwordIsValid('ValidPassword1!'), true);
 });

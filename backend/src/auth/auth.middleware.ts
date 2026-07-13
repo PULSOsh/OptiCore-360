@@ -99,6 +99,11 @@ export const requireCsrf: RequestHandler = (request, response, next) => {
   next();
 };
 
+export const requirePasswordChangeCompleted: RequestHandler = (request, response, next) => {
+  if (request.auth?.mustChangePassword !== true) { next(); return; }
+  response.status(403).json({ message: 'Altere sua senha temporária antes de acessar operações.' });
+};
+
 export function ownOrAdmin(paramName: string): RequestHandler {
   return (request, response, next) => {
     if (request.auth === undefined) {

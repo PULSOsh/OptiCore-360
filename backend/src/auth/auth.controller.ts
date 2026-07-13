@@ -7,10 +7,20 @@ import { AuthService } from './auth.service';
 import { AUTH_COOKIE_NAME, cookieOptions, issueCsrfToken } from './auth.middleware';
 
 const SESSION_LIFETIME_MS = 1000 * 60 * 60 * 8;
+const RESET_LIFETIME_MS = 1000 * 60 * 30;
 const auth = new AuthService();
 
-function passwordIsValid(password: string): boolean {
+export function passwordIsValid(password: string): boolean {
   return password.length >= 12 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
+}
+
+function resetTokenHash(token: string): string { return createHash('sha256').update(token).digest('hex'); }
+
+async function deliverResetToken(email: string, token: string): Promise<boolean> {
+  const endpoint = process.env.PASSWORD_RESET_DELIVERY_URL?.trim();
+  if (endpoint === undefined || endpoint.length === 0) return false;
+  const response = await fetch(endpoint, { body: JSON.stringify({ email, token }), headers: { 'content-type': 'application/json' }, method: 'POST' });
+  return response.ok;
 }
 
 export const login: RequestHandler = async (request, response, next) => {
@@ -44,9 +54,8 @@ export const logout: RequestHandler = async (request, response, next) => {
 };
 
 export const me: RequestHandler = (request, response) => {
-  const user = request.auth;
-  if (user === undefined) { response.status(401).json({ message: 'Autenticação necessária.' }); return; }
-  response.json({ user });
+  if (request.auth === undefined) { response.status(401).json({ message: 'Autenticação necessária.' }); return; }
+  response.json({ user: request.auth });
 };
 
 export const csrf: RequestHandler = (_request, response) => { response.json({ csrfToken: issueCsrfToken(response) }); };
@@ -59,8 +68,7 @@ export const changePassword: RequestHandler = async (request, response, next) =>
     await auth.replacePassword(request.auth.id, password);
     const token = await auth.createSession(request.auth.id, new Date(Date.now() + SESSION_LIFETIME_MS));
     response.cookie(AUTH_COOKIE_NAME, token, cookieOptions());
-    const csrfToken = issueCsrfToken(response);
-    response.json({ csrfToken, message: 'Senha atualizada.' });
+    response.json({ csrfToken: issueCsrfToken(response), message: 'Senha atualizada.' });
   } catch (error) { next(error); }
 };
 
@@ -68,8 +76,38 @@ export const requestExternalPasswordReset: RequestHandler = async (request, resp
   try {
     const email = typeof request.body.email === 'string' ? request.body.email : '';
     const user = await auth.findUserByEmail(email);
-    if (user !== null) await auth.audit('PASSWORD_RESET_REQUESTED', 'SystemUser', { entityId: user.id, userId: user.id });
-    randomBytes(32); // entropy is intentionally never returned or persisted without an external delivery integration.
-    response.status(202).json({ message: 'Se a conta existir, a solicitação será enviada pelo canal seguro configurado.' });
+    if (user !== null && user.emailNormalized !== null) {
+      const token = randomBytes(32).toString('hex');
+      const reset = await prisma.passwordResetToken.create({ data: { expiresAt: new Date(Date.now() + RESET_LIFETIME_MS), tokenHash: resetTokenHash(token), userId: user.id } });
+      let delivered = false;
+      try { delivered = await deliverResetToken(user.emailNormalized, token); } catch { delivered = false; }
+      if (delivered) await auth.audit('PASSWORD_RESET_DELIVERED', 'SystemUser', { entityId: user.id, userId: user.id });
+      else {
+        await prisma.passwordResetToken.update({ where: { id: reset.id }, data: { consumedAt: new Date() } });
+        await auth.audit('PASSWORD_RESET_DELIVERY_UNAVAILABLE', 'SystemUser', { entityId: user.id, userId: user.id });
+      }
+    }
+    response.status(202).json({ message: 'Se a conta existir, a solicitação será processada pelo canal seguro configurado.' });
+  } catch (error) { next(error); }
+};
+
+export const consumePasswordReset: RequestHandler = async (request, response, next) => {
+  try {
+    const token = typeof request.body.token === 'string' ? request.body.token : '';
+    const password = typeof request.body.password === 'string' ? request.body.password : '';
+    if (token.length !== 64 || !passwordIsValid(password)) { response.status(400).json({ message: 'Redefinição inválida ou expirada.' }); return; }
+    const now = new Date();
+    const reset = await prisma.passwordResetToken.findUnique({ where: { tokenHash: resetTokenHash(token) } });
+    if (reset === null || reset.consumedAt !== null || reset.expiresAt.getTime() <= now.getTime()) { response.status(400).json({ message: 'Redefinição inválida ou expirada.' }); return; }
+    const consumed = await prisma.$transaction(async (transaction) => {
+      const result = await transaction.passwordResetToken.updateMany({ where: { consumedAt: null, expiresAt: { gt: now }, id: reset.id }, data: { consumedAt: now } });
+      if (result.count !== 1) return false;
+      await transaction.systemUser.update({ where: { id: reset.userId }, data: { mustChangePassword: false, passwordHash: await auth.hashPassword(password) } });
+      await transaction.authSession.updateMany({ where: { revokedAt: null, userId: reset.userId }, data: { revokedAt: now } });
+      return true;
+    });
+    if (!consumed) { response.status(400).json({ message: 'Redefinição inválida ou expirada.' }); return; }
+    await auth.audit('PASSWORD_RESET_CONSUMED', 'SystemUser', { entityId: reset.userId, userId: reset.userId });
+    response.status(204).end();
   } catch (error) { next(error); }
 };

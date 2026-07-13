@@ -313,6 +313,7 @@ model SystemUser {
   appointments Appointment[] @relation("AppointmentConsultant")
   profile      AccessProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
   sessions     AuthSession[]
+  passwordResetTokens PasswordResetToken[]
   auditLogs    AuditLog[]
 
   @@index([active, name])
@@ -462,6 +463,19 @@ model AuthSession {
   tokenHash String @unique
   expiresAt DateTime
   revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  user SystemUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+model PasswordResetToken {
+  id String @id @default(uuid())
+  userId String
+  tokenHash String @unique
+  expiresAt DateTime
+  consumedAt DateTime?
   createdAt DateTime @default(now())
 
   user SystemUser @relation(fields: [userId], references: [id], onDelete: Cascade)

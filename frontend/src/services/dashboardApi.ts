@@ -66,3 +66,38 @@ export function getConsultantDashboard(consultantId: string): Promise<Consultant
 
   return request<ConsultantDashboard>('/dashboard?' + query.toString());
 }
+
+export interface StoreDashboardProductMix {
+  current: number;
+  target: number;
+  label: string;
+}
+
+export interface StoreDashboardRanking {
+  name: string;
+  sales: number;
+  avatar: string;
+}
+
+export interface StoreDashboardCampaign {
+  name: string;
+  multiplier: number;
+  description: string;
+}
+
+export interface StoreDashboardData {
+  goals: {
+    monthlyTotal: number;
+    monthlyProgress: number;
+    weeklyTotal: number;
+    weeklyProgress: number;
+    ranking: StoreDashboardRanking[];
+    productMix: Record<string, StoreDashboardProductMix>;
+    campaigns: StoreDashboardCampaign[];
+  };
+  orders: unknown[];
+}
+
+export function getStoreDashboard(): Promise<StoreDashboardData> {
+  return request<StoreDashboardData>('/dashboard');
+}

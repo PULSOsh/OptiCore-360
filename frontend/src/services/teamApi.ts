@@ -21,6 +21,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function listMembers(): Promise<TeamMember[]> { const payload = await request<unknown>('/users'); if (!Array.isArray(payload) || !payload.every(isTeamMember)) throw new Error('Resposta de equipe inválida.'); return payload; }
+export async function getMember(memberId: string): Promise<TeamMember> { const payload = await request<unknown>(`/users/${encodeURIComponent(memberId)}`); if (!isTeamMember(payload)) throw new Error('Resposta de equipe inválida.'); return payload; }
 export async function listProfiles(): Promise<AccessProfile[]> { return request<AccessProfile[]>('/profiles'); }
 export async function listGoals(): Promise<SalesGoal[]> { return request<SalesGoal[]>('/goals'); }
 export async function createMember(input: TeamMemberInput): Promise<TeamMember> { const member = await request<unknown>('/users', { body: JSON.stringify(input), method: 'POST' }); if (!isTeamMember(member)) throw new Error('Resposta de equipe inválida.'); return member; }

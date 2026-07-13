@@ -11,14 +11,16 @@ import { requireAuthenticated, requireCsrf, requirePasswordChangeCompleted, requ
 import type { LoginThrottleStore } from './auth/auth.throttle';
 import { catalogRouter } from './catalog/catalog.routes';
 import { getDashboardData } from './controllers/dashboardController';
-import { createInventoryItem, getInventory } from './controllers/inventoryController';
+import { createInventoryItem, getInventory, lookupBarcode } from './controllers/inventoryController';
 import { createPrescription, getPrescriptions } from './controllers/prescriptionController';
 import { customerRouter } from './customer/customer.routes';
+import { documentRouter } from './documents/document.routes';
 import { unifiedHandler } from './repair/repair.controller';
 import { repairRouter } from './repair/repair.routes';
 import { catalogHandler } from './sales/sales.controller';
 import { salesRouter } from './sales/sales.routes';
 import { scheduleResourcesRouter, scheduleRouter } from './schedule/schedule.routes';
+import { storeRouter } from './store/store.routes';
 import { teamRouter } from './team/team.routes';
 
 const operationGuard = [requireAuthenticated, requirePasswordChangeCompleted];
@@ -53,9 +55,12 @@ export function createApp(options: { loginThrottleStore?: LoginThrottleStore } =
   app.use('/api/repair-orders', ...operationGuard, requireCsrf, requireRole('ADMIN', 'CONSULTANT'), repairRouter);
   app.get('/api/dashboard', ...operationGuard, requireRole('ADMIN', 'CONSULTANT', 'MARKETING'), getDashboardData);
   app.get('/api/inventory', ...operationGuard, requireRole('ADMIN', 'CONSULTANT'), getInventory);
+  app.get('/api/inventory/barcode/:barcode', ...operationGuard, requireRole('ADMIN', 'CONSULTANT'), lookupBarcode);
   app.get('/api/sales/catalog', ...operationGuard, requireRole('ADMIN', 'CONSULTANT'), catalogHandler);
   app.use('/api/catalog', ...operationGuard, requireCsrf, requireRole('ADMIN'), catalogRouter);
   app.use('/api/team', ...operationGuard, requireCsrf, requireRole('ADMIN'), teamRouter);
+  app.use('/api/documents', ...operationGuard, requireCsrf, documentRouter);
+  app.use('/api/store', ...operationGuard, requireCsrf, storeRouter);
   app.post('/api/inventory', ...operationGuard, requireCsrf, requireRole('ADMIN'), createInventoryItem);
   app.use(express.static(publicDirectory));
   app.use((request, response, next) => { if (request.method !== 'GET' || request.path === '/health' || request.path.startsWith('/api/')) { next(); return; } response.sendFile(path.join(publicDirectory, 'index.html')); });

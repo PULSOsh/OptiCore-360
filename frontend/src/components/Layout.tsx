@@ -121,9 +121,9 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
       </button>
       {open ? (
         <div id={id} role="menu" aria-label="Menu do perfil" className="absolute bottom-[calc(100%+0.5rem)] left-0 z-[60] w-64 rounded-2xl border border-border bg-surface p-2 shadow-xl">
-          <button type="button" role="menuitem" disabled aria-disabled="true" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-textMuted disabled:cursor-not-allowed">
-            <UserRound size={16} /> Perfil (Em breve)
-          </button>
+          <Link to="/profile" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
+            <UserRound size={16} /> Meu perfil
+          </Link>
           <Link to="/performance" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
             <Target size={16} /> Meu desempenho
           </Link>

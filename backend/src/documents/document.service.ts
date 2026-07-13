@@ -84,23 +84,106 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
-      // Header
-      if (store) {
-        doc.fontSize(20).text(store.name || 'Loja', { align: 'center' });
-        doc.fontSize(10).text(`CNPJ: ${store.cnpj || 'Não informado'}`, { align: 'center' });
-        doc.moveDown();
+      const currency = (cents: number | undefined | null) => {
+        if (typeof cents !== 'number') return 'R$ 0,00';
+        return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      };
+
+      const dateStr = (d: string | Date | null) => d ? new Date(d).toLocaleDateString('pt-BR') : '';
+
+      // --- Header ---
+      doc.fontSize(22).font('Helvetica-Bold').text(store?.name || 'Ótica Principal', { align: 'center' });
+      doc.fontSize(10).font('Helvetica').text(`CNPJ: ${store?.cnpj || 'Não informado'}`, { align: 'center' });
+      doc.moveDown(1.5);
+
+      const isQuote = snapshot.type === 'QUOTE';
+      const docTitle = isQuote ? 'ORÇAMENTO' : 'COMPROVANTE DE VENDA';
+      const docNumber = data.saleNumber || data.osNumber || `#${snapshot.referenceId.slice(0, 8).toUpperCase()}`;
+
+      doc.fontSize(16).font('Helvetica-Bold').text(`${docTitle} - ${docNumber}`, { align: 'center' });
+      doc.fontSize(10).font('Helvetica').text(`Emitido em: ${new Date(snapshot.createdAt).toLocaleString('pt-BR')}`, { align: 'center' });
+      doc.moveDown(2);
+
+      // --- Customer & Sale Info ---
+      doc.font('Helvetica-Bold').fontSize(12).text('DADOS DO CLIENTE E DA VENDA');
+      doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
+      doc.moveDown(1);
+
+      doc.font('Helvetica-Bold').fontSize(10).text('Cliente: ', { continued: true }).font('Helvetica').text(data.customer?.name || 'Consumidor Final');
+      if (data.customer?.cpf) {
+        doc.font('Helvetica-Bold').text('CPF: ', { continued: true }).font('Helvetica').text(data.customer.cpf);
+      }
+      if (data.customer?.phone) {
+        doc.font('Helvetica-Bold').text('Telefone: ', { continued: true }).font('Helvetica').text(data.customer.phone);
+      }
+      doc.font('Helvetica-Bold').text('Vendedor: ', { continued: true }).font('Helvetica').text(data.sellerName || 'Não informado');
+      doc.font('Helvetica-Bold').text('Status: ', { continued: true }).font('Helvetica').text(data.status || 'N/A');
+      doc.moveDown(1.5);
+
+      // --- Items Table ---
+      doc.font('Helvetica-Bold').fontSize(12).text('PRODUTOS');
+      doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
+      doc.moveDown(1);
+
+      let currentY = doc.y;
+      doc.font('Helvetica-Bold').fontSize(10);
+      doc.text('Qtd', 50, currentY, { width: 30 });
+      doc.text('Descrição', 90, currentY, { width: 250 });
+      doc.text('V. Unitário', 350, currentY, { width: 90, align: 'right' });
+      doc.text('Total', 450, currentY, { width: 95, align: 'right' });
+      doc.moveDown(0.5);
+      doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
+      doc.moveDown(0.5);
+
+      doc.font('Helvetica').fontSize(10);
+      const items = Array.isArray(data.items) && data.items.length > 0 
+        ? data.items 
+        : [{ quantity: 1, description: data.product || 'Produto Genérico', priceCents: data.totalCents, totalCents: data.totalCents }];
+
+      items.forEach((item: any) => {
+        currentY = doc.y;
+        doc.text(String(item.quantity || 1), 50, currentY, { width: 30 });
+        doc.text(item.description || '-', 90, currentY, { width: 250 });
+        const unit = item.priceCents !== undefined ? item.priceCents : item.totalCents;
+        const lineTotal = item.totalCents !== undefined ? item.totalCents : (item.priceCents || 0) * (item.quantity || 1);
+        doc.text(currency(unit), 350, currentY, { width: 90, align: 'right' });
+        doc.text(currency(lineTotal), 450, currentY, { width: 95, align: 'right' });
+        doc.moveDown(0.5);
+      });
+
+      doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
+      doc.moveDown(1);
+
+      // --- Totals ---
+      doc.font('Helvetica-Bold').fontSize(10);
+      doc.text('Subtotal:', 350, doc.y, { continued: true, width: 100, align: 'right' }).font('Helvetica').text(`  ${currency(data.subtotalCents || data.totalCents)}`, { align: 'right' });
+      if (data.discountCents > 0) {
+        doc.font('Helvetica-Bold').text('Desconto:', 350, doc.y, { continued: true, width: 100, align: 'right' }).font('Helvetica').text(`  - ${currency(data.discountCents)}`, { align: 'right' });
+      }
+      doc.font('Helvetica-Bold').fontSize(12).text('Total:', 350, doc.y + 5, { continued: true, width: 100, align: 'right' }).text(`  ${currency(data.totalCents)}`, { align: 'right' });
+      doc.moveDown(2);
+
+      // --- Financial Info ---
+      if (!isQuote && data.paidCents !== undefined) {
+        doc.font('Helvetica-Bold').fontSize(10).text('RESUMO FINANCEIRO');
+        doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
+        doc.moveDown(1);
+
+        doc.font('Helvetica-Bold').text('Total Pago: ', { continued: true }).font('Helvetica').text(currency(data.paidCents));
+        doc.font('Helvetica-Bold').text('Saldo Devedor: ', { continued: true }).font('Helvetica').text(currency(data.balanceCents || 0));
+
+        if (data.installments && data.installments.length > 0) {
+          doc.moveDown(0.5);
+          doc.font('Helvetica-Bold').text('Parcelas:');
+          data.installments.forEach((inst: any, idx: number) => {
+            const statusStr = inst.status === 'PAID' ? '(Pago)' : '(Pendente)';
+            doc.font('Helvetica').text(`  ${idx + 1}ª parcela - ${dateStr(inst.dueDate)} - ${currency(inst.amountCents)} ${statusStr}`);
+          });
+        }
+        doc.moveDown(1);
       }
 
-      doc.fontSize(16).text(`${snapshot.type} #${snapshot.referenceId.slice(0,8).toUpperCase()}`, { align: 'center' });
-      doc.moveDown();
-
-      // Content
-      doc.fontSize(12).text(`Data: ${new Date(snapshot.createdAt).toLocaleString('pt-BR')}`);
-      doc.moveDown();
-      
-      doc.fontSize(10).text(JSON.stringify(data, null, 2));
-
-      // Barcode using bwip-js
+      // --- Footer / Barcode ---
       const barcodeValue = snapshot.referenceId.replace(/-/g, '').slice(0, 12);
       bwipjs.toBuffer({
         bcid: 'code128',
@@ -111,7 +194,7 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
         textxalign: 'center',
       }, (err, png) => {
         if (!err && png) {
-          doc.moveDown();
+          doc.moveDown(2);
           doc.image(png, { fit: [200, 50], align: 'center' });
         }
         doc.end();

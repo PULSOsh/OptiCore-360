@@ -1,8 +1,10 @@
-import { CalendarDays, CheckSquare, ChevronRight, CircleDollarSign, LoaderCircle, Plus, Target, TrendingUp } from 'lucide-react';
+import { CalendarDays, CheckSquare, ChevronRight, CircleDollarSign, LoaderCircle, Plus, Target } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { useAuth } from '../auth/AuthProvider';
 import { EmptyState, MetricCard, SurfaceCard } from '../components/PageChrome';
+import { AdminDashboard } from '../dashboard/AdminDashboard';
 import { ACTIVE_USER, resolveActiveUser } from '../dashboard/activeUser';
 import { selectNextAppointment, selectOpenTasks } from '../dashboard/dashboard.utils';
 import { APPOINTMENT_TYPE, type ScheduleAppointment, type ScheduleConsultant } from '../calendar/schedule.constants';
@@ -74,6 +76,7 @@ function RoutineList({ appointments }: { appointments: ScheduleAppointment[] }) 
 }
 
 export function Dashboard() {
+  const { user } = useAuth();
   const [profile, setProfile] = useState<ScheduleConsultant | null | undefined>(undefined);
   const [commercial, setCommercial] = useState<ConsultantDashboard | null>(null);
   const [commercialError, setCommercialError] = useState(false);
@@ -81,6 +84,8 @@ export function Dashboard() {
   const [appointments, setAppointments] = useState<ScheduleAppointment[] | null>(null);
   const [routineError, setRoutineError] = useState(false);
   const [routineLoading, setRoutineLoading] = useState(false);
+
+  const isAdmin = user?.role === 'ADMIN';
 
   const loadCommercial = useCallback(async (consultantId: string) => {
     setCommercial(null); setCommercialLoading(true); setCommercialError(false);
@@ -91,31 +96,35 @@ export function Dashboard() {
     try { setAppointments(await listAppointments({ consultantId, ...fortalezaRoutineRange() })); } catch { setAppointments(null); setRoutineError(true); } finally { setRoutineLoading(false); }
   }, []);
   const loadProfile = useCallback(async () => {
+    if (isAdmin) {
+      setProfile(null); // Admin doesn't have a schedule profile
+      return;
+    }
     setProfile(undefined);
     try {
-      const activeProfile = await resolveActiveUser();
+      const activeProfile = await resolveActiveUser(user?.name ?? '');
       setProfile(activeProfile);
       if (activeProfile) { void loadRoutine(activeProfile.id); if (isConsultant(activeProfile.role)) void loadCommercial(activeProfile.id); }
     } catch { setProfile(null); }
-  }, [loadCommercial, loadRoutine]);
+  }, [loadCommercial, loadRoutine, isAdmin, user?.name]);
 
   useEffect(() => { void loadProfile(); }, [loadProfile]);
 
-  if (profile === undefined) return <SurfaceCard className="p-8" aria-busy="true"><LoaderCircle className="animate-spin text-brandPrimary" /><p className="mt-3 text-sm text-textSecondary">Preparando seu painel...</p></SurfaceCard>;
-  if (profile === null) return <EmptyState title="Perfil indisponível" description="Não encontramos seu perfil pessoal. Tente novamente antes de carregar dados personalizados." action={<button type="button" onClick={() => void loadProfile()} className="min-h-11 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white">Tentar novamente</button>} />;
+  if (!isAdmin && profile === undefined) return <SurfaceCard className="p-8" aria-busy="true"><LoaderCircle className="animate-spin text-brandPrimary" /><p className="mt-3 text-sm text-textSecondary">Preparando seu painel...</p></SurfaceCard>;
+  if (!isAdmin && profile === null) return <EmptyState title="Perfil indisponível" description={`Não encontramos o perfil associado ao nome '${user?.name}'. Tente novamente antes de carregar dados personalizados.`} action={<button type="button" onClick={() => void loadProfile()} className="min-h-11 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white">Tentar novamente</button>} />;
 
-  const sellingProfile = isConsultant(profile.role);
+  const sellingProfile = !isAdmin && profile ? isConsultant(profile.role) : false;
   return <div className="space-y-5 pb-10 sm:space-y-6">
-    <section className="rounded-[2rem] border border-border/70 bg-surface/90 p-5 shadow-[0_24px_70px_-45px_rgba(0,59,59,0.45)] md:p-7"><p className="text-xs font-semibold uppercase tracking-[0.25em] text-textMuted">{longDate.format(new Date())}</p><div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="font-display text-3xl font-semibold tracking-tight text-textPrimary sm:text-4xl">Olá, {firstName(profile.name)}</h1><p className="mt-2 max-w-xl text-sm text-textSecondary">Aqui está a leitura essencial para conduzir seu dia.</p></div><Link to="/sales/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brandPrimary-hover"><Plus size={17} />Nova venda</Link></div></section>
+    <section className="rounded-[2rem] border border-border/70 bg-surface/90 p-5 shadow-[0_24px_70px_-45px_rgba(0,59,59,0.45)] md:p-7"><p className="text-xs font-semibold uppercase tracking-[0.25em] text-textMuted">{longDate.format(new Date())}</p><div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="font-display text-3xl font-semibold tracking-tight text-textPrimary sm:text-4xl">Olá, {firstName(user?.name ?? 'Usuário')}</h1><p className="mt-2 max-w-xl text-sm text-textSecondary">Aqui está a leitura essencial para conduzir seu dia.</p></div><Link to="/sales/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brandPrimary-hover"><Plus size={17} />Nova venda</Link></div></section>
 
     {sellingProfile ? <>
       {commercialLoading ? <SurfaceCard className="h-56 animate-pulse bg-brandPrimary/10" aria-label="Carregando resumo comercial"><span className="sr-only">Carregando resumo comercial</span></SurfaceCard> : null}
-      {commercialError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar seu resumo comercial." onRetry={() => void loadCommercial(profile.id)} /></SurfaceCard> : null}
+      {commercialError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar seu resumo comercial." onRetry={() => void loadCommercial(profile?.id ?? '')} /></SurfaceCard> : null}
       {commercial ? <><SurfaceCard className="overflow-hidden border-brandPrimary/30 bg-[linear-gradient(135deg,#003b3b,#0c7c7c)] p-5 text-white md:p-7"><div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/70">Meta mensal</p><h2 className="mt-2 font-display text-3xl font-semibold">{commercial.goal ? formatCents(commercial.sales.monthlyCents) : 'Meta não definida'}</h2><p className="mt-2 text-sm text-white/75">{commercial.goal ? `de ${formatCents(commercial.goal.monthlyTargetCents)} planejados` : 'Defina uma meta para acompanhar seu avanço.'}</p></div><div className="min-w-36"><div className="flex justify-between text-xs font-semibold"><span>Progresso</span><span>{commercial.goal?.progressPercent ?? 0}%</span></div><div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-brandSecondary" style={{ width: `${Math.min(100, Math.max(0, commercial.goal?.progressPercent ?? 0))}%` }} /></div></div></div></SurfaceCard><div className="grid gap-4 sm:grid-cols-3"><MetricCard label="Vendas de hoje" value={formatCents(commercial.sales.todayCents)} detail="Confirmadas hoje" tone="primary" /><MetricCard label="Comissão estimada" value={formatCents(commercial.sales.commissionCents)} detail="Sobre as vendas elegíveis" tone="success" /><MetricCard label="Ticket médio" value={formatCents(commercial.sales.ticketAverageCents)} detail={`${commercial.sales.eligibleOrderCount} venda(s) no mês`} tone="neutral" /></div></> : null}
-    </> : <SurfaceCard className="p-5"><TrendingUp className="text-brandPrimary" size={22} /><h2 className="mt-3 font-display text-xl font-semibold text-textPrimary">Rotina em foco</h2><p className="mt-2 text-sm leading-6 text-textSecondary">Os indicadores comerciais são exclusivos para consultores. Acompanhe sua agenda e prioridades abaixo.</p></SurfaceCard>}
+    </> : <AdminDashboard />}
 
     {routineLoading ? <SurfaceCard className="h-64 animate-pulse" aria-label="Carregando rotina"><span className="sr-only">Carregando rotina</span></SurfaceCard> : null}
-    {routineError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar sua rotina." onRetry={() => void loadRoutine(profile.id)} /></SurfaceCard> : null}
+    {routineError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar sua rotina." onRetry={() => void loadRoutine(profile?.id ?? '')} /></SurfaceCard> : null}
     {appointments ? <RoutineList appointments={appointments} /> : null}
     <SurfaceCard className="grid gap-3 p-4 sm:grid-cols-3"><Link to="/sales/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brandPrimary hover:bg-brandPrimary-soft"><CircleDollarSign size={18} />Nova venda</Link><Link to="/calendar" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brandPrimary hover:bg-brandPrimary-soft"><CalendarDays size={18} />Ver agenda</Link><Link to="/calendar?type=TASK" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brandPrimary hover:bg-brandPrimary-soft"><Target size={18} />Ver tarefas</Link></SurfaceCard>
   </div>;

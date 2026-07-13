@@ -1,4 +1,4 @@
-﻿import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth } from './auth/RequireAuth';
@@ -17,7 +17,9 @@ import { Sales } from './pages/Sales';
 import { SaleComposerPage } from './sales/SaleComposerPage';
 import { Settings } from './pages/Settings';
 import { Team } from './pages/Team';
+import { TeamMemberRegistrationPage } from './pages/TeamMemberRegistrationPage';
 import { MyPerformance } from './pages/MyPerformance';
+import { Profile } from './pages/Profile';
 import { Login } from './pages/Login';
 
 function App() {
@@ -44,7 +46,10 @@ function App() {
           <Route path="pupilometry" element={<Pupilometry />} />
           <Route path="settings" element={<Settings />} />
           <Route path="team" element={<Team />} />
+          <Route path="team/new" element={<TeamMemberRegistrationPage />} />
+          <Route path="team/:memberId/edit" element={<TeamMemberRegistrationPage />} />
           <Route path="performance" element={<MyPerformance />} />
+          <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
         </Route>

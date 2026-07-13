@@ -78,6 +78,13 @@ teamRouter.post('/users', async (request, response, next) => {
     await prisma.auditLog.create({ data: { action: 'TEAM_MEMBER_CREATED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null } }); response.status(201).json(user);
   } catch (error) { next(error); }
 });
+teamRouter.get('/users/:id', async (request, response, next) => {
+  try {
+    const user = await prisma.systemUser.findUnique({ where: { id: request.params.id }, select: teamMemberSelect });
+    if (user === null) { response.status(404).json({ message: 'Membro não encontrado.' }); return; }
+    response.json(user);
+  } catch (error) { next(error); }
+});
 teamRouter.patch('/users/:id', async (request, response, next) => {
   try {
     const input = teamUserInput(request.body); const current = await prisma.systemUser.findUnique({ where: { id: request.params.id }, select: { commissionRateBasisPoints: true, discountLimitBasisPoints: true, profileId: true, role: true } });

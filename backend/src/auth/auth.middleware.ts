@@ -15,6 +15,8 @@ export interface RequestAuth {
   mustChangePassword: boolean;
   name: string;
   role: ApplicationRole;
+  storeId: string;
+  storeMemberId: string;
 }
 
 declare global {
@@ -64,7 +66,23 @@ export const requireAuthenticated: RequestHandler = async (request, response, ne
       response.status(401).json({ message: 'Sessão inválida ou expirada.' });
       return;
     }
-    request.auth = { email: session.user.emailNormalized, id: session.user.id, mustChangePassword: session.user.mustChangePassword, name: session.user.name, role: session.user.role };
+    const membership = await prisma.storeMember.findFirst({
+      where: { userId: session.user.id, active: true },
+      select: { id: true, storeId: true },
+    });
+    if (membership === null) {
+      response.status(403).json({ message: 'Nenhuma loja vinculada ao usuário.' });
+      return;
+    }
+    request.auth = {
+      email: session.user.emailNormalized,
+      id: session.user.id,
+      mustChangePassword: session.user.mustChangePassword,
+      name: session.user.name,
+      role: session.user.role,
+      storeId: membership.storeId,
+      storeMemberId: membership.id,
+    };
     next();
   } catch (error) {
     next(error);

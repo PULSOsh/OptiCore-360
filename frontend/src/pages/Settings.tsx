@@ -1,6 +1,7 @@
 import { Bell, CreditCard, Database, Monitor, Palette, Plug, Settings as SettingsIcon, ShieldCheck, Sparkles, Users } from 'lucide-react';
 
 import { MetricCard, PageHeader, SurfaceCard } from '../components/PageChrome';
+import { StoreIdentityForm } from './StoreIdentityForm';
 
 const preferenceRows = [
   { label: 'Operação da loja', value: 'Ativa', detail: 'Fluxos principais liberados para a equipe.' },
@@ -95,47 +96,51 @@ export function Settings() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
-        <SurfaceCard className="p-5 md:p-6">
-          <div className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
-            <div>
-              <h2 className="font-display text-2xl font-semibold text-textPrimary">Preferências gerais</h2>
-              <p className="mt-2 text-sm text-textSecondary">
-                A estrutura abaixo resume os pontos que mais afetam a percepção do sistema.
-              </p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brandPrimary-soft text-brandPrimary">
-              <Sparkles size={18} />
-            </div>
-          </div>
+        <div className="flex flex-col gap-6">
+          <StoreIdentityForm />
 
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            {preferenceRows.map((row) => (
-              <div key={row.label} className="rounded-2xl border border-border/70 bg-surface-alt/60 p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.3em] text-textMuted">
-                  {row.label}
-                </div>
-                <div className="mt-2 text-lg font-semibold text-textPrimary">{row.value}</div>
-                <p className="mt-2 text-sm leading-6 text-textSecondary">{row.detail}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 rounded-3xl border border-border/70 bg-[linear-gradient(135deg,rgba(0,59,59,0.06),rgba(225,208,180,0.14))] p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <SurfaceCard className="p-5 md:p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                  Desenho sugerido
+                <h2 className="font-display text-2xl font-semibold text-textPrimary">Preferências gerais</h2>
+                <p className="mt-2 text-sm text-textSecondary">
+                  A estrutura abaixo resume os pontos que mais afetam a percepção do sistema.
                 </p>
-                <h3 className="mt-2 font-display text-xl font-semibold text-textPrimary">
-                  Interface mais limpa, com prioridade para vendas e atendimento.
-                </h3>
               </div>
-              <button className="rounded-full border border-brandPrimary/20 bg-white px-4 py-2 text-sm font-semibold text-brandPrimary transition hover:bg-brandPrimary-soft">
-                Aplicar recomendacao
-              </button>
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brandPrimary-soft text-brandPrimary">
+                <Sparkles size={18} />
+              </div>
             </div>
-          </div>
-        </SurfaceCard>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {preferenceRows.map((row) => (
+                <div key={row.label} className="rounded-2xl border border-border/70 bg-surface-alt/60 p-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.3em] text-textMuted">
+                    {row.label}
+                  </div>
+                  <div className="mt-2 text-lg font-semibold text-textPrimary">{row.value}</div>
+                  <p className="mt-2 text-sm leading-6 text-textSecondary">{row.detail}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 rounded-3xl border border-border/70 bg-[linear-gradient(135deg,rgba(0,59,59,0.06),rgba(225,208,180,0.14))] p-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
+                    Desenho sugerido
+                  </p>
+                  <h3 className="mt-2 font-display text-xl font-semibold text-textPrimary">
+                    Interface mais limpa, com prioridade para vendas e atendimento.
+                  </h3>
+                </div>
+                <button className="rounded-full border border-brandPrimary/20 bg-white px-4 py-2 text-sm font-semibold text-brandPrimary transition hover:bg-brandPrimary-soft">
+                  Aplicar recomendacao
+                </button>
+              </div>
+            </div>
+          </SurfaceCard>
+        </div>
 
         <SurfaceCard className="p-5 md:p-6">
           <div className="flex items-center gap-3 border-b border-border/70 pb-4">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
+  ChevronRight,
   Filter,
   LayoutGrid,
   List,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { ReportButton } from '../reports/ReportButton';
 import { FloatingNotice } from '../components/FloatingNotice';
 import { EmptyState, MetricCard, PageHeader, SurfaceCard } from '../components/PageChrome';
 import { deleteSale, listSales, updateSaleStatus } from '../services/salesApi';
@@ -102,7 +104,12 @@ function SaleCard({
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-        <button type="button" onClick={() => onDelete(sale.id)} aria-label="Excluir venda" className="grid h-9 w-9 place-items-center rounded-full text-danger transition hover:bg-danger/10"><Trash2 size={15} /></button>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => onDelete(sale.id)} aria-label="Excluir venda" className="grid h-9 w-9 place-items-center rounded-full text-danger transition hover:bg-danger/10"><Trash2 size={15} /></button>
+          {sale.status !== SALE_STATUS.QUOTE && sale.status !== SALE_STATUS.CANCELLED && (
+            <ReportButton referenceId={sale.id} className="h-9 w-9" />
+          )}
+        </div>
         <span className="text-xs font-semibold text-textSecondary">
           {sale.sellerName || 'Sem responsável'}
         </span>
@@ -327,10 +334,36 @@ export function Sales() {
       </SurfaceCard>
 
       {view === 'pipeline' ? (
-        <div className="overflow-x-auto pb-3">
-          <div className="flex min-w-max snap-x gap-4">
-            {STAGES.map((stage) => {
-              const stageSales = visibleSales.filter((sale) => sale.status === stage.key);
+        <div className="relative group">
+          <button 
+            type="button"
+            onClick={() => {
+              const el = document.getElementById('kanban-scroll');
+              if (el) el.scrollBy({ left: -300, behavior: 'smooth' });
+            }}
+            className="absolute -left-4 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-border bg-surface text-brandPrimary shadow-lg transition-transform hover:scale-110 xl:grid"
+            aria-label="Rolar para esquerda"
+          >
+            <ChevronRight className="rotate-180" />
+          </button>
+          
+          <button 
+            type="button"
+            onClick={() => {
+              const el = document.getElementById('kanban-scroll');
+              if (el) el.scrollBy({ left: 300, behavior: 'smooth' });
+            }}
+            className="absolute -right-4 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-border bg-surface text-brandPrimary shadow-lg transition-transform hover:scale-110 xl:grid"
+            aria-label="Rolar para direita"
+          >
+            <ChevronRight />
+          </button>
+
+          {/* Kanban scroll superior trick using transform or just the hidden scrollbar */}
+          <div id="kanban-scroll" className="overflow-x-auto pb-4 pt-1 snap-x no-scrollbar">
+            <div className="flex min-w-max gap-4 px-2">
+              {STAGES.map((stage) => {
+                const stageSales = visibleSales.filter((sale) => sale.status === stage.key);
               const total = stageSales.reduce((sum, sale) => sum + sale.totalCents, 0);
               return (
                 <section
@@ -368,6 +401,7 @@ export function Sales() {
                 </section>
               );
             })}
+            </div>
           </div>
         </div>
       ) : (
@@ -404,9 +438,14 @@ export function Sales() {
                     Retomar
                   </Link>
                 ) : (
-                  <span className="rounded-full bg-surface-alt px-3 py-2 text-center text-xs font-semibold">
-                    {dateLabel(sale.expectedDelivery)}
-                  </span>
+                  <div className="flex items-center justify-end gap-2">
+                    {sale.status !== SALE_STATUS.CANCELLED && (
+                      <ReportButton referenceId={sale.id} className="h-8 w-8 rounded bg-brandPrimary/5" />
+                    )}
+                    <span className="rounded-full bg-surface-alt px-3 py-2 text-center text-xs font-semibold">
+                      {dateLabel(sale.expectedDelivery)}
+                    </span>
+                  </div>
                 )}
               </div>
             ))}

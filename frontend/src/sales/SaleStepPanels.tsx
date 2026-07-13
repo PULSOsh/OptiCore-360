@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { ScheduleConsultant } from '../calendar/schedule.constants';
+import { BarcodeScanner } from '../components/BarcodeScanner';
+import { lookupBarcode } from '../services/salesApi';
 
 import {
   SALE_PAYMENT_METHOD,
@@ -112,6 +114,21 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
     installmentCount,
     totals,
   } = props;
+  
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanMessage, setScanMessage] = useState('');
+
+  const handleScan = async (barcode: string) => {
+    setScanMessage('Buscando...');
+    try {
+      const item = await lookupBarcode(barcode);
+      props.onAddCatalogItem(item);
+      setShowScanner(false);
+      setScanMessage('');
+    } catch (error) {
+      setScanMessage('Item não encontrado ou fora de estoque.');
+    }
+  };
 
   if (currentStep === SALE_STEP.CUSTOMER) {
     const filtered = customers.filter((item) =>
@@ -200,7 +217,16 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
         />
         <div className="mt-6 grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
           <div>
-            <label className={label}>Catálogo e estoque</label>
+            <div className="flex items-center justify-between">
+              <label className={label}>Catálogo e estoque</label>
+              <button
+                type="button"
+                onClick={() => { setShowScanner(true); setScanMessage(''); }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brandPrimary transition hover:text-brandPrimary-soft"
+              >
+                <Search size={14} /> Ler código
+              </button>
+            </div>
             <input
               value={catalogSearch}
               onChange={(event) => props.onCatalogSearch(event.target.value)}
@@ -251,6 +277,13 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
                 <Plus size={16} /> Item manual
               </button>
             </div>
+            {showScanner && (
+              <BarcodeScanner
+                onScan={handleScan}
+                onClose={() => setShowScanner(false)}
+              />
+            )}
+            {scanMessage && <p className="mt-2 text-xs text-danger">{scanMessage}</p>}
           </div>
 
           <div className="space-y-3">

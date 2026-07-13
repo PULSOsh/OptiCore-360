@@ -315,9 +315,11 @@ model SystemUser {
   sessions     AuthSession[]
   passwordResetTokens PasswordResetToken[]
   auditLogs    AuditLog[]
+  storeMembers StoreMember[]
 
   @@index([active, name])
 }
+
 model ScheduleProfessional {
   id           String   @id @default(uuid())
   name         String
@@ -349,17 +351,30 @@ model ScheduleLocation {
 }
 
 model InventoryItem {
-  id       String @id @default(uuid())
-  code     String @unique
-  name     String
-  category String
-  brand    String
-  stock    Int    @default(0)
-  minStock Int    @default(0)
-  price      Float
-  orderItems OrderItem[]
-}
+  id        String  @id @default(uuid())
+  storeId   String?
+  code      String  @unique
+  sku       String?
+  name      String
+  category  String
+  brand     String
+  stock     Int     @default(0)
+  minStock  Int     @default(0)
+  price     Float
+  costCents Int     @default(0)
+  active    Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
+  store          Store?          @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  orderItems     OrderItem[]
+  barcodes       Barcode[]
+  stockMovements StockMovement[]
+
+  @@unique([storeId, sku])
+  @@index([storeId, category])
+  @@index([storeId, active])
+}
 
 model RepairOrder {
   id                String   @id @default(uuid())
@@ -418,6 +433,7 @@ model ServiceCatalogItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
 model LensPriceTable {
   id String @id @default(uuid())
   supplier String
@@ -440,6 +456,7 @@ model LensPriceTable {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
 model LensTreatmentPrice {
   id String @id @default(uuid())
   lensTableId String
@@ -449,6 +466,7 @@ model LensTreatmentPrice {
   active Boolean @default(true)
   lensTable LensPriceTable @relation(fields:[lensTableId], references:[id], onDelete:Cascade)
 }
+
 model AccessProfile {
   id String @id @default(uuid())
   name String @unique
@@ -457,6 +475,7 @@ model AccessProfile {
   createdAt DateTime @default(now())
   users SystemUser[]
 }
+
 model AuthSession {
   id String @id @default(uuid())
   userId String
@@ -470,6 +489,7 @@ model AuthSession {
   @@index([userId, expiresAt])
   @@index([expiresAt])
 }
+
 model PasswordResetToken {
   id String @id @default(uuid())
   userId String
@@ -483,6 +503,7 @@ model PasswordResetToken {
   @@index([userId, expiresAt])
   @@index([expiresAt])
 }
+
 model AuditLog {
   id String @id @default(uuid())
   userId String?
@@ -497,6 +518,7 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([entityType, entityId])
 }
+
 model SalesGoal {
   id String @id @default(uuid())
   referenceMonth DateTime
@@ -505,4 +527,128 @@ model SalesGoal {
   targetCents Int
   createdAt DateTime @default(now())
   @@index([referenceMonth, sellerId])
+}
+
+// ── Store Tenant ──────────────────────────────────────────────────────
+
+model Store {
+  id        String   @id @default(uuid())
+  name      String
+  tradeName String?
+  cnpj      String?  @unique
+  phone     String?
+  email     String?
+  address   String?
+  city      String?
+  state     String?
+  zipCode   String?
+  logoPath  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members        StoreMember[]
+  inventoryItems InventoryItem[]
+
+  @@index([name])
+}
+
+model StoreMember {
+  id        String   @id @default(uuid())
+  userId    String
+  storeId   String
+  role      String   @default("MEMBER")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  SystemUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeId])
+  @@index([storeId, active])
+  @@index([userId, active])
+}
+
+// ── Barcode ───────────────────────────────────────────────────────────
+
+model Barcode {
+  id              String   @id @default(uuid())
+  value           String   @unique
+  inventoryItemId String
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  inventoryItem InventoryItem          @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  replacements  BarcodeReplacementAudit[]
+
+  @@index([inventoryItemId, active])
+}
+
+model BarcodeReplacementAudit {
+  id             String   @id @default(uuid())
+  oldBarcodeId   String
+  newBarcodeValue String
+  reason         String
+  actorId        String?
+  createdAt      DateTime @default(now())
+
+  oldBarcode Barcode @relation(fields: [oldBarcodeId], references: [id], onDelete: Cascade)
+}
+
+// ── Stock Movement (append-only ledger) ───────────────────────────────
+
+model StockMovement {
+  id              String   @id @default(uuid())
+  inventoryItemId String
+  storeId         String?
+  type            String
+  quantity        Int
+  reason          String?
+  referenceType   String?
+  referenceId     String?
+  actorId         String?
+  createdAt       DateTime @default(now())
+
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@index([inventoryItemId, createdAt])
+  @@index([storeId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+// ── Document Snapshots ────────────────────────────────────────────────
+
+model DocumentSnapshot {
+  id            String   @id @default(uuid())
+  storeId       String?
+  type          String
+  referenceType String
+  referenceId   String
+  version       Int      @default(1)
+  contentHash   String
+  snapshotJson  String
+  pdfPath       String?
+  status        String   @default("ACTIVE")
+  generatedBy   String?
+  createdAt     DateTime @default(now())
+
+  audits DocumentAudit[]
+
+  @@unique([referenceType, referenceId, version])
+  @@index([storeId, type])
+  @@index([referenceType, referenceId])
+}
+
+model DocumentAudit {
+  id         String   @id @default(uuid())
+  snapshotId String
+  action     String
+  actorId    String?
+  metadata   String?
+  success    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  snapshot DocumentSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@index([snapshotId, createdAt])
 }

@@ -54,7 +54,7 @@ export async function getSaleHandler(request: Request, response: Response, next:
 export async function createSaleHandler(request: Request, response: Response, next: NextFunction) {
   try {
     const { input, totals } = parseSaleInput(request.body);
-    response.status(201).json(await createSale(input, totals, request.auth?.id || ''));
+    response.status(201).json(await createSale(input, totals, request.auth?.id || '', request.auth!.storeId));
   } catch (error) {
     next(error);
   }
@@ -72,7 +72,7 @@ export async function updateQuoteHandler(request: Request, response: Response, n
 export async function confirmQuoteHandler(request: Request, response: Response, next: NextFunction) {
   try {
     const { input, totals } = parseSaleInput(request.body);
-    response.json(await confirmQuote(param(request.params.id), input, totals, request.auth?.id || ''));
+    response.json(await confirmQuote(param(request.params.id), input, totals, request.auth?.id || '', request.auth!.storeId));
   } catch (error) {
     next(error);
   }
@@ -94,7 +94,7 @@ export async function updateSaleStatusHandler(
 export async function cancelSaleHandler(request: Request, response: Response, next: NextFunction) {
   try {
     const reason = typeof request.body.reason === 'string' ? request.body.reason : '';
-    response.json(await cancelSale(param(request.params.id), reason, request.body.lost === true));
+    response.json(await cancelSale(param(request.params.id), reason, request.body.lost === true, request.auth?.id || ''));
   } catch (error) {
     next(error);
   }

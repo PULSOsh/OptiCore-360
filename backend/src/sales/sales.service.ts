@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '../prisma';
+import { captureSnapshot, markDocumentCancelledByReference } from '../documents/document.service';
 import { createTimelineEvent } from '../timeline/timeline.service';
 import {
   INSTALLMENT_STATUS,
@@ -298,7 +299,7 @@ export async function getSale(id: string) {
   return serializeOrder(order);
 }
 
-export async function createSale(input: SaleInput, totals: SaleTotals, actorId: string) {
+export async function createSale(input: SaleInput, totals: SaleTotals, actorId: string, storeId: string) {
   return prisma.$transaction(async (transaction) => {
     await assertActorDiscountLimit(transaction, actorId, input);
     await validateOpticalOwnership(transaction, input);
@@ -327,9 +328,22 @@ export async function createSale(input: SaleInput, totals: SaleTotals, actorId: 
       occurredAt: order.date,
     });
 
-    return serializeOrder(
+    const serialized = serializeOrder(
       await transaction.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude }),
     );
+
+    // Capture snapshot for the document engine
+    await captureSnapshot({
+      storeId,
+      type: isQuote ? 'QUOTE' : 'RECEIPT',
+      referenceType: 'Order',
+      referenceId: order.id,
+      data: serialized,
+      actorId,
+      tx: transaction,
+    });
+
+    return serialized;
   });
 }
 
@@ -371,7 +385,7 @@ export async function updateQuote(id: string, input: SaleInput, totals: SaleTota
   });
 }
 
-export async function confirmQuote(id: string, input: SaleInput, totals: SaleTotals, actorId: string) {
+export async function confirmQuote(id: string, input: SaleInput, totals: SaleTotals, actorId: string, storeId: string) {
   return prisma.$transaction(async (transaction) => {
     const existing = await transaction.order.findUnique({ where: { id } });
     if (!existing) throw new SalesDomainError('NOT_FOUND', 'Orçamento não encontrado.', 404);
@@ -408,7 +422,20 @@ export async function confirmQuote(id: string, input: SaleInput, totals: SaleTot
       sourceId: order.id,
       occurredAt: new Date(),
     });
-    return serializeOrder(order);
+
+    const serialized = serializeOrder(order);
+
+    await captureSnapshot({
+      storeId,
+      type: 'RECEIPT',
+      referenceType: 'Order',
+      referenceId: order.id,
+      data: serialized,
+      actorId,
+      tx: transaction,
+    });
+
+    return serialized;
   });
 }
 
@@ -445,7 +472,7 @@ export async function changeSaleStatus(id: string, requestedStatus: string) {
   });
 }
 
-export async function cancelSale(id: string, reason: string, lost: boolean) {
+export async function cancelSale(id: string, reason: string, lost: boolean, actorId: string) {
   if (!reason.trim()) {
     throw new SalesDomainError('VALIDATION_ERROR', 'Informe o motivo do cancelamento ou perda.');
   }
@@ -474,6 +501,9 @@ export async function cancelSale(id: string, reason: string, lost: boolean) {
       sourceId: updated.id,
       occurredAt: new Date(),
     });
+
+    await markDocumentCancelledByReference('Order', id, actorId, transaction);
+
     return serializeOrder(updated);
   });
 }

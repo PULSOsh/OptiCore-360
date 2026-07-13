@@ -19,13 +19,12 @@ export function normalizeUserName(name: string): string {
 
 export function findActiveConsultant(
   consultants: ScheduleConsultant[],
-  activeUser: ActiveUser = ACTIVE_USER,
+  userName: string,
 ): ScheduleConsultant | null {
-  const normalizedActiveName = normalizeUserName(activeUser.name);
-
+  const normalizedActiveName = normalizeUserName(userName);
   return consultants.find((consultant) => normalizeUserName(consultant.name) === normalizedActiveName) ?? null;
 }
 
-export async function resolveActiveUser(): Promise<ScheduleConsultant | null> {
-  return findActiveConsultant(await listConsultants());
+export async function resolveActiveUser(userName: string): Promise<ScheduleConsultant | null> {
+  return findActiveConsultant(await listConsultants(), userName);
 }

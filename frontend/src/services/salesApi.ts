@@ -86,6 +86,10 @@ export function getSalesCatalog() {
   return request<SaleInventoryItem[]>('/sales/catalog');
 }
 
+export function lookupBarcode(barcode: string) {
+  return request<SaleInventoryItem>('/inventory/barcode/' + encodeURIComponent(barcode));
+}
+
 export function listSalesConsultants() {
   return request<{ id: string; name: string; role: string }[]>('/schedule/consultants');
 }

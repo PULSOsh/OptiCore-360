@@ -11,6 +11,8 @@ class TestAuthRepository implements AuthRepository {
     throw new Error('Not used by this test.');
   }
 
+  public async createAuditLog(_input: { action: string; entityId?: string; entityType: string; metadata?: string; userId?: string }): Promise<void> {}
+
   public async createUser(_input: CreateSystemUserInput): Promise<AuthUserRecord> {
     throw new Error('Not used by this test.');
   }
@@ -23,13 +25,15 @@ class TestAuthRepository implements AuthRepository {
 
   public async findUserByEmailNormalized(emailNormalized: string): Promise<AuthUserRecord | null> {
     return emailNormalized === 'member@example.com'
-      ? { active: true, emailNormalized, id: 'member-1', passwordHash: null }
+      ? { active: true, emailNormalized, id: 'member-1', mustChangePassword: false, name: 'Member', passwordHash: null, role: 'CONSULTANT' }
       : null;
   }
 
   public async revokeSessionsForUser(userId: string, _revokedAt: Date): Promise<void> {
     this.revokedUsers.push(userId);
   }
+
+  public async updatePassword(_userId: string, _passwordHash: string, _mustChangePassword: boolean): Promise<void> {}
 }
 
 test('auth normalizes email and rejects duplicates', async () => {

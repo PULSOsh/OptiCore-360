@@ -24,6 +24,9 @@ export class DuplicateEmailError extends Error {
 }
 
 class PrismaAuthRepository implements AuthRepository {
+  public async createAuditLog(input: { action: string; entityId?: string; entityType: string; metadata?: string; userId?: string }): Promise<void> {
+    await prisma.auditLog.create({ data: input });
+  }
   public async createSession(input: CreateAuthSessionInput): Promise<void> {
     await prisma.authSession.create({ data: input });
   }
@@ -69,6 +72,10 @@ class PrismaAuthRepository implements AuthRepository {
       data: { revokedAt },
     });
   }
+
+  public async updatePassword(userId: string, passwordHash: string, mustChangePassword: boolean): Promise<void> {
+    await prisma.systemUser.update({ where: { id: userId }, data: { passwordHash, mustChangePassword } });
+  }
 }
 
 export class AuthService {
@@ -101,9 +108,17 @@ export class AuthService {
     return this.repository.createUser(input);
   }
 
+  public async audit(action: string, entityType: string, input: { entityId?: string; metadata?: string; userId?: string } = {}): Promise<void> {
+    await this.repository.createAuditLog({ action, entityType, ...input });
+  }
+
   public async deactivateMember(userId: string, now: Date = new Date()): Promise<void> {
     await this.repository.deactivateUser(userId);
     await this.repository.revokeSessionsForUser(userId, now);
+  }
+
+  public async findUserByEmail(email: string): Promise<AuthUserRecord | null> {
+    return this.repository.findUserByEmailNormalized(this.normalizeEmail(email));
   }
 
   public async hashPassword(password: string): Promise<string> {
@@ -129,6 +144,12 @@ export class AuthService {
 
   public async verifyPassword(passwordHash: string, password: string): Promise<boolean> {
     return argon2.verify(passwordHash, password);
+  }
+
+  public async replacePassword(userId: string, password: string, now: Date = new Date()): Promise<void> {
+    await this.repository.updatePassword(userId, await this.hashPassword(password), false);
+    await this.repository.revokeSessionsForUser(userId, now);
+    await this.audit('PASSWORD_CHANGED', 'SystemUser', { entityId: userId, userId });
   }
 
   private hashSessionToken(token: string): string {

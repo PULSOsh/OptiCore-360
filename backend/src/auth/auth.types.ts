@@ -22,7 +22,10 @@ export interface AuthUserRecord {
   active: boolean;
   emailNormalized: string | null;
   id: string;
+  mustChangePassword: boolean;
+  name: string;
   passwordHash: string | null;
+  role: string;
 }
 
 export interface CreateAuthSessionInput {
@@ -39,10 +42,12 @@ export interface CreateSystemUserInput {
 }
 
 export interface AuthRepository {
+  createAuditLog(input: { action: string; entityId?: string; entityType: string; metadata?: string; userId?: string }): Promise<void>;
   createSession(input: CreateAuthSessionInput): Promise<void>;
   createUser(input: CreateSystemUserInput): Promise<AuthUserRecord>;
   deactivateUser(userId: string): Promise<void>;
   findSessionByTokenHash(tokenHash: string): Promise<AuthSessionRecord | null>;
   findUserByEmailNormalized(emailNormalized: string): Promise<AuthUserRecord | null>;
   revokeSessionsForUser(userId: string, revokedAt: Date): Promise<void>;
+  updatePassword(userId: string, passwordHash: string, mustChangePassword: boolean): Promise<void>;
 }

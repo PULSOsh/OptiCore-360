@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -20,6 +21,7 @@ vi.mock('../services/scheduleApi', () => mocks);
 describe('Calendar', () => {
   afterEach(cleanup);
   beforeEach(() => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
     vi.clearAllMocks();
     mocks.listAppointments.mockResolvedValue([]);
     mocks.listConsultants.mockResolvedValue([]);
@@ -32,5 +34,20 @@ describe('Calendar', () => {
     render(<MemoryRouter initialEntries={['/calendar?type=TASK']}><Calendar /></MemoryRouter>);
 
     expect(await screen.findByRole('combobox', { name: 'Tipo de compromisso' })).toHaveValue('TASK');
+  });
+
+  it('uses the day view and collapses filters on a compact screen', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const user = userEvent.setup();
+
+    render(<MemoryRouter initialEntries={['/calendar?type=TASK']}><Calendar /></MemoryRouter>);
+
+    expect(await screen.findByRole('button', { name: 'Dia' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Mostrar filtros' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Tipo de compromisso' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar filtros' }));
+
+    expect(screen.getByRole('combobox', { name: 'Tipo de compromisso' })).toHaveValue('TASK');
   });
 });

@@ -125,6 +125,7 @@ export function Calendar() {
   const [originFilter, setOriginFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState(() => searchParams.get('type') === 'TASK' ? 'TASK' : '');
+  const [filtersOpen, setFiltersOpen] = useState(() => window.innerWidth >= 640);
   const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -423,12 +424,26 @@ export function Calendar() {
               className="w-full rounded-2xl border border-border bg-background py-3 pl-11 pr-4 text-sm outline-none focus:border-brandPrimary"
             />
           </div>
-          <div className="flex gap-2 rounded-2xl border border-border bg-background p-1.5">
-            <Filter size={15} className="ml-2 self-center text-textMuted" />
+          <button
+            type="button"
+            aria-controls="calendar-filters"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((current) => !current)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-border bg-surface px-4 text-sm font-semibold text-textPrimary sm:hidden"
+          >
+            <Filter size={16} /> {filtersOpen ? 'Ocultar filtros' : 'Mostrar filtros'}
+          </button>
+          <div
+            id="calendar-filters"
+            hidden={!filtersOpen}
+            className={(filtersOpen ? 'grid ' : 'hidden ') + 'gap-2 rounded-2xl border border-border bg-background p-2 sm:flex'}
+          >
+            <div className="hidden items-center gap-2 px-2 text-textMuted sm:flex"><Filter size={15} /></div>
             <select
+              aria-label="Profissional"
               value={professionalFilter}
               onChange={(event) => setProfessionalFilter(event.target.value)}
-              className="min-h-10 bg-transparent text-sm outline-none"
+              className="min-h-11 w-full rounded-xl bg-surface px-3 text-sm outline-none sm:w-auto sm:bg-transparent"
             >
               <option value="">Todos os profissionais</option>
               {professionals.map((professional) => (
@@ -438,9 +453,10 @@ export function Calendar() {
               ))}
             </select>
             <select
+              aria-label="Origem"
               value={originFilter}
               onChange={(event) => setOriginFilter(event.target.value)}
-              className="min-h-10 border-l border-border bg-transparent pl-2 text-sm outline-none"
+              className="min-h-11 w-full rounded-xl bg-surface px-3 text-sm outline-none sm:w-auto sm:border-l sm:border-border sm:bg-transparent"
             >
               <option value="">Interno e externo</option>
               {Object.entries(ORIGIN_LABELS).map(([key, label]) => (
@@ -448,9 +464,10 @@ export function Calendar() {
               ))}
             </select>
             <select
+              aria-label="Situação"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="min-h-10 border-l border-border bg-transparent pl-2 text-sm outline-none"
+              className="min-h-11 w-full rounded-xl bg-surface px-3 text-sm outline-none sm:w-auto sm:border-l sm:border-border sm:bg-transparent"
             >
               <option value="">Todas as situações</option>
               {Object.entries(STATUS_LABELS).map(([key, label]) => (
@@ -461,7 +478,7 @@ export function Calendar() {
               aria-label="Tipo de compromisso"
               value={typeFilter}
               onChange={(event) => setTypeFilter(event.target.value)}
-              className="min-h-10 border-l border-border bg-transparent pl-2 text-sm outline-none"
+              className="min-h-11 w-full rounded-xl bg-surface px-3 text-sm outline-none sm:w-auto sm:border-l sm:border-border sm:bg-transparent"
             >
               <option value="">Todos os tipos</option>
               {Object.entries(TYPE_LABELS).map(([key, label]) => (
@@ -509,8 +526,9 @@ export function Calendar() {
                   key={key}
                   type="button"
                   onClick={() => setView(key as 'day' | 'week' | 'month')}
+                  aria-pressed={view === key}
                   className={
-                    'inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ' +
+                    'inline-flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ' +
                     (view === key ? 'bg-brandPrimary text-white' : 'text-textMuted')
                   }
                 >
@@ -588,6 +606,14 @@ export function Calendar() {
           }}
         />
       ) : null}
+
+      <button
+        type="button"
+        onClick={() => setFormOpen(true)}
+        className="fixed bottom-5 left-4 right-4 z-20 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brandPrimary px-4 text-sm font-semibold text-white shadow-lg sm:hidden"
+      >
+        <Plus size={17} /> Criar novo compromisso
+      </button>
     </div>
   );
 }
@@ -640,6 +666,16 @@ function AppointmentCard({
           <p className="mt-2 text-sm text-textSecondary">
             {appointmentLabel(appointment.type, TYPE_LABELS)} · {appointment.professional?.name || 'Profissional não informado'}
           </p>
+          {appointment.type === 'TASK' ? (
+            <span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              Tarefa operacional
+            </span>
+          ) : null}
+          {appointment.requiresConsultantReassignment ? (
+            <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-sm font-semibold text-warning">
+              Responsável desativado: reatribua este compromisso.
+            </p>
+          ) : null}
           <p className="mt-1 text-sm text-textSecondary">
             {appointment.origin === APPOINTMENT_ORIGIN.EXTERNAL
               ? (appointment.professional?.clinicName || 'Clínica externa')

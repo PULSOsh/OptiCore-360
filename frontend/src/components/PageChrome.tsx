@@ -35,7 +35,7 @@ export function PageHeader({
             </p>
           ) : null}
         </div>
-        {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap gap-3 [&>button]:min-h-11 [&>button]:justify-center">{actions}</div> : null}
       </div>
     </div>
   );

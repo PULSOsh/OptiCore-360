@@ -173,8 +173,8 @@ async function resolveConsultant(
     );
   }
 
-  const consultant = await transaction.systemUser.findFirst({
-    where: { id: input.consultantId, active: true },
+  const consultant = await transaction.systemUser.findUnique({
+    where: { id: input.consultantId },
   });
   if (!consultant) {
     throw new ScheduleDomainError(
@@ -183,7 +183,22 @@ async function resolveConsultant(
       422,
     );
   }
+  ensureFutureConsultantAssignment(input, consultant.active);
   return consultant;
+}
+
+export function ensureFutureConsultantAssignment(
+  input: Pick<AppointmentInput, 'date'>,
+  consultantActive: boolean,
+  now = new Date(),
+) {
+  if (!consultantActive && input.date >= now) {
+    throw new ScheduleDomainError(
+      'CONSULTANT_REASSIGNMENT_REQUIRED',
+      'Este consultor está desativado. Reatribua os compromissos futuros antes de salvar.',
+      422,
+    );
+  }
 }
 function appointmentData(input: AppointmentInput, consultantName?: string) {
   return {
@@ -235,11 +250,17 @@ export function buildAppointmentWhere(filters: AppointmentFilters): Prisma.Appoi
 }
 
 export async function listAppointments(filters: AppointmentFilters) {
-  return prisma.appointment.findMany({
+  const now = new Date();
+  const appointments = await prisma.appointment.findMany({
     where: buildAppointmentWhere(filters),
     include: appointmentInclude,
     orderBy: { date: 'asc' },
   });
+  return appointments.map((appointment) => ({
+    ...appointment,
+    requiresConsultantReassignment:
+      appointment.date >= now && appointment.consultant !== null && !appointment.consultant.active,
+  }));
 }
 
 export async function getAppointment(id: string) {

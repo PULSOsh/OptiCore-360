@@ -1,3 +1,20 @@
+html,
+body,
+#root {
+  min-width: 0;
+  max-width: 100%;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+button,
+select,
+input {
+  max-width: 100%;
+}
+
 .counter {
   font-size: 16px;
   padding: 5px 10px;

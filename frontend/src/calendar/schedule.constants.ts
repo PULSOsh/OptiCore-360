@@ -79,9 +79,11 @@ export interface ScheduleAppointment {
   reminderMinutes: number;
   resultNotes?: string | null;
   prescriptionReceived: boolean;
+  requiresConsultantReassignment?: boolean;
   customer: Customer;
   professional?: ScheduleProfessional | null;
   location?: ScheduleLocation | null;
+  consultant?: ScheduleConsultant | null;
 }
 
 export interface ScheduleAppointmentPayload {

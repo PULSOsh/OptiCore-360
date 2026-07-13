@@ -1,392 +1,103 @@
-import { useEffect, useMemo, useState } from 'react';
+import { CalendarDays, CheckSquare, ChevronRight, CircleDollarSign, LoaderCircle, Plus, Target, TrendingUp } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-import { EmptyState, MetricCard, PageHeader, SurfaceCard } from '../components/PageChrome';
-import { apiPath } from '../services/apiBase';
-import type { Goals, Order } from '../types';
+import { EmptyState, MetricCard, SurfaceCard } from '../components/PageChrome';
+import { ACTIVE_USER, resolveActiveUser } from '../dashboard/activeUser';
+import { selectNextAppointment, selectOpenTasks } from '../dashboard/dashboard.utils';
+import type { ScheduleAppointment, ScheduleConsultant } from '../calendar/schedule.constants';
+import { getConsultantDashboard, type ConsultantDashboard } from '../services/dashboardApi';
+import { listAppointments } from '../services/scheduleApi';
 
-type DashboardData = {
-  goals: Goals;
-  orders: Order[];
-};
+const USER_ROLE = { CONSULTANT: 'CONSULTANT' } as const;
+type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE];
 
-const currencyFormatter = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-  minimumFractionDigits: 2,
-});
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const longDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Fortaleza' });
+const shortTime = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Fortaleza' });
 
-function formatCurrency(value: number) {
-  return currencyFormatter.format(value || 0);
+interface RoutineRange { from: string; to: string; }
+
+function fortalezaTodayRange(now: Date = new Date()): RoutineRange {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  const start = `${part('year')}-${part('month')}-${part('day')}`;
+  const startDate = new Date(`${start}T00:00:00-03:00`);
+  const nextDate = new Date(startDate.getTime() + 86_400_000);
+  return { from: startDate.toISOString(), to: nextDate.toISOString() };
 }
 
-function ProgressRing({ value, color }: { value: number; color: string }) {
-  const size = 88;
-  const stroke = 8;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const safeValue = Math.max(0, Math.min(100, value));
-  const dashOffset = circumference - (circumference * safeValue) / 100;
+function firstName(name: string): string { return name.trim().split(/\s+/)[0] || ACTIVE_USER.name; }
+function formatCents(value: number): string { return money.format(value / 100); }
+function isConsultant(role: string): role is UserRole { return role === USER_ROLE.CONSULTANT; }
 
-  return (
-    <div className="relative h-24 w-24">
-      <svg className="h-full w-full -rotate-90" viewBox={`0 0 ${size} ${size}`}>
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="rgba(0,0,0,0.08)"
-          strokeWidth={stroke}
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          className="transition-all duration-700 ease-out"
-        />
-      </svg>
-      <div className="absolute inset-0 grid place-items-center">
-        <span className="font-display text-lg font-semibold text-textPrimary">
-          {safeValue.toFixed(0)}%
-        </span>
-      </div>
-    </div>
-  );
+function SectionFailure({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <div className="rounded-2xl border border-danger/20 bg-danger/5 p-4 text-sm text-textSecondary"><p>{message}</p><button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-full border border-danger/30 px-4 font-semibold text-danger hover:bg-danger/10">Tentar novamente</button></div>;
+}
+
+function RoutineList({ appointments }: { appointments: ScheduleAppointment[] }) {
+  const nextAppointment = selectNextAppointment(appointments);
+  const tasks = selectOpenTasks(appointments);
+  return <div className="grid gap-4 xl:grid-cols-2">
+    <SurfaceCard className="p-5">
+      <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-textMuted">Próxima agenda</p><h2 className="mt-1 font-display text-xl font-semibold text-textPrimary">Seu próximo compromisso</h2></div><CalendarDays className="text-brandPrimary" size={21} /></div>
+      {nextAppointment ? <div className="mt-5 rounded-2xl bg-brandPrimary-soft/60 p-4"><p className="font-semibold text-textPrimary">{nextAppointment.title}</p><p className="mt-1 text-sm text-textSecondary">{shortTime.format(new Date(nextAppointment.date))} · {nextAppointment.customer.name}</p></div> : <p className="mt-5 text-sm text-textSecondary">Nenhum compromisso restante hoje.</p>}
+      <Link to="/calendar" className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brandPrimary">Ver agenda <ChevronRight size={16} /></Link>
+    </SurfaceCard>
+    <SurfaceCard className="p-5">
+      <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-textMuted">Tarefas de hoje</p><h2 className="mt-1 font-display text-xl font-semibold text-textPrimary">Prioridades da rotina</h2></div><CheckSquare className="text-brandPrimary" size={21} /></div>
+      {tasks.length ? <ul className="mt-5 space-y-2">{tasks.map((task) => <li key={task.id} className="rounded-2xl bg-surface-alt/70 px-4 py-3 text-sm font-medium text-textPrimary">{task.title}</li>)}</ul> : <p className="mt-5 text-sm text-textSecondary">Nenhuma tarefa aberta para hoje.</p>}
+      <Link to="/calendar?type=TASK" className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brandPrimary">Ver todas <ChevronRight size={16} /></Link>
+    </SurfaceCard>
+  </div>;
 }
 
 export function Dashboard() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<ScheduleConsultant | null | undefined>(undefined);
+  const [commercial, setCommercial] = useState<ConsultantDashboard | null>(null);
+  const [commercialError, setCommercialError] = useState(false);
+  const [commercialLoading, setCommercialLoading] = useState(false);
+  const [appointments, setAppointments] = useState<ScheduleAppointment[] | null>(null);
+  const [routineError, setRoutineError] = useState(false);
+  const [routineLoading, setRoutineLoading] = useState(false);
 
-  const loadDashboard = () => {
-    setLoading(true);
-    fetch(apiPath('/api/dashboard'))
-      .then((res) => res.json())
-      .then((resData) => {
-        setData(resData);
-        setLoading(false);
-      })
-      .catch((error) => {
-        console.error('Erro ao carregar dashboard:', error);
-        setLoading(false);
-      });
-  };
-
-  useEffect(() => {
-    loadDashboard();
+  const loadCommercial = useCallback(async (consultantId: string) => {
+    setCommercialLoading(true); setCommercialError(false);
+    try { setCommercial(await getConsultantDashboard(consultantId)); } catch { setCommercialError(true); } finally { setCommercialLoading(false); }
   }, []);
+  const loadRoutine = useCallback(async (consultantId: string) => {
+    setRoutineLoading(true); setRoutineError(false);
+    try { setAppointments(await listAppointments({ consultantId, ...fortalezaTodayRange() })); } catch { setRoutineError(true); } finally { setRoutineLoading(false); }
+  }, []);
+  const loadProfile = useCallback(async () => {
+    setProfile(undefined);
+    try {
+      const activeProfile = await resolveActiveUser();
+      setProfile(activeProfile);
+      if (activeProfile) { void loadRoutine(activeProfile.id); if (isConsultant(activeProfile.role)) void loadCommercial(activeProfile.id); }
+    } catch { setProfile(null); }
+  }, [loadCommercial, loadRoutine]);
 
-  const summary = useMemo(() => {
-    if (!data) {
-      return null;
-    }
+  useEffect(() => { void loadProfile(); }, [loadProfile]);
 
-    const { goals, orders } = data;
-    const monthlyPct = Math.min(100, (goals.monthlyProgress / goals.monthlyTotal) * 100);
-    const weeklyPct = Math.min(100, (goals.weeklyProgress / goals.weeklyTotal) * 100);
-    const totalRevenue = orders.reduce((sum, order) => sum + (order.value || 0), 0);
-    const ticketMedio = orders.length > 0 ? totalRevenue / orders.length : 0;
-    const selfRank = goals.ranking.find((rank) => rank.name.toLowerCase().includes('sofia'));
-    const mySales = selfRank ? selfRank.sales : goals.weeklyProgress;
-    const commission = mySales * 0.06;
+  if (profile === undefined) return <SurfaceCard className="p-8" aria-busy="true"><LoaderCircle className="animate-spin text-brandPrimary" /><p className="mt-3 text-sm text-textSecondary">Preparando seu painel...</p></SurfaceCard>;
+  if (profile === null) return <EmptyState title="Perfil indisponível" description="Não encontramos seu perfil pessoal. Tente novamente antes de carregar dados personalizados." action={<button type="button" onClick={() => void loadProfile()} className="min-h-11 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white">Tentar novamente</button>} />;
 
-    return {
-      monthlyPct,
-      weeklyPct,
-      totalRevenue,
-      ticketMedio,
-      commission,
-      mySales,
-    };
-  }, [data]);
+  const sellingProfile = isConsultant(profile.role);
+  return <div className="space-y-5 pb-10 sm:space-y-6">
+    <section className="rounded-[2rem] border border-border/70 bg-surface/90 p-5 shadow-[0_24px_70px_-45px_rgba(0,59,59,0.45)] md:p-7"><p className="text-xs font-semibold uppercase tracking-[0.25em] text-textMuted">{longDate.format(new Date())}</p><div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="font-display text-3xl font-semibold tracking-tight text-textPrimary sm:text-4xl">Olá, {firstName(profile.name)}</h1><p className="mt-2 max-w-xl text-sm text-textSecondary">Aqui está a leitura essencial para conduzir seu dia.</p></div><Link to="/sales/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brandPrimary-hover"><Plus size={17} />Nova venda</Link></div></section>
 
-  const lostSales = data?.goals.lostSales ?? [];
+    {sellingProfile ? <>
+      {commercialLoading ? <SurfaceCard className="h-56 animate-pulse bg-brandPrimary/10" aria-label="Carregando resumo comercial"><span className="sr-only">Carregando resumo comercial</span></SurfaceCard> : null}
+      {commercialError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar seu resumo comercial." onRetry={() => void loadCommercial(profile.id)} /></SurfaceCard> : null}
+      {commercial ? <><SurfaceCard className="overflow-hidden border-brandPrimary/30 bg-[linear-gradient(135deg,#003b3b,#0c7c7c)] p-5 text-white md:p-7"><div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/70">Meta mensal</p><h2 className="mt-2 font-display text-3xl font-semibold">{commercial.goal ? formatCents(commercial.sales.monthlyCents) : 'Meta não definida'}</h2><p className="mt-2 text-sm text-white/75">{commercial.goal ? `de ${formatCents(commercial.goal.monthlyTargetCents)} planejados` : 'Defina uma meta para acompanhar seu avanço.'}</p></div><div className="min-w-36"><div className="flex justify-between text-xs font-semibold"><span>Progresso</span><span>{commercial.goal?.progressPercent ?? 0}%</span></div><div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-brandSecondary" style={{ width: `${Math.min(100, Math.max(0, commercial.goal?.progressPercent ?? 0))}%` }} /></div></div></div></SurfaceCard><div className="grid gap-4 sm:grid-cols-3"><MetricCard label="Vendas de hoje" value={formatCents(commercial.sales.todayCents)} detail="Confirmadas hoje" tone="primary" /><MetricCard label="Comissão estimada" value={formatCents(commercial.sales.commissionCents)} detail="Sobre as vendas elegíveis" tone="success" /><MetricCard label="Ticket médio" value={formatCents(commercial.sales.ticketAverageCents)} detail={`${commercial.sales.eligibleOrderCount} venda(s) no mês`} tone="neutral" /></div></> : null}
+    </> : <SurfaceCard className="p-5"><TrendingUp className="text-brandPrimary" size={22} /><h2 className="mt-3 font-display text-xl font-semibold text-textPrimary">Rotina em foco</h2><p className="mt-2 text-sm leading-6 text-textSecondary">Os indicadores comerciais são exclusivos para consultores. Acompanhe sua agenda e prioridades abaixo.</p></SurfaceCard>}
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Visão geral"
-        title="Radar de vendas e operação"
-        description="Acompanhe metas, margem, valor médio por venda e os pontos que merecem intervenção imediata sem abrir várias telas."
-        actions={
-          <>
-            <button
-              onClick={loadDashboard}
-              className="rounded-full border border-border/70 bg-surface px-4 py-2 text-sm font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary"
-            >
-              Atualizar painel
-            </button>
-            <button className="rounded-full bg-brandPrimary px-4 py-2 text-sm font-semibold text-white shadow-[0_16px_35px_-22px_rgba(0,59,59,0.8)] transition hover:bg-brandPrimary-hover">
-              Abrir atalho de venda
-            </button>
-          </>
-        }
-      />
-
-      {loading ? (
-        <SurfaceCard className="p-8">
-          <div className="space-y-4">
-            <div className="h-4 w-40 animate-pulse rounded-full bg-surface-alt" />
-            <div className="h-28 rounded-[1.5rem] bg-surface-alt/80 animate-pulse" />
-            <div className="grid gap-4 md:grid-cols-4">
-              <div className="h-24 rounded-[1.5rem] bg-surface-alt/80 animate-pulse" />
-              <div className="h-24 rounded-[1.5rem] bg-surface-alt/80 animate-pulse" />
-              <div className="h-24 rounded-[1.5rem] bg-surface-alt/80 animate-pulse" />
-              <div className="h-24 rounded-[1.5rem] bg-surface-alt/80 animate-pulse" />
-            </div>
-          </div>
-        </SurfaceCard>
-      ) : null}
-
-      {!loading && !data ? (
-        <EmptyState
-          title="Falha no carregamento"
-          description="Não foi possível montar a visão geral agora. Tente atualizar o painel e verifique a conexão com o servidor."
-          action={
-            <button
-              onClick={loadDashboard}
-              className="rounded-full bg-brandPrimary px-4 py-2 text-sm font-semibold text-white transition hover:bg-brandPrimary-hover"
-            >
-              Tentar novamente
-            </button>
-          }
-        />
-      ) : null}
-
-      {summary && data ? (
-        <>
-          <SurfaceCard className="overflow-hidden">
-            <div className="grid gap-6 p-5 md:p-6 xl:grid-cols-[1.2fr_0.8fr]">
-              <div className="rounded-[2rem] border border-brandPrimary/10 bg-[linear-gradient(135deg,rgba(0,59,59,0.93),rgba(0,79,79,0.82))] p-5 text-white shadow-[0_24px_70px_-42px_rgba(0,59,59,0.75)] md:p-6">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.45em] text-brandSecondary-soft/90">
-                  Resumo executivo
-                </p>
-                <div className="mt-4 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-                  <div>
-                    <div className="font-display text-4xl font-semibold tracking-tight md:text-5xl">
-                      {formatCurrency(summary.totalRevenue)}
-                    </div>
-                    <p className="mt-3 max-w-xl text-sm leading-6 text-white/78 md:text-base">
-                      Faturamento acumulado nas vendas capturadas pelo sistema, com foco em conversao, margem e leitura rapida para a equipe.
-                    </p>
-                    <div className="mt-5 flex flex-wrap gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-white/78">
-                      <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1">
-                        {data.orders.length} vendas ativas
-                      </span>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1">
-                        {formatCurrency(summary.ticketMedio)} valor médio por venda
-                      </span>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1">
-                        {summary.mySales.toFixed(0)} pontos de comissão
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                    <div className="rounded-[1.5rem] border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-white/65">
-                            Meta mensal
-                          </p>
-                          <p className="mt-2 text-sm text-white/70">
-                            {formatCurrency(data.goals.monthlyProgress)} de {formatCurrency(data.goals.monthlyTotal)}
-                          </p>
-                        </div>
-                        <ProgressRing value={summary.monthlyPct} color="#e1d0b4" />
-                      </div>
-                    </div>
-
-                    <div className="rounded-[1.5rem] border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-white/65">
-                            Meta semanal
-                          </p>
-                          <p className="mt-2 text-sm text-white/70">
-                            {formatCurrency(data.goals.weeklyProgress)} de {formatCurrency(data.goals.weeklyTotal)}
-                          </p>
-                        </div>
-                        <ProgressRing value={summary.weeklyPct} color="#ffffff" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-                <div className="rounded-[1.75rem] border border-border/70 bg-surface-alt/55 p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                      Classificação interna
-                    </p>
-                    <span className="rounded-full bg-brandPrimary-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-brandPrimary">
-                      Atual
-                    </span>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {data.goals.ranking.slice(0, 3).map((rank, index) => {
-                      const maxSales = data.goals.ranking[0]?.sales || 1;
-                      const width = Math.max(12, (rank.sales / maxSales) * 100);
-                      return (
-                        <div key={rank.name}>
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-semibold text-textPrimary">#{index + 1} {rank.name}</span>
-                            <span className="font-semibold text-textSecondary">{rank.sales}</span>
-                          </div>
-                          <div className="mt-2 h-2 rounded-full bg-surface">
-                            <div
-                              className="h-2 rounded-full bg-brandPrimary transition-all"
-                              style={{ width: `${width}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="rounded-[1.75rem] border border-border/70 bg-surface-alt/55 p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                      Alertas
-                    </p>
-                    <span className="rounded-full bg-warning/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-warning">
-                      {lostSales.length}
-                    </span>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    {lostSales.slice(0, 2).map((item) => (
-                      <div key={`${item.customer}-${item.date}`} className="rounded-2xl border border-border/70 bg-surface px-4 py-3">
-                        <div className="flex items-center justify-between gap-4 text-sm">
-                          <span className="font-semibold text-textPrimary">{item.customer}</span>
-                          <span className="font-semibold text-danger">{formatCurrency(item.value)}</span>
-                        </div>
-                        <p className="mt-1 text-xs uppercase tracking-[0.2em] text-textMuted">
-                          {item.reason}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </SurfaceCard>
-
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
-              label="Faturamento do mes"
-              value={formatCurrency(data.goals.monthlyProgress)}
-              detail={`Meta: ${formatCurrency(data.goals.monthlyTotal)} | ${summary.monthlyPct.toFixed(0)}% concluido`}
-              tone="primary"
-            />
-            <MetricCard
-              label="Faturamento da semana"
-              value={formatCurrency(data.goals.weeklyProgress)}
-              detail={`Meta: ${formatCurrency(data.goals.weeklyTotal)} | ${summary.weeklyPct.toFixed(0)}% concluido`}
-              tone="success"
-            />
-            <MetricCard
-              label="Comissao projetada"
-              value={formatCurrency(summary.commission)}
-              detail="Baseada no desempenho da consultora em destaque."
-              tone="warning"
-            />
-            <MetricCard
-              label="Valor médio por venda"
-              value={formatCurrency(summary.ticketMedio)}
-              detail={`${data.orders.length} vendas registradas no periodo.`}
-              tone="neutral"
-            />
-          </div>
-
-          <div className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
-            <SurfaceCard className="p-5 md:p-6">
-              <div className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                    Mix de alta margem
-                  </p>
-                  <h2 className="mt-2 font-display text-2xl font-semibold text-textPrimary">
-                    Acompanhe os itens que puxam o resultado.
-                  </h2>
-                </div>
-                <div className="rounded-full bg-brandPrimary-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-brandPrimary">
-                  Operacao
-                </div>
-              </div>
-
-              <div className="mt-5 space-y-5">
-                {Object.entries(data.goals.productMix).map(([key, item]) => {
-                  const pct = Math.min(100, (item.current / item.target) * 100);
-                  return (
-                    <div key={key}>
-                      <div className="mb-2 flex items-center justify-between gap-4 text-sm">
-                        <span className="font-semibold uppercase tracking-[0.2em] text-textSecondary">
-                          {item.label}
-                        </span>
-                        <span className="font-semibold text-textPrimary">
-                          {item.current} / {item.target} un ({pct.toFixed(0)}%)
-                        </span>
-                      </div>
-                      <div className="h-3 overflow-hidden rounded-full bg-background ring-1 ring-border/70">
-                        <div
-                          className="h-full rounded-full bg-[linear-gradient(90deg,#003b3b,#0c7c7c,#e1d0b4)] transition-all duration-700"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </SurfaceCard>
-
-            <SurfaceCard className="p-5 md:p-6">
-              <div className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                    Aceleradores de comissao
-                  </p>
-                  <h2 className="mt-2 font-display text-2xl font-semibold text-textPrimary">
-                    Campanhas ativas e ganhos extras.
-                  </h2>
-                </div>
-                <div className="rounded-full bg-success/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-success">
-                  Incentivos
-                </div>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {data.goals.campaigns.map((campaign) => (
-                  <div key={campaign.name} className="rounded-2xl border border-border/70 bg-surface-alt/55 p-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h3 className="font-semibold uppercase tracking-[0.2em] text-textPrimary">
-                          {campaign.name}
-                        </h3>
-                        <p className="mt-2 text-sm leading-6 text-textSecondary">
-                          {campaign.description}
-                        </p>
-                      </div>
-                      <span className="rounded-full bg-success/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-success">
-                        x{campaign.multiplier}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </SurfaceCard>
-          </div>
-        </>
-      ) : null}
-    </div>
-  );
+    {routineLoading ? <SurfaceCard className="h-64 animate-pulse" aria-label="Carregando rotina"><span className="sr-only">Carregando rotina</span></SurfaceCard> : null}
+    {routineError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar sua rotina." onRetry={() => void loadRoutine(profile.id)} /></SurfaceCard> : null}
+    {appointments ? <RoutineList appointments={appointments} /> : null}
+    <SurfaceCard className="grid gap-3 p-4 sm:grid-cols-3"><Link to="/sales/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brandPrimary hover:bg-brandPrimary-soft"><CircleDollarSign size={18} />Nova venda</Link><Link to="/calendar" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brandPrimary hover:bg-brandPrimary-soft"><CalendarDays size={18} />Ver agenda</Link><Link to="/calendar?type=TASK" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brandPrimary hover:bg-brandPrimary-soft"><Target size={18} />Ver tarefas</Link></SurfaceCard>
+  </div>;
 }
-
-

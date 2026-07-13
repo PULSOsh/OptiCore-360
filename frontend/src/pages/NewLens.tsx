@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { PageHeader, SurfaceCard } from '../components/PageChrome';
 import { apiPath } from '../services/apiBase';
+import { apiFetch } from '../services/apiClient';
 
 interface LensFormState {
   supplier: string;
@@ -120,7 +121,7 @@ export function NewLens() {
     setSaving(true);
     setError('');
     try {
-      const response = await fetch(apiPath('/api/catalog/lenses'), {
+      const response = await apiFetch(apiPath('/api/catalog/lenses'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

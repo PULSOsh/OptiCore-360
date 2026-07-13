@@ -6,6 +6,7 @@ import type {
 } from '../types';
 import type { RegistrationDraft } from '../customer/customerForm.types';
 import { apiPath } from './apiBase';
+import { apiFetch } from './apiClient';
 
 const API_BASE = apiPath('/api');
 
@@ -21,7 +22,7 @@ export class CustomerApiError extends Error {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${url}`, init);
+  const response = await apiFetch(`${API_BASE}${url}`, init);
   const payload: unknown = await response.json();
   if (!response.ok) throw new CustomerApiError(payload as ApiErrorPayload, response.status);
   return payload as T;

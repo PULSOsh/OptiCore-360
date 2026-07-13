@@ -1,4 +1,5 @@
 import { apiPath } from './apiBase';
+import { apiFetch } from './apiClient';
 
 const API_BASE = apiPath('/api');
 
@@ -45,7 +46,7 @@ interface DashboardApiErrorPayload {
 }
 
 async function request<T>(path: string): Promise<T> {
-  const response = await fetch(API_BASE + path);
+  const response = await apiFetch(API_BASE + path);
   const payload: unknown = await response.json();
 
   if (!response.ok) {

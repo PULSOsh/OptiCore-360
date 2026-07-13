@@ -68,4 +68,10 @@ describe('Login', () => {
     expect(screen.getByRole('button', { name: 'Mostrar senha' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Entrar no sistema' })).toHaveClass('min-h-11');
   });
+
+  it('does not expose the password-change form from a query string without a session', () => {
+    renderLogin('/login?alterar-senha=1');
+    expect(screen.getByRole('button', { name: 'Entrar no sistema' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Atualizar senha e continuar' })).not.toBeInTheDocument();
+  });
 });

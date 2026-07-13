@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { EmptyState, PageHeader, SurfaceCard } from '../components/PageChrome';
 import { apiPath } from '../services/apiBase';
+import { apiFetch } from '../services/apiClient';
 
 interface LensTreatment {
   id: string;
@@ -50,7 +51,7 @@ export function Catalog() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(catalogEndpoint);
+      const response = await apiFetch(catalogEndpoint);
       if (!response.ok) throw new Error('Não foi possível carregar o catálogo.');
       setRows((await response.json()) as LensCatalogItem[]);
     } catch (loadError) {
@@ -80,7 +81,7 @@ export function Catalog() {
     setDeletingId(row.id);
     setError('');
     try {
-      const response = await fetch(`${catalogEndpoint}/${row.id}`, { method: 'DELETE' });
+      const response = await apiFetch(`${catalogEndpoint}/${row.id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error('Não foi possível excluir esta lente.');
       setRows((current) => current.filter((item) => item.id !== row.id));
     } catch (deleteError) {

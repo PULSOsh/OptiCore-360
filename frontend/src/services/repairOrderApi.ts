@@ -1,7 +1,8 @@
 import { apiPath } from './apiBase';
+import { apiFetch } from './apiClient';
 
 const base = apiPath('');
-async function request<T>(path: string, init?: RequestInit): Promise<T> { const response = await fetch(base + path, { headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }, ...init }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || 'Não foi possível concluir a operação.'); return body as T; }
+async function request<T>(path: string, init?: RequestInit): Promise<T> { const response = await apiFetch(base + path, { headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }, ...init }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || 'Não foi possível concluir a operação.'); return body as T; }
 export type OSStatus = 'RECEIVED'|'ANALYSIS'|'AWAITING_APPROVAL'|'IN_PROGRESS'|'READY_FOR_PICKUP'|'DELIVERED'|'CANCELLED';
 export type UnifiedOS = { id: string; origin: 'REPAIR'|'SALE'; number: string; customer: { name: string; phone: string }; summary: string; status: string; expectedAt?: string | null; amountCents: number; editable: boolean };
 export type RepairPayload = { customerId: string; itemType: string; itemDescription: string; reportedIssue: string; intakeCondition?: string; assignedTo?: string; expectedReadyAt?: string; estimateCents?: number; notes?: string };

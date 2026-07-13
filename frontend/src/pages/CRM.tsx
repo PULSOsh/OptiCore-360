@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { FloatingNotice } from '../components/FloatingNotice';
 import { EmptyState, MetricCard, PageHeader, SurfaceCard } from '../components/PageChrome';
 import { apiPath } from '../services/apiBase';
+import { apiFetch } from '../services/apiClient';
 import type { Customer } from '../types';
 import { translateSystemValue } from '../utils/translateSystemValue';
 
@@ -50,7 +51,7 @@ export function CRM() {
 
   const loadCustomers = () => {
     setLoading(true);
-    fetch(apiPath('/api/customers'))
+    apiFetch(apiPath('/api/customers'))
       .then((response) => response.json())
       .then((data) => {
         setCustomers(data);
@@ -104,7 +105,7 @@ export function CRM() {
     const address = editData.address;
     const payload = address?.cep && address.number ? { personal, address } : personal;
     try {
-      const response = await fetch(apiPath(`/api/customers/${editData.id}`), {
+      const response = await apiFetch(apiPath(`/api/customers/${editData.id}`), {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       });
       const data = await response.json();
@@ -116,7 +117,7 @@ export function CRM() {
   async function deleteCustomer() {
     if (!editData.id || !window.confirm('Excluir este cliente da base? O histórico será preservado para auditoria.')) return;
     try {
-      const response = await fetch(apiPath(`/api/customers/${editData.id}`), { method: 'DELETE' });
+      const response = await apiFetch(apiPath(`/api/customers/${editData.id}`), { method: 'DELETE' });
       if (!response.ok) throw new Error('Não foi possível excluir o cliente.');
       setIsPanelOpen(false); setEditData({}); loadCustomers();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível excluir o cliente.'); }

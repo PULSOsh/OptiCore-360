@@ -6,6 +6,7 @@ import type {
   SaleStatus,
 } from '../types';
 import { apiPath } from './apiBase';
+import { apiFetch } from './apiClient';
 
 const API_BASE = apiPath('/api');
 
@@ -21,7 +22,7 @@ export class SalesApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(API_BASE + path, init);
+  const response = await apiFetch(API_BASE + path, init);
   const payload = (await response.json()) as unknown;
   if (!response.ok) {
     const error = payload as { code?: string; message?: string; error?: string };

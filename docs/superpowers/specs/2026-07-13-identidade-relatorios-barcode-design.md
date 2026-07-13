@@ -6,29 +6,29 @@ Permitir que o administrador configure a identidade comercial da loja, gerar PDF
 
 ## Identidade da loja
 
-- Criar uma configuração única por loja: nome comercial, logo, endereço, telefone/WhatsApp, e-mail, Instagram e texto de rodapé.
+- Criar uma configuração versionada por loja/empresa: nome comercial, logo, endereço, telefone/WhatsApp, e-mail, Instagram e texto de rodapé.
 - Apenas Administrador pode editar a identidade; demais usuários podem apenas visualizá-la nos documentos.
-- Logo deve aceitar imagem validada por tipo/tamanho, ter fallback com o nome da loja e ser armazenada de forma que o PDF possa incorporá-la.
-- A identidade configurada é a fonte única para relatórios e etiquetas; não copiar os dados para cada venda/OS.
+- Logo aceita apenas bytes de imagem validados/reencodados, com limite de dimensão/pixels/tamanho; fica em armazenamento privado e é servido apenas após autorização. Não aceitar URL remota, HTML ou SVG não sanitizado.
+- A identidade atual é a fonte para novas etiquetas. Ao concluir venda/OS, o documento guarda snapshot imutável de identidade e dados comerciais com versão/hash; reemissões mostram versão/data e nunca sobrescrevem o original.
 
 ## Relatórios
 
 - Venda: PDF com identidade da loja, número/data, cliente, itens, descontos, pagamento, garantia, totais e rodapé.
 - Conserto: PDF com identidade, número/data, cliente, peça, condição de entrada, defeito, orçamento, estado e previsão.
-- PDF é gerado sob demanda a partir do estado atual da venda/OS; cada geração cria um evento de auditoria com data, usuário e tipo de relatório, sem armazenar dados sensíveis em URL.
+- PDF é gerado do snapshot imutável; múltiplos pagamentos, parcelas, descontos por item/pedido, arredondamento em centavos, garantia, data em `America/Fortaleza` e estado de cancelamento/estorno são explícitos. Um documento cancelado é marcado como cancelado, não como comprovante ativo.
+- Cada geração cria auditoria com objeto, versão/hash, resultado e ator, sem dados pessoais em URL/log. PDF com PII usa `Cache-Control: no-store` e limite de geração.
 - O sistema abre/baixa o PDF. WhatsApp e e-mail são apenas atalhos manuais; nenhum canal envia anexos automaticamente.
 - Documentos são acessíveis apenas a quem tem acesso à respectiva venda/OS.
 
 ## Armações e código de barras
 
-- Adicionar cadastro de armação ao inventário com SKU único, marca, modelo, cor, preço, estoque e código de barras único.
-- O código é gerado no servidor ao criar a armação, é imutável e usa formato Code 128; SKU/código possuem índice único.
-- Etiqueta pronta para impressão inclui nome/logo reduzido, marca/modelo, preço, SKU e barras; pode ser aberta em PDF/impressão.
-- Na venda, busca de produto suporta consulta manual pelo código e leitura via câmera. A câmera requer permissão explícita, mostra erro claro e mantém entrada manual como alternativa.
-- Só inserir item encontrado se estiver ativo e com estoque disponível; a confirmação de venda continua sendo responsável pela baixa de estoque.
+- Modelar armação como produto/variante e saldo por loja. SKU é único por loja; barcode possui valor aleatório não enumerável, simbologia Code 128, vínculo com variante, estado e constraint única global, com retry de colisão no servidor.
+- Confirmar venda reserva/baixa o saldo em transação condicional, grava `StockMovement` append-only e cria movimento compensatório em cancelamento/estorno; escanear é apenas prévia, nunca garantia de saldo.
+- Etiqueta inclui nome/logo reduzido, marca/modelo, preço, SKU e barras, com dimensão física, DPI e zona de silêncio definidos para a etiqueta-alvo; validar leitura após impressão/factory fixture.
+- Na venda, busca suporta consulta manual e leitura por câmera. Usar `BarcodeDetector` onde houver suporte e fallback compatível; câmera exige HTTPS/permissão explícita, tem erro claro e entrada manual acessível.
 
 ## Segurança e testes
 
-- Validar upload, evitar URLs arbitrárias e aplicar controles de tamanho/tipo; uploads e PDFs exigem sessão autorizada.
-- Testar autorização administrativa de identidade, conteúdo mínimo de cada relatório, auditoria de geração, unicidade/imutabilidade de código, leitura manual, tratamento de permissão de câmera e venda sem estoque.
-- Validar PDFs e etiquetas em impressão/A4 e em 390 px; garantir que a leitura de câmera tenha rótulos, foco e fallback acessível.
+- Todo recurso possui `storeId`; identidade, produtos/variantes/saldos, vendas, OS, documentos, movimentos e auditoria são autorizados por tenant + loja + recurso, impedindo IDOR. Administrador significa administrador da mesma loja/empresa.
+- Testar isolamento entre lojas/IDOR, upload malicioso/oversized, geração sem permissão, versão após editar identidade, PDF por extração de texto/metadata, barcode inválido/duplicado/inativo, corrida no último item e movimento compensatório.
+- Validar PDFs em A4 e etiquetas na dimensão física/DPI alvo; testar scanner com fixture/dispositivo compatível, mais permissões/fallback acessível em 390 px.

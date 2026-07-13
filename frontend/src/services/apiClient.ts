@@ -17,9 +17,5 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
   if (SAFE_METHODS.has(method)) return fetch(input, withCredentials(init));
 
   const token = getCsrfToken() ?? await refreshCsrfToken();
-  const response = await fetch(input, withCredentials(init, token));
-  if (response.status !== 403) return response;
-
-  const refreshedToken = await refreshCsrfToken();
-  return fetch(input, withCredentials(init, refreshedToken));
+  return fetch(input, withCredentials(init, token));
 }

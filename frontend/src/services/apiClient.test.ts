@@ -16,19 +16,27 @@ describe('apiFetch', () => {
     authState.refreshCsrfToken.mockReset();
   });
 
-  it('uses credentialed requests and retries a rejected mutation with a refreshed CSRF token', async () => {
+  it('uses a credentialed request with CSRF and never retries a rejected POST', async () => {
     authState.getCsrfToken.mockReturnValue('first-token');
-    authState.refreshCsrfToken.mockResolvedValue('fresh-token');
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(null, { status: 403 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 403 }));
     vi.stubGlobal('fetch', fetchMock);
 
     await apiFetch('/api/customers/1', { body: '{}', method: 'PUT' });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: 'include' });
     expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('x-csrf-token')).toBe('first-token');
-    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get('x-csrf-token')).toBe('fresh-token');
+  });
+
+  it('obtains a CSRF token before the first protected mutation', async () => {
+    authState.getCsrfToken.mockReturnValue(null);
+    authState.refreshCsrfToken.mockResolvedValue('issued-token');
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/orders', { body: '{}', method: 'POST' });
+
+    expect(authState.refreshCsrfToken).toHaveBeenCalledTimes(1);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('x-csrf-token')).toBe('issued-token');
   });
 });

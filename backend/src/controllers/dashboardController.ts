@@ -27,7 +27,7 @@ export interface DashboardOrder {
   date: Date;
   sellerName: string | null;
   status: string;
-  totalCents: number | undefined;
+  totalCents: number;
   value: number;
 }
 
@@ -117,7 +117,11 @@ function isEligibleOrderStatus(status: string): status is EligibleOrderStatus {
 }
 
 function orderTotalCents(order: DashboardOrder): number {
-  return order.totalCents ?? Math.round(order.value * 100);
+  if (order.totalCents === 0 && order.value !== 0) {
+    return Math.round(order.value * 100);
+  }
+
+  return order.totalCents;
 }
 
 export function summarizeSellerOrders(

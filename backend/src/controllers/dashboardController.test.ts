@@ -40,7 +40,7 @@ test('dashboard: considera apenas pedidos elegíveis do vendedor no mês', () =>
       order({ totalCents: 30000, status: 'READY' }),
       order({ totalCents: 40000, status: 'DELIVERED' }),
       order({ totalCents: 50000, status: 'PENDING' }),
-      order({ totalCents: undefined, value: 123.45, status: 'CONFIRMED' }),
+      order({ totalCents: 0, value: 123.45, status: 'CONFIRMED' }),
       order({ date: new Date('2026-06-30T03:00:00Z'), totalCents: 90000 }),
     ],
     1000,

@@ -41,9 +41,26 @@ test('HTTP: team rejects invalid commercial limits, profiles, and goals', { conc
   const admin = await authenticatedAdmin();
   try {
     await admin.agent.post('/api/team/users').set('x-csrf-token', admin.csrfToken).send({ commissionRateBasisPoints: 10_001, email: `invalid-${randomUUID()}@example.test`, name: 'Invalid commission', role: 'CONSULTANT' }).expect(400);
+    await admin.agent.post('/api/team/users').set('x-csrf-token', admin.csrfToken).send({ email: `invalid-role-${randomUUID()}@example.test`, name: 'Invalid role', role: 'OWNER' }).expect(400);
     await admin.agent.post('/api/team/users').set('x-csrf-token', admin.csrfToken).send({ email: `invalid-profile-${randomUUID()}@example.test`, name: 'Invalid profile', profileId: 'missing-profile', role: 'CONSULTANT' }).expect(400);
     await admin.agent.post('/api/team/profiles').set('x-csrf-token', admin.csrfToken).send({ discountLimitBasisPoints: -1, name: 'Invalid profile limit' }).expect(400);
     await admin.agent.post('/api/team/goals').set('x-csrf-token', admin.csrfToken).send({ referenceMonth: '2026-07-01', scope: 'OTHER', targetCents: 100 }).expect(400);
     await admin.agent.post('/api/team/goals').set('x-csrf-token', admin.csrfToken).send({ referenceMonth: '2026-07-01', scope: 'INDIVIDUAL', sellerId: 'missing-seller', targetCents: -100 }).expect(400);
   } finally { await removeUsers([admin.id]); }
+});
+
+test('HTTP: role change rejects persisted profile and individual limits above the new ceiling', { concurrency: false }, async () => {
+  const admin = await authenticatedAdmin();
+  const profile = await prisma.accessProfile.create({ data: { discountLimitBasisPoints: 10_000, name: `High profile ${randomUUID()}` } });
+  const member = await prisma.systemUser.create({ data: { commissionRateBasisPoints: 500, discountLimitBasisPoints: 10_000, emailNormalized: `ceiling-${randomUUID()}@example.test`, name: 'Ceiling member', profileId: profile.id, role: 'ADMIN' } });
+  try {
+    await admin.agent.patch(`/api/team/users/${member.id}`).set('x-csrf-token', admin.csrfToken).send({ role: 'MARKETING' }).expect(400);
+    const unchanged = await prisma.systemUser.findUniqueOrThrow({ where: { id: member.id } });
+    assert.equal(unchanged.role, 'ADMIN');
+    assert.equal(unchanged.discountLimitBasisPoints, 10_000);
+    assert.equal(unchanged.profileId, profile.id);
+  } finally {
+    await removeUsers([admin.id, member.id]);
+    await prisma.accessProfile.delete({ where: { id: profile.id } });
+  }
 });

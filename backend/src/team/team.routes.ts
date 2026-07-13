@@ -23,6 +23,7 @@ export const teamMemberSelect = {
 } satisfies Prisma.SystemUserSelect;
 
 interface TeamUserInput { active?: boolean; commissionRateBasisPoints?: number; discountLimitBasisPoints?: number | null; discountLimitSource?: string | null; emailNormalized?: string; name?: string; profileId?: string | null; role?: ApplicationRole; }
+interface CommercialMemberState { commissionRateBasisPoints: number; discountLimitBasisPoints: number | null; profileId: string | null; role: string; }
 function isApplicationRole(value: unknown): value is ApplicationRole { return typeof value === 'string' && Object.values(APPLICATION_ROLE).includes(value as ApplicationRole); }
 function isGoalScope(value: unknown): value is GoalScope { return typeof value === 'string' && Object.values(GOAL_SCOPE).includes(value as GoalScope); }
 function isBasisPoints(value: unknown): value is number { return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_BASIS_POINTS; }
@@ -41,19 +42,26 @@ function teamUserInput(body: unknown): TeamUserInput {
   };
 }
 function invalidBasisPoints(value: unknown): boolean { return value !== undefined && value !== null && !isBasisPoints(value); }
+function hasInvalidRole(body: unknown): boolean { return typeof body === 'object' && body !== null && !Array.isArray(body) && 'role' in body && !isApplicationRole((body as Record<string, unknown>).role); }
 function memberData(input: TeamUserInput): Prisma.SystemUserUncheckedUpdateInput { return { ...(input.name === undefined ? {} : { name: input.name }), ...(input.emailNormalized === undefined ? {} : { emailNormalized: input.emailNormalized }), ...(input.role === undefined ? {} : { role: input.role }), ...(input.profileId === undefined ? {} : { profileId: input.profileId }), ...(input.active === undefined ? {} : { active: input.active }), ...(input.commissionRateBasisPoints === undefined ? {} : { commissionRateBasisPoints: input.commissionRateBasisPoints }), ...(input.discountLimitBasisPoints === undefined ? {} : { discountLimitBasisPoints: input.discountLimitBasisPoints }), ...(input.discountLimitSource === undefined ? {} : { discountLimitSource: input.discountLimitSource }) }; }
 
-async function validateCommercialLimits(input: TeamUserInput, body: unknown, currentRole?: ApplicationRole): Promise<string | null> {
+async function validateCommercialLimits(input: TeamUserInput, body: unknown, current?: CommercialMemberState): Promise<string | null> {
   const candidate = body as Record<string, unknown>;
+  if (hasInvalidRole(body)) return 'Papel de acesso inválido.';
   if (invalidBasisPoints(candidate.commissionRateBasisPoints) || invalidBasisPoints(candidate.discountLimitBasisPoints)) return 'Percentuais devem estar entre 0% e 100%.';
-  const role = input.role ?? currentRole ?? APPLICATION_ROLE.CONSULTANT;
+  const roleValue = input.role ?? current?.role ?? APPLICATION_ROLE.CONSULTANT;
+  if (!isApplicationRole(roleValue)) return 'Papel de acesso inválido.';
+  const role = roleValue;
+  const commission = input.commissionRateBasisPoints ?? current?.commissionRateBasisPoints ?? 0;
+  if (!isBasisPoints(commission)) return 'Comissão deve estar entre 0% e 100%.';
+  const profileId = input.profileId === undefined ? current?.profileId ?? null : input.profileId;
   let profileLimit: number | null = null;
-  if (input.profileId !== undefined && input.profileId !== null) {
-    const profile = await prisma.accessProfile.findFirst({ where: { active: true, id: input.profileId }, select: { discountLimitBasisPoints: true } });
+  if (profileId !== null) {
+    const profile = await prisma.accessProfile.findFirst({ where: { active: true, id: profileId }, select: { discountLimitBasisPoints: true } });
     if (profile === null) return 'Perfil de acesso inválido ou inativo.';
     profileLimit = profile.discountLimitBasisPoints;
   }
-  const limit = input.discountLimitBasisPoints;
+  const limit = input.discountLimitBasisPoints === undefined ? current?.discountLimitBasisPoints ?? null : input.discountLimitBasisPoints;
   const ceilings = [ROLE_DISCOUNT_CEILING[role], ...(profileLimit === null ? [] : [profileLimit])];
   if (limit !== undefined && limit !== null && limit > Math.min(...ceilings)) return 'O limite individual não pode exceder o teto do papel ou perfil.';
   return null;
@@ -71,10 +79,10 @@ teamRouter.post('/users', async (request, response, next) => {
 });
 teamRouter.patch('/users/:id', async (request, response, next) => {
   try {
-    const input = teamUserInput(request.body); const current = await prisma.systemUser.findUnique({ where: { id: request.params.id }, select: { role: true } });
+    const input = teamUserInput(request.body); const current = await prisma.systemUser.findUnique({ where: { id: request.params.id }, select: { commissionRateBasisPoints: true, discountLimitBasisPoints: true, profileId: true, role: true } });
     if (current === null) { response.status(404).json({ message: 'Membro não encontrado.' }); return; }
     if (request.auth?.id === request.params.id && (input.active === false || input.role !== undefined && input.role !== APPLICATION_ROLE.ADMIN)) { response.status(400).json({ message: 'Use outro administrador para alterar seu próprio acesso.' }); return; }
-    const commercialError = await validateCommercialLimits(input, request.body, isApplicationRole(current.role) ? current.role : undefined); if (commercialError !== null) { response.status(400).json({ message: commercialError }); return; }
+    const commercialError = await validateCommercialLimits(input, request.body, current); if (commercialError !== null) { response.status(400).json({ message: commercialError }); return; }
     const user = await prisma.$transaction(async (transaction) => { const updated = await transaction.systemUser.update({ where: { id: request.params.id }, data: memberData(input), select: teamMemberSelect }); if (input.active === false) await transaction.authSession.updateMany({ where: { userId: updated.id, revokedAt: null }, data: { revokedAt: new Date() } }); return updated; });
     await prisma.auditLog.create({ data: { action: input.active === false ? 'TEAM_MEMBER_DEACTIVATED' : 'TEAM_MEMBER_UPDATED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null } }); response.json(user);
   } catch (error) { next(error); }

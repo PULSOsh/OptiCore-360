@@ -281,6 +281,7 @@ export interface SaleItem {
   quantity: number;
   unitPriceCents: number;
   discountCents: number;
+  discountBasisPoints?: number;
   warrantyMonths: number;
   stockDeductedQty?: number;
   inventoryItem?: SaleInventoryItem | null;
@@ -343,10 +344,10 @@ export interface SalePayload {
   expectedDelivery?: string;
   quoteValidUntil?: string;
   notes?: string;
-  discountCents: number;
+  discountBasisPoints: number;
   prescriptionId?: string;
   measurementId?: string;
-  items: Array<Omit<SaleItem, 'id' | 'inventoryItem' | 'stockDeductedQty'>>;
+  items: Array<Omit<SaleItem, 'id' | 'inventoryItem' | 'stockDeductedQty' | 'discountCents'>>;
   payments: Array<Omit<SalePayment, 'id' | 'paidAt'>>;
   installments: Array<Omit<SaleInstallment, 'id' | 'paidAt' | 'status'>>;
 }

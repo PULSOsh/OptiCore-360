@@ -54,7 +54,7 @@ export async function getSaleHandler(request: Request, response: Response, next:
 export async function createSaleHandler(request: Request, response: Response, next: NextFunction) {
   try {
     const { input, totals } = parseSaleInput(request.body);
-    response.status(201).json(await createSale(input, totals));
+    response.status(201).json(await createSale(input, totals, request.auth?.id || ''));
   } catch (error) {
     next(error);
   }
@@ -63,7 +63,7 @@ export async function createSaleHandler(request: Request, response: Response, ne
 export async function updateQuoteHandler(request: Request, response: Response, next: NextFunction) {
   try {
     const { input, totals } = parseSaleInput(request.body);
-    response.json(await updateQuote(param(request.params.id), input, totals));
+    response.json(await updateQuote(param(request.params.id), input, totals, request.auth?.id || ''));
   } catch (error) {
     next(error);
   }
@@ -72,7 +72,7 @@ export async function updateQuoteHandler(request: Request, response: Response, n
 export async function confirmQuoteHandler(request: Request, response: Response, next: NextFunction) {
   try {
     const { input, totals } = parseSaleInput(request.body);
-    response.json(await confirmQuote(param(request.params.id), input, totals));
+    response.json(await confirmQuote(param(request.params.id), input, totals, request.auth?.id || ''));
   } catch (error) {
     next(error);
   }

@@ -25,6 +25,7 @@ import {
 import { centsToInput, decimalToCents, money } from './SaleComposerPage';
 import {
   CATEGORY_LABELS,
+  discountCentsFor,
   PAYMENT_LABELS,
   SALE_STEP,
   type SaleDraft,
@@ -35,6 +36,7 @@ const field =
 const label = 'text-xs font-semibold uppercase tracking-[0.2em] text-textSecondary';
 
 interface Totals {
+  discountCents: number;
   subtotalCents: number;
   totalCents: number;
   paidCents: number;
@@ -303,13 +305,16 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
                     />
                   </label>
                   <label className={label}>
-                    Desconto
-                    <CurrencyInput
-                      cents={item.discountCents}
-                      onValueChange={(discountCents) =>
-                        props.onUpdateItem(index, { discountCents })
+                    Desconto (%)
+                    <PercentageInput
+                      basisPoints={item.discountBasisPoints ?? 0}
+                      onValueChange={(discountBasisPoints) =>
+                        props.onUpdateItem(index, { discountBasisPoints })
                       }
                     />
+                    <span className="mt-1 block text-xs normal-case tracking-normal text-textMuted">
+                      {money(discountCentsFor(item.quantity * item.unitPriceCents, item.discountBasisPoints ?? 0))}
+                    </span>
                   </label>
                   <label className={label}>
                     Garantia
@@ -429,11 +434,14 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
             onChange={(value) => props.onUpdateDraft({ quoteValidUntil: value })}
           />
           <label className={label}>
-            Desconto geral
-            <CurrencyInput
-              cents={draft.discountCents}
-              onValueChange={(discountCents) => props.onUpdateDraft({ discountCents })}
+            Desconto geral (%)
+            <PercentageInput
+              basisPoints={draft.discountBasisPoints}
+              onValueChange={(discountBasisPoints) => props.onUpdateDraft({ discountBasisPoints })}
             />
+            <span className="mt-1 block text-xs normal-case tracking-normal text-textMuted">
+              {money(totals.discountCents)} aplicado após os descontos por item
+            </span>
           </label>
           <label className={label + ' md:col-span-2'}>
             Observações para venda e laboratório
@@ -592,7 +600,7 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
                     {item.warrantyMonths} meses
                   </small>
                 </div>
-                <strong>{money(item.quantity * item.unitPriceCents - item.discountCents)}</strong>
+                <strong>{money(item.quantity * item.unitPriceCents - discountCentsFor(item.quantity * item.unitPriceCents, item.discountBasisPoints ?? 0))}</strong>
               </div>
             ))}
           </div>
@@ -713,6 +721,46 @@ function CurrencyInput({
       }}
       placeholder="0,00"
       className={field + ' ' + className}
+    />
+  );
+}
+
+function PercentageInput({
+  basisPoints,
+  onValueChange,
+}: {
+  basisPoints: number;
+  onValueChange: (basisPoints: number) => void;
+}) {
+  const [text, setText] = useState(() => (basisPoints / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
+  const focused = useRef(false);
+
+  useEffect(() => {
+    if (!focused.current) setText((basisPoints / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
+  }, [basisPoints]);
+
+  return (
+    <input
+      value={text}
+      inputMode="decimal"
+      aria-label="Percentual de desconto"
+      onFocus={(event) => { focused.current = true; event.currentTarget.select(); }}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (!/^[\d.,]*$/.test(next)) return;
+        setText(next);
+        const numeric = Number(next.replace(',', '.'));
+        if (Number.isFinite(numeric)) onValueChange(Math.max(0, Math.min(10_000, Math.round(numeric * 100))));
+      }}
+      onBlur={() => {
+        focused.current = false;
+        const numeric = Number(text.replace(',', '.'));
+        const normalized = Number.isFinite(numeric) ? Math.max(0, Math.min(10_000, Math.round(numeric * 100))) : 0;
+        onValueChange(normalized);
+        setText((normalized / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
+      }}
+      placeholder="0"
+      className={field}
     />
   );
 }

@@ -11,6 +11,7 @@ import {
   type SaleStatus,
   type SaleTotals,
 } from './sales.types';
+import { assertDiscountsWithinLimit, effectiveDiscountLimit } from './sales.discounts';
 
 const orderInclude = {
   customer: true,
@@ -150,7 +151,9 @@ function nestedData(input: SaleInput) {
         description: item.description,
         quantity: item.quantity,
         unitPriceCents: item.unitPriceCents,
-        discountCents: item.discountCents,
+        discountCents: Math.round(
+          (item.quantity * item.unitPriceCents * item.discountBasisPoints) / 10_000,
+        ),
         warrantyMonths: item.warrantyMonths,
       })),
     },
@@ -171,6 +174,32 @@ function nestedData(input: SaleInput) {
     },
     ...opticalData,
   };
+}
+
+async function assertActorDiscountLimit(
+  transaction: Prisma.TransactionClient,
+  actorId: string,
+  input: SaleInput,
+): Promise<void> {
+  const actor = await transaction.systemUser.findFirst({
+    where: { active: true, id: actorId },
+    select: {
+      discountLimitBasisPoints: true,
+      profile: { select: { discountLimitBasisPoints: true } },
+      role: true,
+    },
+  });
+  if (actor === null) {
+    throw new SalesDomainError('AUTHENTICATION_REQUIRED', 'Sessão inválida ou expirada.', 401);
+  }
+  assertDiscountsWithinLimit(
+    input,
+    effectiveDiscountLimit({
+      profileLimitBasisPoints: actor.profile?.discountLimitBasisPoints ?? null,
+      role: actor.role,
+      userLimitBasisPoints: actor.discountLimitBasisPoints,
+    }),
+  );
 }
 
 function orderData(input: SaleInput, totals: SaleTotals, status: SaleStatus) {
@@ -269,8 +298,9 @@ export async function getSale(id: string) {
   return serializeOrder(order);
 }
 
-export async function createSale(input: SaleInput, totals: SaleTotals) {
+export async function createSale(input: SaleInput, totals: SaleTotals, actorId: string) {
   return prisma.$transaction(async (transaction) => {
+    await assertActorDiscountLimit(transaction, actorId, input);
     await validateOpticalOwnership(transaction, input);
     const isQuote = input.type === SALE_TYPE.QUOTE;
     const order = await transaction.order.create({
@@ -319,13 +349,14 @@ async function replaceOrderChildren(
   });
 }
 
-export async function updateQuote(id: string, input: SaleInput, totals: SaleTotals) {
+export async function updateQuote(id: string, input: SaleInput, totals: SaleTotals, actorId: string) {
   return prisma.$transaction(async (transaction) => {
     const existing = await transaction.order.findUnique({ where: { id } });
     if (!existing) throw new SalesDomainError('NOT_FOUND', 'Orçamento não encontrado.', 404);
     if (canonicalStatus(existing.status) !== SALE_STATUS.QUOTE) {
       throw new SalesDomainError('INVALID_STATE', 'Somente orçamentos abertos podem ser editados.', 409);
     }
+    await assertActorDiscountLimit(transaction, actorId, input);
     await validateOpticalOwnership(transaction, input);
     await replaceOrderChildren(transaction, id, input);
     const order = await transaction.order.update({
@@ -340,7 +371,7 @@ export async function updateQuote(id: string, input: SaleInput, totals: SaleTota
   });
 }
 
-export async function confirmQuote(id: string, input: SaleInput, totals: SaleTotals) {
+export async function confirmQuote(id: string, input: SaleInput, totals: SaleTotals, actorId: string) {
   return prisma.$transaction(async (transaction) => {
     const existing = await transaction.order.findUnique({ where: { id } });
     if (!existing) throw new SalesDomainError('NOT_FOUND', 'Orçamento não encontrado.', 404);
@@ -349,6 +380,7 @@ export async function confirmQuote(id: string, input: SaleInput, totals: SaleTot
     }
 
     const saleInput = { ...input, type: SALE_TYPE.SALE } as const;
+    await assertActorDiscountLimit(transaction, actorId, saleInput);
     await validateOpticalOwnership(transaction, saleInput);
     await replaceOrderChildren(transaction, id, saleInput);
     await transaction.order.update({

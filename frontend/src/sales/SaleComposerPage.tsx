@@ -27,6 +27,7 @@ import {
 import type { ScheduleConsultant } from '../calendar/schedule.constants';
 import {
   DEFAULT_PAYMENT_METHOD,
+  basisPointsForDiscount,
   emptySaleDraft,
   newManualItem,
   SALE_STEP,
@@ -102,10 +103,16 @@ export function SaleComposerPage() {
           expectedDelivery: dateInput(sale.expectedDelivery),
           quoteValidUntil: dateInput(sale.quoteValidUntil),
           notes: sale.notes || '',
-          discountCents: sale.discountCents,
+          discountBasisPoints: basisPointsForDiscount(sale.discountCents, sale.subtotalCents),
           prescriptionId: sale.opticalLink?.prescriptionId || '',
           measurementId: sale.opticalLink?.measurementId || '',
-          items: sale.items,
+          items: sale.items.map((item) => ({
+            ...item,
+            discountBasisPoints: basisPointsForDiscount(
+              item.discountCents,
+              item.quantity * item.unitPriceCents,
+            ),
+          })),
           payments: sale.payments,
           installments: sale.installments,
         });
@@ -159,6 +166,7 @@ export function SaleComposerPage() {
           quantity: 1,
           unitPriceCents: Math.round(item.price * 100),
           discountCents: 0,
+          discountBasisPoints: 0,
           warrantyMonths: category === SALE_ITEM_CATEGORY.FRAME ? 6 : 3,
           inventoryItem: item,
         },
@@ -367,7 +375,7 @@ export function SaleComposerPage() {
               </div>
               <div className="flex justify-between text-textSecondary">
                 <span>Desconto</span>
-                <strong className="text-danger">− {money(draft.discountCents)}</strong>
+                <strong className="text-danger">− {money(totals.discountCents)}</strong>
               </div>
               <div className="flex justify-between border-t border-border pt-3 text-textSecondary">
                 <span>Recebido agora</span>

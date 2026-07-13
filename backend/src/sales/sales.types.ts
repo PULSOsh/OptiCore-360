@@ -52,7 +52,7 @@ export interface SaleItemInput {
   description: string;
   quantity: number;
   unitPriceCents: number;
-  discountCents: number;
+  discountBasisPoints: number;
   warrantyMonths: number;
 }
 
@@ -75,7 +75,7 @@ export interface SaleInput {
   expectedDelivery?: string | undefined;
   quoteValidUntil?: string | undefined;
   notes?: string | undefined;
-  discountCents: number;
+  discountBasisPoints: number;
   prescriptionId?: string | undefined;
   measurementId?: string | undefined;
   items: SaleItemInput[];

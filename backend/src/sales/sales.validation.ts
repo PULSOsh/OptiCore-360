@@ -22,6 +22,19 @@ function integer(value: unknown, fallback = 0) {
   return Number.isInteger(numeric) ? numeric : fallback;
 }
 
+const MAX_BASIS_POINTS = 10_000;
+
+export function discountCentsFor(subtotalCents: number, discountBasisPoints: number): number {
+  return Math.round((subtotalCents * discountBasisPoints) / MAX_BASIS_POINTS);
+}
+
+function legacyBasisPoints(discountCents: unknown, subtotalCents: number): number {
+  const cents = integer(discountCents, -1);
+  if (cents < 0 || cents > subtotalCents) return -1;
+  if (subtotalCents === 0) return cents === 0 ? 0 : -1;
+  return Math.round((cents * MAX_BASIS_POINTS) / subtotalCents);
+}
+
 function optionalText(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
@@ -45,7 +58,12 @@ function parseItem(value: unknown, index: number): SaleItemInput {
   const description = optionalText(item.description);
   const quantity = integer(item.quantity);
   const unitPriceCents = integer(item.unitPriceCents, -1);
-  const discountCents = integer(item.discountCents);
+  const lineTotalCents = quantity * unitPriceCents;
+  const parsedBasisPoints = integer(item.discountBasisPoints, -1);
+  const discountBasisPoints =
+    parsedBasisPoints >= 0
+      ? parsedBasisPoints
+      : legacyBasisPoints(item.discountCents, lineTotalCents);
   const warrantyMonths = integer(item.warrantyMonths);
 
   if (!itemCategories.has(category) || !description || quantity < 1 || unitPriceCents < 0) {
@@ -53,9 +71,9 @@ function parseItem(value: unknown, index: number): SaleItemInput {
       ['items.' + index]: 'Categoria, descrição, quantidade e preço são obrigatórios.',
     });
   }
-  if (discountCents < 0 || discountCents > quantity * unitPriceCents) {
+  if (discountBasisPoints < 0 || discountBasisPoints > MAX_BASIS_POINTS) {
     throw new SalesDomainError('VALIDATION_ERROR', 'O desconto do item é inválido.', 400, {
-      ['items.' + index + '.discountCents']: 'O desconto não pode superar o valor do item.',
+      ['items.' + index + '.discountBasisPoints']: 'O desconto deve estar entre 0% e 100%.',
     });
   }
 
@@ -65,7 +83,7 @@ function parseItem(value: unknown, index: number): SaleItemInput {
     description,
     quantity,
     unitPriceCents,
-    discountCents,
+    discountBasisPoints,
     warrantyMonths: Math.max(0, warrantyMonths),
   };
 }
@@ -127,18 +145,26 @@ export function parseSaleInput(body: unknown): { input: SaleInput; totals: SaleT
   const installments = Array.isArray(payload.installments)
     ? payload.installments.map(parseInstallment)
     : [];
-  const discountCents = integer(payload.discountCents);
+  const parsedBasisPoints = integer(payload.discountBasisPoints, -1);
   const subtotalCents = items.reduce(
-    (total, item) => total + item.quantity * item.unitPriceCents - item.discountCents,
+    (total, item) =>
+      total +
+      item.quantity * item.unitPriceCents -
+      discountCentsFor(item.quantity * item.unitPriceCents, item.discountBasisPoints),
     0,
   );
+  const discountBasisPoints =
+    parsedBasisPoints >= 0
+      ? parsedBasisPoints
+      : legacyBasisPoints(payload.discountCents, subtotalCents);
 
-  if (discountCents < 0 || discountCents > subtotalCents) {
+  if (discountBasisPoints < 0 || discountBasisPoints > MAX_BASIS_POINTS) {
     throw new SalesDomainError('VALIDATION_ERROR', 'O desconto geral é inválido.', 400, {
-      discountCents: 'O desconto não pode superar o subtotal.',
+      discountBasisPoints: 'O desconto deve estar entre 0% e 100%.',
     });
   }
 
+  const discountCents = discountCentsFor(subtotalCents, discountBasisPoints);
   const totalCents = subtotalCents - discountCents;
   const paidCents = payments.reduce((total, payment) => total + payment.amountCents, 0);
   const balanceCents = totalCents - paidCents;
@@ -167,7 +193,7 @@ export function parseSaleInput(body: unknown): { input: SaleInput; totals: SaleT
       expectedDelivery: dateText(payload.expectedDelivery, 'expectedDelivery'),
       quoteValidUntil: dateText(payload.quoteValidUntil, 'quoteValidUntil'),
       notes: optionalText(payload.notes),
-      discountCents,
+      discountBasisPoints,
       prescriptionId: optionalText(payload.prescriptionId),
       measurementId: optionalText(payload.measurementId),
       items,

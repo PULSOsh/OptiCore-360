@@ -52,7 +52,7 @@ export interface SaleDraft {
   expectedDelivery: string;
   quoteValidUntil: string;
   notes: string;
-  discountCents: number;
+  discountBasisPoints: number;
   prescriptionId: string;
   measurementId: string;
   items: SaleItem[];
@@ -70,7 +70,7 @@ export function emptySaleDraft(type: SaleType): SaleDraft {
     expectedDelivery: '',
     quoteValidUntil: quoteDate.toISOString().slice(0, 10),
     notes: '',
-    discountCents: 0,
+    discountBasisPoints: 0,
     prescriptionId: '',
     measurementId: '',
     items: [],
@@ -86,19 +86,34 @@ export function newManualItem(category: SaleItemCategory = SALE_ITEM_CATEGORY.FR
     quantity: 1,
     unitPriceCents: 0,
     discountCents: 0,
+    discountBasisPoints: 0,
     warrantyMonths: category === SALE_ITEM_CATEGORY.FRAME ? 6 : 3,
   };
 }
 
+export function discountCentsFor(subtotalCents: number, discountBasisPoints: number): number {
+  return Math.round((subtotalCents * discountBasisPoints) / 10_000);
+}
+
+export function basisPointsForDiscount(discountCents: number, subtotalCents: number): number {
+  if (subtotalCents <= 0) return 0;
+  return Math.min(10_000, Math.max(0, Math.round((discountCents * 10_000) / subtotalCents)));
+}
+
 export function saleTotals(draft: SaleDraft) {
   const subtotalCents = draft.items.reduce(
-    (total, item) => total + item.quantity * item.unitPriceCents - item.discountCents,
+    (total, item) =>
+      total +
+      item.quantity * item.unitPriceCents -
+      discountCentsFor(item.quantity * item.unitPriceCents, item.discountBasisPoints ?? 0),
     0,
   );
-  const totalCents = Math.max(0, subtotalCents - draft.discountCents);
+  const discountCents = discountCentsFor(subtotalCents, draft.discountBasisPoints);
+  const totalCents = Math.max(0, subtotalCents - discountCents);
   const paidCents = draft.payments.reduce((total, payment) => total + payment.amountCents, 0);
   return {
     subtotalCents,
+    discountCents,
     totalCents,
     paidCents,
     balanceCents: Math.max(0, totalCents - paidCents),
@@ -113,7 +128,7 @@ export function toSalePayload(draft: SaleDraft, type = draft.type): SalePayload 
     expectedDelivery: draft.expectedDelivery || undefined,
     quoteValidUntil: draft.quoteValidUntil || undefined,
     notes: draft.notes || undefined,
-    discountCents: draft.discountCents,
+    discountBasisPoints: draft.discountBasisPoints,
     prescriptionId: draft.prescriptionId || undefined,
     measurementId: draft.measurementId || undefined,
     items: draft.items.map((item) => ({
@@ -122,7 +137,7 @@ export function toSalePayload(draft: SaleDraft, type = draft.type): SalePayload 
       description: item.description,
       quantity: item.quantity,
       unitPriceCents: item.unitPriceCents,
-      discountCents: item.discountCents,
+      discountBasisPoints: item.discountBasisPoints ?? 0,
       warrantyMonths: item.warrantyMonths,
     })),
     payments: draft.payments.map((payment) => ({

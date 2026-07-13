@@ -300,12 +300,20 @@ model SystemUser {
   name         String
   role         String        @default("CONSULTANT")
   profileId    String?
+  emailNormalized String?    @unique
+  passwordHash    String?
+  mustChangePassword Boolean @default(false)
   commissionRateBasisPoints Int @default(0)
+  discountLimitBasisPoints Int?
+  discountLimitSource String?
   isSystemAdmin Boolean @default(false)
   active       Boolean       @default(true)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   appointments Appointment[] @relation("AppointmentConsultant")
+  profile      AccessProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  sessions     AuthSession[]
+  auditLogs    AuditLog[]
 
   @@index([active, name])
 }
@@ -443,9 +451,37 @@ model LensTreatmentPrice {
 model AccessProfile {
   id String @id @default(uuid())
   name String @unique
-  discountLimitBasisPoints Int @default(0)
+  discountLimitBasisPoints Int?
   active Boolean @default(true)
   createdAt DateTime @default(now())
+  users SystemUser[]
+}
+model AuthSession {
+  id String @id @default(uuid())
+  userId String
+  tokenHash String @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  user SystemUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+model AuditLog {
+  id String @id @default(uuid())
+  userId String?
+  action String
+  entityType String
+  entityId String?
+  metadata String?
+  createdAt DateTime @default(now())
+
+  user SystemUser? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
 }
 model SalesGoal {
   id String @id @default(uuid())

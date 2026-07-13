@@ -15,7 +15,18 @@ const auth = new AuthService();
 
 async function createUser(prefix: string, mustChangePassword: boolean): Promise<{ email: string; id: string }> {
   const email = `${prefix}-${randomUUID()}@example.test`;
-  const user = await prisma.systemUser.create({ data: { emailNormalized: email, mustChangePassword, name: prefix, passwordHash: await auth.hashPassword('InitialPassword1!') } });
+  const store = await prisma.store.create({ data: { name: `Store ${prefix}` } });
+  const user = await prisma.systemUser.create({
+    data: {
+      emailNormalized: email,
+      mustChangePassword,
+      name: prefix,
+      passwordHash: await auth.hashPassword('InitialPassword1!'),
+      storeMembers: {
+        create: { storeId: store.id, role: 'ADMIN' },
+      },
+    },
+  });
   return { email, id: user.id };
 }
 

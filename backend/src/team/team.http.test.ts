@@ -14,7 +14,18 @@ interface AuthenticatedAdmin { csrfToken: string; id: string; agent: ReturnType<
 
 async function authenticatedAdmin(): Promise<AuthenticatedAdmin> {
   const email = `team-admin-${randomUUID()}@example.test`;
-  const user = await prisma.systemUser.create({ data: { emailNormalized: email, name: 'Team Admin', passwordHash: await auth.hashPassword('InitialPassword1!'), role: 'ADMIN' } });
+  const store = await prisma.store.create({ data: { name: `Store Admin` } });
+  const user = await prisma.systemUser.create({
+    data: {
+      emailNormalized: email,
+      name: 'Team Admin',
+      passwordHash: await auth.hashPassword('InitialPassword1!'),
+      role: 'ADMIN',
+      storeMembers: {
+        create: { storeId: store.id, role: 'ADMIN' },
+      },
+    },
+  });
   const agent = request.agent(createApp());
   const login = await agent.post('/api/auth/login').send({ email, password: 'InitialPassword1!' }).expect(200);
   return { agent, csrfToken: login.body.csrfToken as string, id: user.id };

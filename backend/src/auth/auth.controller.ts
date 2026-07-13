@@ -25,7 +25,7 @@ async function deliverResetToken(email: string, token: string): Promise<boolean>
   const configuredHosts = process.env.PASSWORD_RESET_DELIVERY_ALLOWED_HOSTS?.split(',').map((host) => host.trim()).filter((host) => host.length > 0) ?? [];
   const deliveryCredential = process.env.PASSWORD_RESET_DELIVERY_TOKEN?.trim();
   if ((url.protocol !== 'https:' && !localDevelopmentReceiver) || (process.env.NODE_ENV === 'production' && (!configuredHosts.includes(url.hostname) || deliveryCredential === undefined || deliveryCredential.length === 0))) return false;
-  const response = await fetch(url, { body: JSON.stringify({ email, token }), headers: { authorization: deliveryCredential === undefined || deliveryCredential.length === 0 ? '' : `Bearer ${deliveryCredential}`, 'content-type': 'application/json' }, method: 'POST' });
+  const response = await fetch(url, { body: JSON.stringify({ email, token }), headers: { authorization: deliveryCredential === undefined || deliveryCredential.length === 0 ? '' : `Bearer ${deliveryCredential}`, 'content-type': 'application/json' }, method: 'POST', redirect: 'error' });
   return response.ok;
 }
 

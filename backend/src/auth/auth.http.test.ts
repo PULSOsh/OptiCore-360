@@ -9,6 +9,7 @@ import request from 'supertest';
 import { createApp } from '../app';
 import { prisma } from '../prisma';
 import { AuthService } from './auth.service';
+import { MemoryLoginThrottleStore } from './auth.throttle';
 
 const auth = new AuthService();
 
@@ -96,5 +97,50 @@ test('HTTP: failed reset delivery consumes the issued token and keeps a generic 
   } finally {
     if (priorEndpoint === undefined) delete process.env.PASSWORD_RESET_DELIVERY_URL; else process.env.PASSWORD_RESET_DELIVERY_URL = priorEndpoint;
     await removeUser(user.id);
+  }
+});
+
+test('HTTP: reset delivery rejects redirects and invalidates the token before an unallowlisted target can receive it', { concurrency: false }, async () => {
+  const user = await createUser('redirected-reset', false);
+  const priorEnvironment = { allowedHosts: process.env.PASSWORD_RESET_DELIVERY_ALLOWED_HOSTS, cookieSecret: process.env.COOKIE_SECRET, corsOrigin: process.env.CORS_ORIGIN, deliveryToken: process.env.PASSWORD_RESET_DELIVERY_TOKEN, endpoint: process.env.PASSWORD_RESET_DELIVERY_URL, nodeEnv: process.env.NODE_ENV };
+  const originalFetch = globalThis.fetch;
+  let fetchOptions: RequestInit | undefined;
+  process.env.NODE_ENV = 'production';
+  process.env.CORS_ORIGIN = 'https://app.example.test';
+  process.env.COOKIE_SECRET = 'test-only-cookie-configuration';
+  process.env.PASSWORD_RESET_DELIVERY_URL = 'https://delivery.example.test/reset';
+  process.env.PASSWORD_RESET_DELIVERY_ALLOWED_HOSTS = 'delivery.example.test';
+  process.env.PASSWORD_RESET_DELIVERY_TOKEN = 'test-only-delivery-configuration';
+  globalThis.fetch = async (_input, init) => { fetchOptions = init; throw new TypeError('redirect to https://unallowlisted.example.test refused'); };
+  try {
+    await request(createApp({ loginThrottleStore: new MemoryLoginThrottleStore() })).post('/api/auth/password-reset').send({ email: user.email }).expect(202);
+    assert.equal(fetchOptions?.redirect, 'error');
+    assert.equal(fetchOptions?.headers instanceof Headers ? fetchOptions.headers.get('authorization') : (fetchOptions?.headers as Record<string, string>).authorization, 'Bearer test-only-delivery-configuration');
+    const latest = await prisma.passwordResetToken.findFirstOrThrow({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } });
+    assert.notEqual(latest.consumedAt, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (priorEnvironment.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = priorEnvironment.nodeEnv;
+    if (priorEnvironment.corsOrigin === undefined) delete process.env.CORS_ORIGIN; else process.env.CORS_ORIGIN = priorEnvironment.corsOrigin;
+    if (priorEnvironment.cookieSecret === undefined) delete process.env.COOKIE_SECRET; else process.env.COOKIE_SECRET = priorEnvironment.cookieSecret;
+    if (priorEnvironment.endpoint === undefined) delete process.env.PASSWORD_RESET_DELIVERY_URL; else process.env.PASSWORD_RESET_DELIVERY_URL = priorEnvironment.endpoint;
+    if (priorEnvironment.allowedHosts === undefined) delete process.env.PASSWORD_RESET_DELIVERY_ALLOWED_HOSTS; else process.env.PASSWORD_RESET_DELIVERY_ALLOWED_HOSTS = priorEnvironment.allowedHosts;
+    if (priorEnvironment.deliveryToken === undefined) delete process.env.PASSWORD_RESET_DELIVERY_TOKEN; else process.env.PASSWORD_RESET_DELIVERY_TOKEN = priorEnvironment.deliveryToken;
+    await removeUser(user.id);
+  }
+});
+
+test('production createApp requires a shared throttle store and accepts an injected implementation', { concurrency: false }, () => {
+  const priorEnvironment = { cookieSecret: process.env.COOKIE_SECRET, corsOrigin: process.env.CORS_ORIGIN, nodeEnv: process.env.NODE_ENV };
+  process.env.NODE_ENV = 'production';
+  process.env.CORS_ORIGIN = 'https://app.example.test';
+  process.env.COOKIE_SECRET = 'test-only-cookie-configuration';
+  try {
+    assert.throws(() => createApp(), /shared LOGIN_THROTTLE_STORE/);
+    assert.doesNotThrow(() => createApp({ loginThrottleStore: new MemoryLoginThrottleStore() }));
+  } finally {
+    if (priorEnvironment.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = priorEnvironment.nodeEnv;
+    if (priorEnvironment.corsOrigin === undefined) delete process.env.CORS_ORIGIN; else process.env.CORS_ORIGIN = priorEnvironment.corsOrigin;
+    if (priorEnvironment.cookieSecret === undefined) delete process.env.COOKIE_SECRET; else process.env.COOKIE_SECRET = priorEnvironment.cookieSecret;
   }
 });

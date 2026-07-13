@@ -50,6 +50,10 @@ export async function listAppointmentsHandler(
           typeof request.query.professionalId === 'string'
             ? request.query.professionalId
             : undefined,
+        consultantId:
+          typeof request.query.consultantId === 'string'
+            ? request.query.consultantId
+            : undefined,
         origin: typeof request.query.origin === 'string' ? request.query.origin : undefined,
         type: typeof request.query.type === 'string' ? request.query.type : undefined,
         status: typeof request.query.status === 'string' ? request.query.status : undefined,

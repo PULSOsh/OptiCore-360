@@ -208,27 +208,35 @@ function appointmentData(input: AppointmentInput, consultantName?: string) {
   };
 }
 
-export async function listAppointments(filters: {
+export interface AppointmentFilters {
   from?: string | undefined;
   to?: string | undefined;
   professionalId?: string | undefined;
+  consultantId?: string | undefined;
   origin?: string | undefined;
   type?: string | undefined;
   status?: string | undefined;
-}) {
+}
+
+export function buildAppointmentWhere(filters: AppointmentFilters): Prisma.AppointmentWhereInput {
   const dateFilter = {
     ...(filters.from ? { gte: new Date(filters.from) } : {}),
-    ...(filters.to ? { lte: new Date(filters.to) } : {}),
+    ...(filters.to ? { lt: new Date(filters.to) } : {}),
   };
 
+  return {
+    ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
+    ...(filters.professionalId ? { professionalId: filters.professionalId } : {}),
+    ...(filters.consultantId ? { consultantId: filters.consultantId } : {}),
+    ...(filters.origin ? { origin: filters.origin } : {}),
+    ...(filters.type ? { type: filters.type } : {}),
+    ...(filters.status ? { status: filters.status } : {}),
+  };
+}
+
+export async function listAppointments(filters: AppointmentFilters) {
   return prisma.appointment.findMany({
-    where: {
-      ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
-      ...(filters.professionalId ? { professionalId: filters.professionalId } : {}),
-      ...(filters.origin ? { origin: filters.origin } : {}),
-      ...(filters.type ? { type: filters.type } : {}),
-      ...(filters.status ? { status: filters.status } : {}),
-    },
+    where: buildAppointmentWhere(filters),
     include: appointmentInclude,
     orderBy: { date: 'asc' },
   });

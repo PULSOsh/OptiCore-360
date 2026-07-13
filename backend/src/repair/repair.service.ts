@@ -61,7 +61,7 @@ export async function transitionRepairOrder(id: string, target: RepairStatus, re
           referenceType: 'RepairOrder',
           referenceId: id,
           data: order,
-          actorId,
+          actorId: actorId || null,
           tx,
         });
       } else if (target === REPAIR_STATUS.CANCELLED) {

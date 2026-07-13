@@ -18,7 +18,7 @@ export async function captureSnapshot(input: {
   referenceType: string; // e.g. 'Order', 'RepairOrder'
   referenceId: string;
   data: any;
-  actorId?: string;
+  actorId?: string | null;
   tx?: any;
 }) {
   const db = input.tx || prisma;
@@ -46,7 +46,7 @@ export async function captureSnapshot(input: {
       version,
       contentHash,
       snapshotJson,
-      generatedBy: input.actorId,
+      generatedBy: input.actorId || null,
     },
   });
 
@@ -54,7 +54,7 @@ export async function captureSnapshot(input: {
     data: {
       snapshotId: snapshot.id,
       action: 'CAPTURED',
-      actorId: input.actorId,
+      actorId: input.actorId || null,
     },
   });
 
@@ -205,7 +205,7 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
   });
 }
 
-export async function markDocumentCancelledByReference(referenceType: string, referenceId: string, actorId?: string, tx?: any) {
+export async function markDocumentCancelledByReference(referenceType: string, referenceId: string, actorId?: string | null, tx?: any) {
   const db = tx || prisma;
   const snapshot = await db.documentSnapshot.findFirst({
     where: { referenceType, referenceId },
@@ -217,12 +217,12 @@ export async function markDocumentCancelledByReference(referenceType: string, re
       data: { status: 'CANCELLED' },
     });
     await db.documentAudit.create({
-      data: { snapshotId: snapshot.id, action: 'CANCELLED', actorId },
+      data: { snapshotId: snapshot.id, action: 'CANCELLED', actorId: actorId || null },
     });
   }
 }
 
-export async function markDocumentCancelled(snapshotId: string, actorId?: string) {
+export async function markDocumentCancelled(snapshotId: string, actorId?: string | null) {
   const snapshot = await prisma.documentSnapshot.update({
     where: { id: snapshotId },
     data: { status: 'CANCELLED' },
@@ -231,7 +231,7 @@ export async function markDocumentCancelled(snapshotId: string, actorId?: string
     data: {
       snapshotId,
       action: 'CANCELLED',
-      actorId,
+      ...(actorId ? { actorId } : {}),
     },
   });
   return snapshot;

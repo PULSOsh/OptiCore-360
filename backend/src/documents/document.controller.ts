@@ -4,7 +4,7 @@ import { prisma } from '../prisma';
 
 export async function downloadDocument(request: Request, response: Response, next: NextFunction) {
   try {
-    const { snapshotId } = request.params;
+    const snapshotId = request.params.snapshotId as string;
     
     // Authorization check
     const snapshot = await prisma.documentSnapshot.findUnique({
@@ -44,7 +44,7 @@ export async function downloadDocument(request: Request, response: Response, nex
 
 export async function getDocumentByReference(request: Request, response: Response, next: NextFunction) {
   try {
-    const { referenceId } = request.params;
+    const referenceId = request.params.referenceId as string;
     
     const snapshot = await prisma.documentSnapshot.findFirst({
       where: { 

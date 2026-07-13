@@ -26,12 +26,12 @@ export const lookupBarcode = async (req: Request, res: Response) => {
   try {
     const { barcode } = req.params;
     const { lookupByBarcode } = await import('../inventory/inventory.service');
-    const result = await lookupByBarcode(barcode);
+    const result = await lookupByBarcode(barcode as string);
     if (!result) {
       res.status(404).json({ message: 'Código de barras não encontrado.' });
       return;
     }
-    if (result.storeId !== req.auth!.storeId) {
+    if (result.inventoryItem.storeId !== req.auth!.storeId) {
       res.status(403).json({ message: 'Este código pertence a outra loja.' });
       return;
     }

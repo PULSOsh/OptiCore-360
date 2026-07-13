@@ -19,7 +19,13 @@ function resetTokenHash(token: string): string { return createHash('sha256').upd
 async function deliverResetToken(email: string, token: string): Promise<boolean> {
   const endpoint = process.env.PASSWORD_RESET_DELIVERY_URL?.trim();
   if (endpoint === undefined || endpoint.length === 0) return false;
-  const response = await fetch(endpoint, { body: JSON.stringify({ email, token }), headers: { 'content-type': 'application/json' }, method: 'POST' });
+  let url: URL;
+  try { url = new URL(endpoint); } catch { return false; }
+  const localDevelopmentReceiver = process.env.NODE_ENV !== 'production' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+  const configuredHosts = process.env.PASSWORD_RESET_DELIVERY_ALLOWED_HOSTS?.split(',').map((host) => host.trim()).filter((host) => host.length > 0) ?? [];
+  const deliveryCredential = process.env.PASSWORD_RESET_DELIVERY_TOKEN?.trim();
+  if ((url.protocol !== 'https:' && !localDevelopmentReceiver) || (process.env.NODE_ENV === 'production' && (!configuredHosts.includes(url.hostname) || deliveryCredential === undefined || deliveryCredential.length === 0))) return false;
+  const response = await fetch(url, { body: JSON.stringify({ email, token }), headers: { authorization: deliveryCredential === undefined || deliveryCredential.length === 0 ? '' : `Bearer ${deliveryCredential}`, 'content-type': 'application/json' }, method: 'POST' });
   return response.ok;
 }
 

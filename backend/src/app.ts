@@ -6,8 +6,9 @@ import cors from 'cors';
 import express from 'express';
 
 import { lookupCep } from './address/address.controller';
-import { authRouter } from './auth/auth.routes';
+import { createAuthRouter } from './auth/auth.routes';
 import { requireAuthenticated, requireCsrf, requirePasswordChangeCompleted, requireRole } from './auth/auth.middleware';
+import type { LoginThrottleStore } from './auth/auth.throttle';
 import { catalogRouter } from './catalog/catalog.routes';
 import { getDashboardData } from './controllers/dashboardController';
 import { createInventoryItem, getInventory } from './controllers/inventoryController';
@@ -22,7 +23,7 @@ import { teamRouter } from './team/team.routes';
 
 const operationGuard = [requireAuthenticated, requirePasswordChangeCompleted];
 
-export function createApp() {
+export function createApp(options: { loginThrottleStore?: LoginThrottleStore } = {}) {
   const app = express();
   const publicDirectory = path.resolve(__dirname, '..', '..', 'public');
   const corsOrigin = process.env.CORS_ORIGIN?.trim();
@@ -40,7 +41,7 @@ export function createApp() {
 
   app.get('/health', (_request, response) => response.json({ status: 'ok' }));
   app.get('/api/health', (_request, response) => response.json({ status: 'ok', service: 'PULSO ERP Backend' }));
-  app.use('/api/auth', authRouter);
+  app.use('/api/auth', createAuthRouter(options.loginThrottleStore));
   app.use('/api/customers', ...operationGuard, requireCsrf, requireRole('ADMIN', 'CONSULTANT', 'MARKETING'), customerRouter);
   app.get('/api/address/cep/:cep', ...operationGuard, requireRole('ADMIN', 'CONSULTANT', 'MARKETING'), lookupCep);
   app.get('/api/prescriptions', ...operationGuard, requireRole('ADMIN', 'CONSULTANT'), getPrescriptions);

@@ -1,5 +1,7 @@
 ﻿import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
+import { AuthProvider } from './auth/AuthProvider';
+import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { CustomerDossier } from './customer/CustomerDossier';
 import { CustomerRegistrationPage } from './customer/CustomerRegistrationPage';
@@ -16,11 +18,15 @@ import { SaleComposerPage } from './sales/SaleComposerPage';
 import { Settings } from './pages/Settings';
 import { Team } from './pages/Team';
 import { MyPerformance } from './pages/MyPerformance';
+import { Login } from './pages/Login';
 
 function App() {
   return (
+    <AuthProvider>
     <BrowserRouter>
       <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<RequireAuth />}>
         <Route path="/" element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="crm" element={<CRM />} />
@@ -41,8 +47,10 @@ function App() {
           <Route path="performance" element={<MyPerformance />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+        </Route>
       </Routes>
     </BrowserRouter>
+    </AuthProvider>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Box,
@@ -19,6 +19,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 
 import { SurfaceCard } from './PageChrome';
+import { useAuth } from '../auth/AuthProvider';
+import { ROLE_LABEL } from '../auth/authApi';
 
 type NavItem = {
   id: string;
@@ -65,6 +67,8 @@ function isActivePath(pathname: string, path: string) {
 
 function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
+  const { logout, user } = useAuth();
+  const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -72,6 +76,12 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
     setOpen(false);
     requestAnimationFrame(() => triggerRef.current?.focus());
     onNavigate?.();
+  }
+
+  async function logoutFromProfile() {
+    setOpen(false);
+    await logout();
+    navigate('/login', { replace: true });
   }
 
   useEffect(() => {
@@ -104,8 +114,8 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
           <Sparkles size={17} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-textPrimary">Sofia Consultora</span>
-          <span className="block text-xs text-textSecondary">Nível Ouro | Operação ativa</span>
+          <span className="block text-sm font-semibold text-textPrimary">{user?.name ?? 'Minha conta'}</span>
+          <span className="block text-xs text-textSecondary">{user === null ? 'Sessão ativa' : ROLE_LABEL[user.role]}</span>
         </span>
         <ChevronRight size={16} className={open ? 'rotate-90 text-brandPrimary transition-transform' : 'text-textMuted transition-transform'} />
       </button>
@@ -120,6 +130,7 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
           <Link to="/settings" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
             <Settings size={16} /> Configurações
           </Link>
+          <button type="button" role="menuitem" onClick={() => { void logoutFromProfile(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Sair da conta</button>
         </div>
       ) : null}
     </div>

@@ -31,10 +31,14 @@ function App() {
           <Route path="sales/new" element={<SaleComposerPage />} />
           <Route path="sales/:saleId/edit" element={<SaleComposerPage />} />
           <Route path="calendar" element={<Calendar />} />
-          <Route path="os" element={<OSValidator />} />`r`n          <Route path="os/new" element={<NewRepairOrder />} />
-          <Route path="catalog" element={<Catalog />} />`r`n          <Route path="catalog/new" element={<NewLens />} />
+          <Route path="os" element={<OSValidator />} />
+          <Route path="os/new" element={<NewRepairOrder />} />
+          <Route path="catalog" element={<Catalog />} />
+          <Route path="catalog/new" element={<NewLens />} />
           <Route path="pupilometry" element={<Pupilometry />} />
-          <Route path="settings" element={<Settings />} />`r`n          <Route path="team" element={<Team />} />`r`n          <Route path="performance" element={<MyPerformance />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="team" element={<Team />} />
+          <Route path="performance" element={<MyPerformance />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

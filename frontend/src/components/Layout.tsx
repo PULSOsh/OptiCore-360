@@ -34,14 +34,14 @@ type NavSection = {
 
 const navSections: NavSection[] = [
   {
-    label: 'VisÃƒÂ£o geral',
+    label: 'Visão geral',
     items: [
       { id: 'dashboard', label: 'Painel principal', icon: Home, path: '/' },
       { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },
     ],
   },
   {
-    label: 'OperaÃƒÂ§ÃƒÂ£o',
+    label: 'Operação',
     items: [
       { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales' },
       { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar' },
@@ -49,13 +49,13 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    label: 'InteligÃƒÂªncia',
+    label: 'Inteligência',
     items: [
       { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry' },
-      { id: 'catalog', label: 'CatÃƒÂ¡logo', icon: Box, path: '/catalog' },
+      { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog' },
       { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
       { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team' },
-      { id: 'settings', label: 'ConfiguraÃƒÂ§ÃƒÂµes', icon: Settings, path: '/settings' },
+      { id: 'settings', label: 'Configurações', icon: Settings, path: '/settings' },
     ],
   },
 ];
@@ -107,7 +107,7 @@ export function Layout() {
                 OptiCore <span className="text-brandPrimary">360</span>
               </div>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.4em] text-textMuted">
-                GestÃƒÂ£o inteligente
+                Gestão inteligente
               </p>
             </div>
             <span className="rounded-full bg-brandPrimary-soft px-3 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-brandPrimary">
@@ -175,7 +175,7 @@ export function Layout() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-textPrimary">Sofia Consultora</p>
-                <p className="text-xs text-textSecondary">NÃ­vel Ouro | OperaÃ§Ã£o ativa</p>
+                <p className="text-xs text-textSecondary">Nível Ouro | Operação ativa</p>
               </div>
             </div>
           </SurfaceCard>
@@ -196,7 +196,7 @@ export function Layout() {
 
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                MÃƒÂ³dulo atual
+                Módulo atual
               </p>
               <div className="truncate font-display text-lg font-semibold text-textPrimary md:text-xl">
                 {currentItem?.label ?? 'Painel principal'}
@@ -236,7 +236,7 @@ export function Layout() {
                   OptiCore <span className="text-brandPrimary">360</span>
                 </div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                  GestÃƒÂ£o inteligente
+                  Gestão inteligente
                 </p>
               </div>
               <button

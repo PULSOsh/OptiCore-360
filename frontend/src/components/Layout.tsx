@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -34,14 +34,14 @@ type NavSection = {
 
 const navSections: NavSection[] = [
   {
-    label: 'VisÃ£o geral',
+    label: 'VisÃƒÂ£o geral',
     items: [
       { id: 'dashboard', label: 'Painel principal', icon: Home, path: '/' },
       { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },
     ],
   },
   {
-    label: 'OperaÃ§Ã£o',
+    label: 'OperaÃƒÂ§ÃƒÂ£o',
     items: [
       { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales' },
       { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar' },
@@ -49,13 +49,13 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    label: 'InteligÃªncia',
+    label: 'InteligÃƒÂªncia',
     items: [
       { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry' },
-      { id: 'catalog', label: 'CatÃ¡logo', icon: Box, path: '/catalog' },
+      { id: 'catalog', label: 'CatÃƒÂ¡logo', icon: Box, path: '/catalog' },
       { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
       { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team' },
-      { id: 'settings', label: 'ConfiguraÃ§Ãµes', icon: Settings, path: '/settings' },
+      { id: 'settings', label: 'ConfiguraÃƒÂ§ÃƒÂµes', icon: Settings, path: '/settings' },
     ],
   },
 ];
@@ -107,7 +107,7 @@ export function Layout() {
                 OptiCore <span className="text-brandPrimary">360</span>
               </div>
               <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.4em] text-textMuted">
-                GestÃ£o inteligente
+                GestÃƒÂ£o inteligente
               </p>
             </div>
             <span className="rounded-full bg-brandPrimary-soft px-3 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-brandPrimary">
@@ -150,8 +150,7 @@ export function Layout() {
                             {item.label}
                           </span>
                           <span className="block text-[11px] text-textMuted">
-                            {active ? 'Tela aberta' : 'Abrir mÃ³dulo'}
-                          </span>
+                            {active ? 'Tela aberta' : 'Abrir m\u00f3dulo'}</span>
                         </span>
                         <ChevronRight
                           size={15}
@@ -197,7 +196,7 @@ export function Layout() {
 
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                MÃ³dulo atual
+                MÃƒÂ³dulo atual
               </p>
               <div className="truncate font-display text-lg font-semibold text-textPrimary md:text-xl">
                 {currentItem?.label ?? 'Painel principal'}
@@ -221,7 +220,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="relative flex-1 min-h-0 overflow-y-auto px-4 pb-8 pt-5 md:px-6 md:pb-10 md:pt-8">
+        <main className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-24 pt-4 sm:px-4 md:px-6 md:pb-10 md:pt-8">
           <div className="mx-auto w-full max-w-7xl">
             <Outlet />
           </div>
@@ -230,14 +229,14 @@ export function Layout() {
 
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-[88vw] max-w-sm border-r border-border/70 bg-surface/98 shadow-[18px_0_80px_-40px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+          <div className="w-[92vw] max-w-md border-r border-border/70 bg-surface/98 shadow-[18px_0_80px_-40px_rgba(0,0,0,0.6)] backdrop-blur-xl">
             <div className="flex items-center justify-between border-b border-border/70 px-5 py-5">
               <div>
                 <div className="font-display text-xl font-semibold text-textPrimary">
                   OptiCore <span className="text-brandPrimary">360</span>
                 </div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                  GestÃ£o inteligente
+                  GestÃƒÂ£o inteligente
                 </p>
               </div>
               <button
@@ -250,7 +249,7 @@ export function Layout() {
               </button>
             </div>
 
-            <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto px-4 py-5">
+            <div className="max-h-[calc(100dvh-6.5rem)] overflow-y-auto overscroll-contain px-4 py-4 pb-8">
               <div className="space-y-5">
                 {navSections.map((section) => (
                   <div key={section.label}>

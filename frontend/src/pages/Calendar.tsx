@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   ChevronLeft,
@@ -108,6 +109,7 @@ function nextStatus(
 }
 
 export function Calendar() {
+  const [searchParams] = useSearchParams();
   const [appointments, setAppointments] = useState<ScheduleAppointment[]>([]);
   const [professionals, setProfessionals] = useState<ScheduleProfessional[]>([]);
   const [locations, setLocations] = useState<ScheduleLocation[]>([]);
@@ -122,6 +124,7 @@ export function Calendar() {
   const [professionalFilter, setProfessionalFilter] = useState('');
   const [originFilter, setOriginFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState(() => searchParams.get('type') === 'TASK' ? 'TASK' : '');
   const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -161,6 +164,10 @@ export function Calendar() {
     void load();
   }, [range.start.getTime(), range.end.getTime()]);
 
+  useEffect(() => {
+    setTypeFilter(searchParams.get('type') === 'TASK' ? 'TASK' : '');
+  }, [searchParams]);
+
   const filteredAppointments = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return appointments.filter((appointment) => {
@@ -181,10 +188,11 @@ export function Calendar() {
         matchesSearch &&
         (!professionalFilter || appointment.professionalId === professionalFilter) &&
         (!originFilter || appointment.origin === originFilter) &&
-        (!statusFilter || appointment.status === statusFilter)
+        (!statusFilter || appointment.status === statusFilter) &&
+        (!typeFilter || appointment.type === typeFilter)
       );
     });
-  }, [appointments, originFilter, professionalFilter, search, statusFilter]);
+  }, [appointments, originFilter, professionalFilter, search, statusFilter, typeFilter]);
 
   const selectedAppointments = filteredAppointments
     .filter((appointment) => dateKey(appointment.date) === selectedDate)
@@ -446,6 +454,17 @@ export function Calendar() {
             >
               <option value="">Todas as situações</option>
               {Object.entries(STATUS_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Tipo de compromisso"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              className="min-h-10 border-l border-border bg-transparent pl-2 text-sm outline-none"
+            >
+              <option value="">Todos os tipos</option>
+              {Object.entries(TYPE_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>{label}</option>
               ))}
             </select>

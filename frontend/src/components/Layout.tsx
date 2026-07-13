@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -8,11 +8,11 @@ import {
   Eye,
   Home,
   Menu,
-  Search,
   Settings,
   BriefcaseBusiness,
   Target,
   Sparkles,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
@@ -55,33 +55,115 @@ const navSections: NavSection[] = [
       { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog' },
       { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
       { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team' },
-      { id: 'settings', label: 'Configurações', icon: Settings, path: '/settings' },
     ],
   },
 ];
 
-const navItems = navSections.flatMap((section) => section.items);
-
 function isActivePath(pathname: string, path: string) {
-  if (path === '/') {
-    return pathname === '/';
-  }
+  return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
+}
 
-  return pathname === path || pathname.startsWith(`${path}/`);
+function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-controls={id}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex w-full items-center gap-3 rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brandPrimary"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brandPrimary-soft text-brandPrimary">
+          <Sparkles size={17} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-textPrimary">Sofia Consultora</span>
+          <span className="block text-xs text-textSecondary">Nível Ouro | Operação ativa</span>
+        </span>
+        <ChevronRight size={16} className={open ? 'rotate-90 text-brandPrimary transition-transform' : 'text-textMuted transition-transform'} />
+      </button>
+      {open ? (
+        <div id={id} role="menu" aria-label="Menu do perfil" className="absolute bottom-[calc(100%+0.5rem)] left-0 z-[60] w-64 rounded-2xl border border-border bg-surface p-2 shadow-xl">
+          <button type="button" role="menuitem" disabled aria-disabled="true" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-textMuted disabled:cursor-not-allowed">
+            <UserRound size={16} /> Perfil (Em breve)
+          </button>
+          <Link to="/performance" role="menuitem" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
+            <Target size={16} /> Meu desempenho
+          </Link>
+          <Link to="/settings" role="menuitem" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
+            <Settings size={16} /> Configurações
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function Layout() {
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  function closeMobileNavigation({ restoreFocus = true }: { restoreFocus?: boolean } = {}) {
+    setMobileNavOpen(false);
+    if (restoreFocus) requestAnimationFrame(() => mobileMenuTriggerRef.current?.focus());
+  }
 
   useEffect(() => {
-    setMobileNavOpen(false);
+    closeMobileNavigation();
   }, [location.pathname]);
 
-  const currentItem = useMemo(
-    () => navItems.find((item) => isActivePath(location.pathname, item.path)),
-    [location.pathname],
-  );
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusDrawer = () => drawerRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeMobileNavigation();
+        return;
+      }
+      if (event.key !== 'Tab' || !drawerRef.current) return;
+      const focusable = Array.from(drawerRef.current.querySelectorAll<HTMLElement>(focusableSelector));
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    focusDrawer();
+    document.addEventListener('keydown', trapFocus);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', trapFocus);
+    };
+  }, [mobileNavOpen]);
 
   return (
     <div className="relative h-dvh overflow-hidden text-textPrimary">
@@ -90,221 +172,48 @@ export function Layout() {
         <div className="absolute right-0 top-16 h-72 w-72 rounded-full bg-brandSecondary/20 blur-3xl" />
       </div>
 
-      {mobileNavOpen ? (
-        <button
-          type="button"
-          aria-label="Fechar menu lateral"
-          className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-sm lg:hidden"
-          onClick={() => setMobileNavOpen(false)}
-        />
-      ) : null}
-
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-80 flex-col border-r border-border/70 bg-surface/95 backdrop-blur-xl shadow-[18px_0_80px_-45px_rgba(0,0,0,0.55)] lg:flex">
-        <div className="border-b border-border/70 px-6 py-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="font-display text-2xl font-semibold tracking-tight text-textPrimary">
-                OptiCore <span className="text-brandPrimary">360</span>
-              </div>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.4em] text-textMuted">
-                Gestão inteligente
-              </p>
-            </div>
-            <span className="rounded-full bg-brandPrimary-soft px-3 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-brandPrimary">
-              V2
-            </span>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-4 py-5">
-          <div className="space-y-6">
-            {navSections.map((section) => (
-              <div key={section.label}>
-                <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                  {section.label}
-                </p>
-                <div className="mt-3 space-y-2">
-                  {section.items.map((item) => {
-                    const active = isActivePath(location.pathname, item.path);
-                    const Icon = item.icon;
-
-                    return (
-                      <Link
-                        key={item.id}
-                        to={item.path}
-                        className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${
-                          active
-                            ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary shadow-[0_14px_30px_-22px_rgba(0,59,59,0.65)]'
-                            : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'
-                        }`}
-                      >
-                        <span
-                          className={`grid h-10 w-10 place-items-center rounded-xl transition-colors ${
-                            active ? 'bg-white text-brandPrimary' : 'bg-surface-alt text-textMuted'
-                          }`}
-                        >
-                          <Icon size={17} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold">
-                            {item.label}
-                          </span>
-                          <span className="block text-[11px] text-textMuted">
-                            {active ? 'Tela aberta' : 'Abrir m\u00f3dulo'}</span>
-                        </span>
-                        <ChevronRight
-                          size={15}
-                          className={`transition-transform group-hover:translate-x-0.5 ${
-                            active ? 'text-brandPrimary' : 'text-textMuted'
-                          }`}
-                        />
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="border-t border-border/70 p-4">
-          <SurfaceCard className="px-4 py-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brandPrimary-soft text-brandPrimary">
-                <Sparkles size={17} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-textPrimary">Sofia Consultora</p>
-                <p className="text-xs text-textSecondary">Nível Ouro | Operação ativa</p>
-              </div>
-            </div>
-          </SurfaceCard>
-        </div>
+        <Brand />
+        <Navigation pathname={location.pathname} />
+        <div className="border-t border-border/70 p-4"><SurfaceCard className="px-4 py-4"><ProfileMenu id="desktop-profile-menu" /></SurfaceCard></div>
       </aside>
 
-      <div className="relative z-10 flex h-dvh min-h-0 flex-col lg:pl-80">
-        <header className="z-30 shrink-0 border-b border-border/70 bg-surface/90 backdrop-blur-xl">
-          <div className="flex items-center gap-3 px-4 py-3 md:px-6">
-            <button
-              type="button"
-              aria-label="Abrir menu lateral"
-              className="grid h-11 w-11 place-items-center rounded-2xl border border-border/70 bg-surface text-textPrimary shadow-sm transition hover:border-brandPrimary/30 hover:text-brandPrimary lg:hidden"
-              onClick={() => setMobileNavOpen(true)}
-            >
-              <Menu size={18} />
-            </button>
+      <button
+        ref={mobileMenuTriggerRef}
+        type="button"
+        aria-controls="mobile-navigation"
+        aria-expanded={mobileNavOpen}
+        aria-label="Abrir menu lateral"
+        className="fixed left-4 top-4 z-30 grid h-11 w-11 place-items-center rounded-2xl border border-border/70 bg-surface text-textPrimary shadow-sm transition hover:border-brandPrimary/30 hover:text-brandPrimary focus:outline-none focus-visible:ring-2 focus-visible:ring-brandPrimary lg:hidden"
+        onClick={() => setMobileNavOpen(true)}
+      >
+        <Menu size={18} />
+      </button>
 
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                Módulo atual
-              </p>
-              <div className="truncate font-display text-lg font-semibold text-textPrimary md:text-xl">
-                {currentItem?.label ?? 'Painel principal'}
-              </div>
-            </div>
-
-            <div className="hidden items-center gap-3 md:flex">
-              <div className="flex items-center gap-2 rounded-full border border-border/70 bg-surface-alt px-3 py-2">
-                <Search size={15} className="text-textMuted" />
-                <span className="text-xs font-medium text-textSecondary">
-                  Busca global
-                </span>
-              </div>
-              <div className="flex items-center gap-2 rounded-full border border-border/70 bg-surface-alt px-3 py-2">
-                <span className="h-2 w-2 rounded-full bg-success shadow-[0_0_0_4px_rgba(36,138,91,0.15)]" />
-                <span className="text-xs font-semibold uppercase tracking-[0.25em] text-textPrimary">
-                  Conectado
-                </span>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <main className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-24 pt-4 sm:px-4 md:px-6 md:pb-10 md:pt-8">
-          <div className="mx-auto w-full max-w-7xl">
-            <Outlet />
-          </div>
+      <div className="relative z-10 flex h-dvh min-h-0 flex-col lg:pl-80" inert={mobileNavOpen} aria-hidden={mobileNavOpen || undefined}>
+        <main className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-24 pt-20 sm:px-4 md:px-6 md:pb-10 md:pt-10">
+          <div className="mx-auto w-full max-w-7xl"><Outlet /></div>
         </main>
       </div>
 
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-[92vw] max-w-md border-r border-border/70 bg-surface/98 shadow-[18px_0_80px_-40px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-            <div className="flex items-center justify-between border-b border-border/70 px-5 py-5">
-              <div>
-                <div className="font-display text-xl font-semibold text-textPrimary">
-                  OptiCore <span className="text-brandPrimary">360</span>
-                </div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                  Gestão inteligente
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar menu"
-                className="grid h-10 w-10 place-items-center rounded-2xl border border-border/70 bg-surface-alt text-textPrimary"
-                onClick={() => setMobileNavOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="max-h-[calc(100dvh-6.5rem)] overflow-y-auto overscroll-contain px-4 py-4 pb-8">
-              <div className="space-y-5">
-                {navSections.map((section) => (
-                  <div key={section.label}>
-                    <p className="px-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">
-                      {section.label}
-                    </p>
-                    <div className="mt-3 space-y-2">
-                      {section.items.map((item) => {
-                        const active = isActivePath(location.pathname, item.path);
-                        const Icon = item.icon;
-
-                        return (
-                          <Link
-                            key={item.id}
-                            to={item.path}
-                            onClick={() => setMobileNavOpen(false)}
-                            className={`flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${
-                              active
-                                ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary'
-                                : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'
-                            }`}
-                          >
-                            <span
-                              className={`grid h-10 w-10 place-items-center rounded-xl ${
-                                active ? 'bg-white text-brandPrimary' : 'bg-surface-alt text-textMuted'
-                              }`}
-                            >
-                              <Icon size={17} />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-semibold">
-                                {item.label}
-                              </span>
-                              <span className="block text-[11px] text-textMuted">
-                                {active ? 'Tela aberta' : 'Toque para abrir'}
-                              </span>
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            aria-label="Fechar menu lateral"
-            className="flex-1 bg-slate-950/45 backdrop-blur-sm"
-            onClick={() => setMobileNavOpen(false)}
-          />
+          <aside ref={drawerRef} id="mobile-navigation" role="dialog" aria-modal="true" aria-label="Menu lateral" className="flex w-[92vw] max-w-md flex-col border-r border-border/70 bg-surface/98 shadow-[18px_0_80px_-40px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+            <div className="flex items-center justify-between border-b border-border/70 px-5 py-5"><Brand compact /><button type="button" aria-label="Fechar menu" className="grid h-11 w-11 place-items-center rounded-2xl border border-border/70 bg-surface-alt text-textPrimary" onClick={() => closeMobileNavigation()}><X size={18} /></button></div>
+            <Navigation pathname={location.pathname} mobile onNavigate={() => closeMobileNavigation()} />
+            <div className="mt-auto border-t border-border/70 p-4"><SurfaceCard className="px-4 py-4"><ProfileMenu id="mobile-profile-menu" onNavigate={() => closeMobileNavigation()} /></SurfaceCard></div>
+          </aside>
+          <button type="button" aria-label="Fechar menu lateral" className="flex-1 bg-slate-950/45 backdrop-blur-sm" onClick={() => closeMobileNavigation()} />
         </div>
       ) : null}
     </div>
   );
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return <div className={compact ? '' : 'border-b border-border/70 px-6 py-6'}><div className="font-display text-xl font-semibold text-textPrimary">OptiCore <span className="text-brandPrimary">360</span></div><p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">Gestão inteligente</p></div>;
+}
+
+function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string; mobile?: boolean; onNavigate?: () => void }) {
+  return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{navSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary' : 'bg-surface-alt text-textMuted'}`}><Icon size={17} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted'} /></Link>; })}</div></div>)}</div></div>;
 }

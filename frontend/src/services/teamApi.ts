@@ -6,12 +6,12 @@ const TEAM_API = apiPath('/api/team');
 
 export interface AccessProfile { active: boolean; discountLimitBasisPoints: number | null; id: string; name: string; }
 export interface SalesGoal { id: string; referenceMonth: string; scope: string; sellerId: string | null; targetCents: number; }
-export interface TeamMember { active: boolean; commissionRateBasisPoints: number; emailNormalized: string | null; id: string; name: string; profileId: string | null; role: ApplicationRole; }
-export interface TeamMemberInput { commissionRateBasisPoints: number; email: string; name: string; profileId: string | null; role: ApplicationRole; }
+export interface TeamMember { active: boolean; commissionRateBasisPoints: number; discountLimitBasisPoints: number | null; emailNormalized: string | null; id: string; name: string; profileId: string | null; role: ApplicationRole; }
+export interface TeamMemberInput { commissionRateBasisPoints: number; discountLimitBasisPoints: number | null; email: string; name: string; profileId: string | null; role: ApplicationRole; }
 interface ErrorPayload { message?: unknown; }
 
 function isApplicationRole(value: unknown): value is ApplicationRole { return typeof value === 'string' && Object.values(APPLICATION_ROLE).includes(value as ApplicationRole); }
-function isTeamMember(value: unknown): value is TeamMember { if (typeof value !== 'object' || value === null) return false; const candidate = value as Record<string, unknown>; return typeof candidate.id === 'string' && typeof candidate.name === 'string' && typeof candidate.active === 'boolean' && typeof candidate.commissionRateBasisPoints === 'number' && (typeof candidate.emailNormalized === 'string' || candidate.emailNormalized === null) && (typeof candidate.profileId === 'string' || candidate.profileId === null) && isApplicationRole(candidate.role); }
+function isTeamMember(value: unknown): value is TeamMember { if (typeof value !== 'object' || value === null) return false; const candidate = value as Record<string, unknown>; return typeof candidate.id === 'string' && typeof candidate.name === 'string' && typeof candidate.active === 'boolean' && typeof candidate.commissionRateBasisPoints === 'number' && (typeof candidate.discountLimitBasisPoints === 'number' || candidate.discountLimitBasisPoints === null) && (typeof candidate.emailNormalized === 'string' || candidate.emailNormalized === null) && (typeof candidate.profileId === 'string' || candidate.profileId === null) && isApplicationRole(candidate.role); }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await apiFetch(`${TEAM_API}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init.headers } });

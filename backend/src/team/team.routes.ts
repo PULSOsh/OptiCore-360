@@ -15,6 +15,7 @@ type GoalScope = (typeof GOAL_SCOPE)[keyof typeof GOAL_SCOPE];
 export const teamMemberSelect = {
   active: true,
   commissionRateBasisPoints: true,
+  discountLimitBasisPoints: true,
   emailNormalized: true,
   id: true,
   name: true,

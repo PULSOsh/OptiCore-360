@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   createMember: vi.fn(), deactivateMember: vi.fn(), listGoals: vi.fn(), listMembers: vi.fn(), listProfiles: vi.fn(), requestMemberPasswordReset: vi.fn(), updateMember: vi.fn(),
   currentUser: { id: 'admin-1', mustChangePassword: false, name: 'Ana', role: 'ADMIN' } as AuthUser,
 }));
-const { createMember, listGoals, listMembers, listProfiles } = mocks;
+const { createMember, listGoals, listMembers, listProfiles, updateMember } = mocks;
 
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ user: mocks.currentUser }),
@@ -30,6 +30,7 @@ vi.mock('../services/teamApi', () => ({
 const member = {
   active: true,
   commissionRateBasisPoints: 250,
+  discountLimitBasisPoints: null,
   emailNormalized: 'vendedor@opticore.test',
   id: 'seller-1',
   name: 'Marina Vendas',
@@ -57,7 +58,7 @@ describe('Team', () => {
     expect(screen.getByRole('button', { name: 'Adicionar membro' })).toBeVisible();
   });
 
-  it('creates a member from the accessible form', async () => {
+  it('creates a member with an explicit zero discount limit while preserving an unset default', async () => {
     const user = userEvent.setup();
     listMembers.mockResolvedValue([]);
     listProfiles.mockResolvedValue([]);
@@ -69,13 +70,34 @@ describe('Team', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar membro' }));
     await user.type(screen.getByLabelText('Nome'), 'Marina Vendas');
     await user.type(screen.getByLabelText('E-mail'), 'vendedor@opticore.test');
+    expect(screen.getByRole('checkbox', { name: 'Definir limite individual de desconto' })).not.toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: 'Definir limite individual de desconto' }));
+    expect(screen.getByLabelText('Limite individual de desconto (%)')).toHaveValue(0);
     await user.click(screen.getByRole('button', { name: 'Salvar membro' }));
 
     expect(createMember).toHaveBeenCalledWith(expect.objectContaining({
       email: 'vendedor@opticore.test',
+      discountLimitBasisPoints: 0,
       name: 'Marina Vendas',
       role: APPLICATION_ROLE.CONSULTANT,
     }));
+  });
+
+  it('keeps an unset discount limit distinct when editing a member', async () => {
+    const user = userEvent.setup();
+    listMembers.mockResolvedValue([member]);
+    listProfiles.mockResolvedValue([]);
+    listGoals.mockResolvedValue([]);
+    updateMember.mockResolvedValue(member);
+
+    render(<Team />);
+    await screen.findByText('Marina Vendas');
+    await user.click(screen.getByRole('button', { name: 'Editar Marina Vendas' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Definir limite individual de desconto' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Salvar membro' }));
+
+    expect(updateMember).toHaveBeenCalledWith('seller-1', expect.objectContaining({ discountLimitBasisPoints: null }));
   });
 
   it('shows a safe permission state without administrative controls', async () => {

@@ -37,6 +37,18 @@ test('HTTP: team member responses expose only the safe public DTO', { concurrenc
   } finally { await removeUsers([admin.id, ...(memberId === null ? [] : [memberId])]); }
 });
 
+test('HTTP: team preserves an absent discount limit and explicit zero distinctly', { concurrency: false }, async () => {
+  const admin = await authenticatedAdmin();
+  let unsetId: string | null = null; let zeroId: string | null = null;
+  try {
+    const unset = await admin.agent.post('/api/team/users').set('x-csrf-token', admin.csrfToken).send({ email: `unset-${randomUUID()}@example.test`, name: 'Unset limit', role: 'CONSULTANT' }).expect(201);
+    const zero = await admin.agent.post('/api/team/users').set('x-csrf-token', admin.csrfToken).send({ discountLimitBasisPoints: 0, email: `zero-${randomUUID()}@example.test`, name: 'Zero limit', role: 'CONSULTANT' }).expect(201);
+    unsetId = unset.body.id as string; zeroId = zero.body.id as string;
+    assert.equal(unset.body.discountLimitBasisPoints, null);
+    assert.equal(zero.body.discountLimitBasisPoints, 0);
+  } finally { await removeUsers([admin.id, ...(unsetId === null ? [] : [unsetId]), ...(zeroId === null ? [] : [zeroId])]); }
+});
+
 test('HTTP: team rejects invalid commercial limits, profiles, and goals', { concurrency: false }, async () => {
   const admin = await authenticatedAdmin();
   try {

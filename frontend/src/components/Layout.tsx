@@ -66,6 +66,13 @@ function isActivePath(pathname: string, path: string) {
 function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  function closeAfterNavigation() {
+    setOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+    onNavigate?.();
+  }
 
   useEffect(() => {
     function closeOnOutsideClick(event: MouseEvent) {
@@ -85,6 +92,7 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-controls={id}
         aria-expanded={open}
@@ -106,10 +114,10 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
           <button type="button" role="menuitem" disabled aria-disabled="true" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-textMuted disabled:cursor-not-allowed">
             <UserRound size={16} /> Perfil (Em breve)
           </button>
-          <Link to="/performance" role="menuitem" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
+          <Link to="/performance" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
             <Target size={16} /> Meu desempenho
           </Link>
-          <Link to="/settings" role="menuitem" onClick={onNavigate} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
+          <Link to="/settings" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
             <Settings size={16} /> Configurações
           </Link>
         </div>
@@ -130,7 +138,7 @@ export function Layout() {
   }
 
   useEffect(() => {
-    closeMobileNavigation();
+    setMobileNavOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {

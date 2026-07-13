@@ -34,6 +34,19 @@ describe('Layout', () => {
     expect(screen.getByRole('menuitem', { name: 'Configurações' })).toBeInTheDocument();
   });
 
+  it('closes the desktop profile menu and restores focus to its trigger after route selection', async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const profileButton = screen.getByRole('button', { name: /Sofia Consultora/i });
+
+    await user.click(profileButton);
+    await user.click(screen.getByRole('menuitem', { name: 'Configurações' }));
+
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu do perfil' })).not.toBeInTheDocument());
+    expect(profileButton).toHaveFocus();
+    expect(screen.getByText('Configurações')).toBeInTheDocument();
+  });
+
   it('opens a labelled mobile drawer, locks scroll, and restores focus after Escape', async () => {
     const user = userEvent.setup();
     renderLayout();

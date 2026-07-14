@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
-import { z } from 'zod';
+import { prisma } from '../prisma';
 
 export const financeHandler = {
   // --- Bank Accounts ---
   async getBankAccounts(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
     const accounts = await prisma.bankAccount.findMany({
@@ -16,22 +16,20 @@ export const financeHandler = {
   },
 
   async createBankAccount(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
-    const schema = z.object({
-      name: z.string().min(1),
-      type: z.enum(['CASH', 'BANK', 'CREDIT_CARD']),
-      balanceCents: z.number().default(0),
-    });
-
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
+    const { name, type, balanceCents } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!['CASH', 'BANK', 'CREDIT_CARD'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
 
     const account = await prisma.bankAccount.create({
       data: {
         storeId,
-        ...parsed.data
+        name: String(name),
+        type: String(type),
+        balanceCents: typeof balanceCents === 'number' ? balanceCents : 0,
       }
     });
     res.status(201).json(account);
@@ -39,7 +37,8 @@ export const financeHandler = {
 
   // --- Financial Categories ---
   async getCategories(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
     const categories = await prisma.financialCategory.findMany({
@@ -50,22 +49,20 @@ export const financeHandler = {
   },
 
   async createCategory(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
-    const schema = z.object({
-      name: z.string().min(1),
-      type: z.enum(['INCOME', 'EXPENSE']),
-      parentId: z.string().optional().nullable(),
-    });
-
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
+    const { name, type, parentId } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!['INCOME', 'EXPENSE'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
 
     const category = await prisma.financialCategory.create({
       data: {
         storeId,
-        ...parsed.data
+        name: String(name),
+        type: String(type),
+        parentId: typeof parentId === 'string' ? parentId : null,
       }
     });
     res.status(201).json(category);
@@ -73,7 +70,8 @@ export const financeHandler = {
 
   // --- Financial Transactions ---
   async getTransactions(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
     const { status, type } = req.query;
@@ -94,54 +92,60 @@ export const financeHandler = {
   },
 
   async createTransaction(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
-    const schema = z.object({
-      accountId: z.string().uuid(),
-      categoryId: z.string().uuid().optional().nullable(),
-      type: z.enum(['INCOME', 'EXPENSE', 'TRANSFER']),
-      amountCents: z.number().int().positive(),
-      status: z.enum(['PENDING', 'PAID', 'OVERDUE', 'CANCELLED']).default('PENDING'),
-      dueDate: z.string().transform(str => new Date(str)),
-      description: z.string().min(1),
-      supplierName: z.string().optional(),
-      documentNumber: z.string().optional(),
-      barcode: z.string().optional(),
-      notes: z.string().optional(),
-    });
+    const {
+      accountId, categoryId, type, amountCents, status, dueDate, 
+      description, supplierName, documentNumber, barcode, notes
+    } = req.body;
 
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues });
+    if (!accountId) return res.status(400).json({ error: 'accountId is required' });
+    if (!['INCOME', 'EXPENSE', 'TRANSFER'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
+    if (typeof amountCents !== 'number' || amountCents <= 0) return res.status(400).json({ error: 'Invalid amountCents' });
+    if (!dueDate) return res.status(400).json({ error: 'dueDate is required' });
+    if (!description) return res.status(400).json({ error: 'description is required' });
 
-    const data = parsed.data;
-
-    let paidAt = undefined;
-    if (data.status === 'PAID') {
+    const parsedStatus = ['PENDING', 'PAID', 'OVERDUE', 'CANCELLED'].includes(status) ? status : 'PENDING';
+    
+    let paidAt: Date | null = null;
+    if (parsedStatus === 'PAID') {
       paidAt = new Date();
     }
 
     const transaction = await prisma.financialTransaction.create({
       data: {
         storeId,
-        ...data,
+        accountId: String(accountId),
+        categoryId: typeof categoryId === 'string' ? categoryId : null,
+        type: String(type),
+        amountCents: amountCents,
+        status: parsedStatus,
+        dueDate: new Date(String(dueDate)),
+        description: String(description),
+        supplierName: typeof supplierName === 'string' ? supplierName : null,
+        documentNumber: typeof documentNumber === 'string' ? documentNumber : null,
+        barcode: typeof barcode === 'string' ? barcode : null,
+        notes: typeof notes === 'string' ? notes : null,
         paidAt,
-        actorId: req.user.id
+        actorId: auth.id
       }
     });
 
-    if (data.status === 'PAID') {
-      await updateAccountBalance(data.accountId, data.amountCents, data.type);
+    if (parsedStatus === 'PAID') {
+      await updateAccountBalance(String(accountId), amountCents, String(type));
     }
 
     res.status(201).json(transaction);
   },
 
   async payTransaction(req: Request, res: Response) {
-    const storeId = req.user?.storeId;
+    const auth = (req as any).auth;
+    const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
-    const { id } = req.params;
+    const id = req.params.id as string;
 
     const tx = await prisma.financialTransaction.findUnique({
       where: { id }
@@ -155,7 +159,7 @@ export const financeHandler = {
       data: {
         status: 'PAID',
         paidAt: new Date(),
-        actorId: req.user.id
+        actorId: auth.id
       }
     });
 

@@ -167,7 +167,7 @@ export function Login() {
           ) : (
             <div className="space-y-8">
               <div>
-                <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-brandPrimary/10 lg:bg-brandPrimary/10 px-3 py-1.5 text-xs font-semibold text-brandPrimary border border-brandPrimary/20">
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/10 lg:bg-brandPrimary/10 px-3 py-1.5 text-xs font-semibold text-white lg:text-brandPrimary border border-white/20 lg:border-brandPrimary/20">
                   <ShieldCheck size={14} /> Acesso Seguro
                 </div>
                 <h2 className="font-display text-3xl font-bold text-white lg:text-textPrimary">Bem-vindo de volta</h2>

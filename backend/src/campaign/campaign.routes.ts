@@ -11,11 +11,12 @@ campaignRouter.get('/', async (_request, response, next) => {
 
 campaignRouter.post('/', async (request, response, next) => {
   try {
-    const body = request.body as { name?: unknown; description?: unknown; multiplier?: unknown; startsAt?: unknown; endsAt?: unknown };
+    const body = request.body as { name?: unknown; description?: unknown; multiplier?: unknown; affectsCommissions?: unknown; startsAt?: unknown; endsAt?: unknown };
     if (typeof body.name !== 'string' || body.name.trim().length === 0) { response.status(400).json({ message: 'Nome é obrigatório.' }); return; }
-    const data: { name: string; description?: string; multiplier?: number; startsAt?: Date; endsAt?: Date } = { name: body.name.trim() };
+    const data: { name: string; description?: string; multiplier?: number; affectsCommissions?: boolean; startsAt?: Date; endsAt?: Date } = { name: body.name.trim() };
     if (typeof body.description === 'string') data.description = body.description.trim();
     if (typeof body.multiplier === 'number' && body.multiplier > 0) data.multiplier = body.multiplier;
+    if (typeof body.affectsCommissions === 'boolean') data.affectsCommissions = body.affectsCommissions;
     if (typeof body.startsAt === 'string') { const d = new Date(body.startsAt); if (!Number.isNaN(d.getTime())) data.startsAt = d; }
     if (typeof body.endsAt === 'string') { const d = new Date(body.endsAt); if (!Number.isNaN(d.getTime())) data.endsAt = d; }
     response.status(201).json(await prisma.campaign.create({ data }));
@@ -29,6 +30,7 @@ campaignRouter.patch('/:id', async (request, response, next) => {
     if (typeof body.name === 'string' && body.name.trim().length > 0) data.name = body.name.trim();
     if (typeof body.description === 'string') data.description = body.description.trim();
     if (typeof body.multiplier === 'number' && body.multiplier > 0) data.multiplier = body.multiplier;
+    if (typeof body.affectsCommissions === 'boolean') data.affectsCommissions = body.affectsCommissions;
     if (typeof body.active === 'boolean') data.active = body.active;
     if (typeof body.startsAt === 'string') { const d = new Date(body.startsAt); if (!Number.isNaN(d.getTime())) data.startsAt = d; }
     if (body.startsAt === null) data.startsAt = null;

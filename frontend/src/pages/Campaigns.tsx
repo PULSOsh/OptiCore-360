@@ -17,6 +17,7 @@ export function Campaigns() {
     name: '',
     description: '',
     multiplier: 1.0,
+    affectsCommissions: true,
     startsAt: '',
     endsAt: '',
   });
@@ -34,16 +35,16 @@ export function Campaigns() {
   useEffect(() => { void load(); }, []);
 
   const resetForm = () => {
-    setForm({ name: '', description: '', multiplier: 1.0, startsAt: '', endsAt: '' });
+    setForm({ name: '', description: '', multiplier: 1.0, affectsCommissions: true, startsAt: '', endsAt: '' });
     setEditingId(null);
     setShowForm(false);
   };
 
   const handleEdit = (campaign: Campaign) => {
-    setForm({
       name: campaign.name,
       description: campaign.description ?? '',
       multiplier: campaign.multiplier,
+      affectsCommissions: campaign.affectsCommissions ?? true,
       startsAt: campaign.startsAt ? new Date(campaign.startsAt).toISOString().split('T')[0] : '',
       endsAt: campaign.endsAt ? new Date(campaign.endsAt).toISOString().split('T')[0] : '',
     });
@@ -75,10 +76,10 @@ export function Campaigns() {
     setSaving(true);
     setError(null);
     try {
-      const payload = {
         name: form.name,
         description: form.description || undefined,
         multiplier: Number(form.multiplier),
+        affectsCommissions: form.affectsCommissions,
         startsAt: form.startsAt || undefined,
         endsAt: form.endsAt || undefined,
       };
@@ -139,6 +140,16 @@ export function Campaigns() {
               <input type="number" step="0.1" min="0.1" required value={form.multiplier} onChange={e => setForm({...form, multiplier: Number(e.target.value)})} className={INPUT_CLASS} />
               <p className="mt-1 text-xs text-textSecondary">Ex: 1.5 significa 50% de bônus na comissão.</p>
             </div>
+            
+            <div className="flex items-center gap-3 mt-4">
+              <button type="button" onClick={() => setForm({...form, affectsCommissions: !form.affectsCommissions})} className={`p-1.5 rounded-lg ${form.affectsCommissions ? 'text-success hover:bg-success/10' : 'text-textMuted hover:bg-surface-alt'}`}>
+                {form.affectsCommissions ? <ToggleRight size={24} /> : <ToggleLeft size={24} />}
+              </button>
+              <div>
+                <span className="block text-sm font-semibold text-textPrimary">Aumenta Comissão do Vendedor</span>
+                <span className="block text-xs text-textSecondary">Se desativado, o multiplicador não afetará as comissões, apenas as métricas.</span>
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -183,9 +194,16 @@ export function Campaigns() {
                   <Megaphone size={18} className={campaign.active ? "text-brandPrimary" : "text-textMuted"} />
                   <h3 className="font-semibold text-textPrimary line-clamp-1" title={campaign.name}>{campaign.name}</h3>
                 </div>
-                <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                  <span className="text-emerald-500">x</span>{campaign.multiplier}
-                </span>
+                <div className="flex gap-2">
+                  {!campaign.affectsCommissions && (
+                    <span className="flex items-center rounded-full bg-surface-alt px-2.5 py-0.5 text-[10px] font-bold text-textMuted uppercase tracking-wider">
+                      Sem Comissão
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                    <span className="text-emerald-500">x</span>{campaign.multiplier}
+                  </span>
+                </div>
               </div>
               
               <p className="text-sm text-textSecondary line-clamp-2 flex-grow mb-4 min-h-[40px]">

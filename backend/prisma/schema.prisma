@@ -654,14 +654,15 @@ model DocumentAudit {
 }
 
 model Campaign {
-  id          String    @id @default(uuid())
-  name        String
-  description String?
-  multiplier  Float     @default(1.0)
-  active      Boolean   @default(true)
-  startsAt    DateTime?
-  endsAt      DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id                 String    @id @default(uuid())
+  name               String
+  description        String?
+  multiplier         Float     @default(1.0)
+  affectsCommissions Boolean   @default(true)
+  active             Boolean   @default(true)
+  startsAt           DateTime?
+  endsAt             DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 }
 

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth } from './auth/RequireAuth';
+import { RequireRole } from './auth/RequireRole';
 import { Layout } from './components/Layout';
 import { CustomerDossier } from './customer/CustomerDossier';
 import { CustomerRegistrationPage } from './customer/CustomerRegistrationPage';
@@ -45,11 +46,11 @@ function App() {
           <Route path="catalog" element={<Catalog />} />
           <Route path="catalog/new" element={<NewLens />} />
           <Route path="pupilometry" element={<Pupilometry />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="team" element={<Team />} />
-          <Route path="team/new" element={<TeamMemberRegistrationPage />} />
-          <Route path="team/:memberId/edit" element={<TeamMemberRegistrationPage />} />
-          <Route path="campaigns" element={<Campaigns />} />
+          <Route path="settings" element={<RequireRole roles={['ADMIN']}><Settings /></RequireRole>} />
+          <Route path="team" element={<RequireRole roles={['ADMIN']}><Team /></RequireRole>} />
+          <Route path="team/new" element={<RequireRole roles={['ADMIN']}><TeamMemberRegistrationPage /></RequireRole>} />
+          <Route path="team/:memberId/edit" element={<RequireRole roles={['ADMIN']}><TeamMemberRegistrationPage /></RequireRole>} />
+          <Route path="campaigns" element={<RequireRole roles={['ADMIN']}><Campaigns /></RequireRole>} />
           <Route path="performance" element={<MyPerformance />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

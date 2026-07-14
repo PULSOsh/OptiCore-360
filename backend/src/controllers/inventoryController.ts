@@ -60,7 +60,7 @@ export const checkInventoryReportStatus = async (req: Request, res: Response) =>
     const { jobId } = req.params;
     const { pdfQueue } = await import('../queues/pdfQueue');
     
-    const job = await pdfQueue.getJob(jobId);
+    const job = await pdfQueue.getJob(jobId as string);
     if (!job) {
       res.status(404).json({ message: 'Relatório não encontrado.' });
       return;

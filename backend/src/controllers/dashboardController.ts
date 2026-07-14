@@ -149,6 +149,8 @@ export function summarizeSellerOrders(
         progressPercent: salesGoal.targetCents === 0 ? 0 : Math.round((monthlyCents / salesGoal.targetCents) * 100),
       };
 
+  const newCustomersCount = 0; // Consultant specific new customers is hard to track right now without createdBy, just mock as 0 or company-wide? Actually we can pass it as 0. 
+
   return {
     sales: {
       monthlyCents,
@@ -156,6 +158,8 @@ export function summarizeSellerOrders(
       ticketAverageCents,
       commissionCents: Math.round((monthlyCents * commissionRateBasisPoints) / 10000),
       eligibleOrderCount,
+      newCustomersCount,
+      newCustomersTarget: 10,
     },
     goal,
   };
@@ -194,6 +198,8 @@ export function createDashboardController(
         const companyGoal = await prisma.salesGoal.findFirst({ where: { scope: 'COMPANY', referenceMonth: { gte: ranges.monthStart, lt: ranges.nextMonthStart } } });
         const monthlyTotal = companyGoal?.targetCents ?? 0;
         const weeklyTotal = Math.round(monthlyTotal / 4);
+        const newCustomersCount = await prisma.customer.count({ where: { createdAt: { gte: ranges.monthStart, lt: ranges.nextMonthStart } } });
+        const newCustomersTarget = 50; // Mock target for now
 
         const sellers = await prisma.systemUser.findMany({ where: { active: true, role: 'CONSULTANT' }, select: { id: true, name: true } });
         const ranking = sellers.map(seller => {
@@ -215,6 +221,8 @@ export function createDashboardController(
             monthlyProgress: monthlyProgress / 100,
             weeklyTotal: weeklyTotal / 100,
             weeklyProgress: weeklyProgress / 100,
+            newCustomersCount,
+            newCustomersTarget,
             ranking,
             productMix,
             campaigns: campaigns.map(c => ({ name: c.name, multiplier: c.multiplier, description: c.description ?? '' })),

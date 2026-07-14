@@ -131,37 +131,51 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
       doc.text('Descrição', 90, currentY, { width: 250 });
       doc.text('V. Unitário', 350, currentY, { width: 90, align: 'right' });
       doc.text('Total', 450, currentY, { width: 95, align: 'right' });
-      doc.moveDown(0.5);
+      doc.y = currentY + 15;
       doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-      doc.moveDown(0.5);
+      doc.y += 10;
 
       doc.font('Helvetica').fontSize(10);
       const items = Array.isArray(data.items) && data.items.length > 0 
         ? data.items 
-        : [{ quantity: 1, description: data.product || 'Produto Genérico', priceCents: data.totalCents, totalCents: data.totalCents }];
+        : [{ quantity: 1, description: data.product || data.itemDescription || data.reportedIssue || 'Produto Genérico', priceCents: data.totalCents || data.estimateCents || 0, totalCents: data.totalCents || data.estimateCents || 0 }];
 
       items.forEach((item: any) => {
-        currentY = doc.y;
-        doc.text(String(item.quantity || 1), 50, currentY, { width: 30 });
-        doc.text(item.description || '-', 90, currentY, { width: 250 });
+        const startY = doc.y;
+        const desc = item.description || item.product || item.reportedIssue || '-';
+        doc.text(String(item.quantity || 1), 50, startY, { width: 30, align: 'left' });
+        doc.text(desc, 90, startY, { width: 250, align: 'left' });
+        
         const unit = item.priceCents !== undefined ? item.priceCents : item.totalCents;
         const lineTotal = item.totalCents !== undefined ? item.totalCents : (item.priceCents || 0) * (item.quantity || 1);
-        doc.text(currency(unit), 350, currentY, { width: 90, align: 'right' });
-        doc.text(currency(lineTotal), 450, currentY, { width: 95, align: 'right' });
-        doc.moveDown(0.5);
+        
+        doc.text(currency(unit), 350, startY, { width: 90, align: 'right' });
+        doc.text(currency(lineTotal), 450, startY, { width: 95, align: 'right' });
+        
+        const textHeight = Math.max(doc.heightOfString(desc, { width: 250 }), 15);
+        doc.y = startY + textHeight + 10;
       });
 
       doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-      doc.moveDown(1);
+      doc.y += 15;
 
       // --- Totals ---
+      let totalsY = doc.y;
       doc.font('Helvetica-Bold').fontSize(10);
-      doc.text('Subtotal:', 350, doc.y, { continued: true, width: 100, align: 'right' }).font('Helvetica').text(`  ${currency(data.subtotalCents || data.totalCents)}`, { align: 'right' });
+      doc.text('Subtotal:', 350, totalsY, { width: 80, align: 'right' });
+      doc.font('Helvetica').text(currency(data.subtotalCents || data.totalCents || data.estimateCents || 0), 430, totalsY, { width: 115, align: 'right' });
+      
       if (data.discountCents > 0) {
-        doc.font('Helvetica-Bold').text('Desconto:', 350, doc.y, { continued: true, width: 100, align: 'right' }).font('Helvetica').text(`  - ${currency(data.discountCents)}`, { align: 'right' });
+        totalsY += 15;
+        doc.font('Helvetica-Bold').text('Desconto:', 350, totalsY, { width: 80, align: 'right' });
+        doc.font('Helvetica').text(`- ${currency(data.discountCents)}`, 430, totalsY, { width: 115, align: 'right' });
       }
-      doc.font('Helvetica-Bold').fontSize(12).text('Total:', 350, doc.y + 5, { continued: true, width: 100, align: 'right' }).text(`  ${currency(data.totalCents)}`, { align: 'right' });
-      doc.moveDown(2);
+      
+      totalsY += 20;
+      doc.font('Helvetica-Bold').fontSize(12).text('Total:', 350, totalsY, { width: 80, align: 'right' });
+      doc.text(currency(data.totalCents !== undefined ? data.totalCents : data.estimateCents || 0), 430, totalsY, { width: 115, align: 'right' });
+      
+      doc.y = totalsY + 30;
 
       // --- Financial Info ---
       if (!isQuote && data.paidCents !== undefined) {

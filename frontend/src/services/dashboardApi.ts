@@ -15,6 +15,8 @@ export interface ConsultantDashboardSales {
   monthlyCents: number;
   ticketAverageCents: number;
   todayCents: number;
+  newCustomersCount?: number;
+  newCustomersTarget?: number;
 }
 
 export interface ConsultantDashboardGoal {
@@ -91,6 +93,8 @@ export interface StoreDashboardData {
     monthlyProgress: number;
     weeklyTotal: number;
     weeklyProgress: number;
+    newCustomersCount: number;
+    newCustomersTarget: number;
     ranking: StoreDashboardRanking[];
     productMix: Record<string, StoreDashboardProductMix>;
     campaigns: StoreDashboardCampaign[];

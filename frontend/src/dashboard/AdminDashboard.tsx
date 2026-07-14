@@ -32,18 +32,24 @@ export function AdminDashboard() {
         <p className="mt-2 text-sm text-textSecondary">Acompanhe a performance global, metas de venda e campanhas ativas.</p>
       </SurfaceCard>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <MetricCard
-          label="Progresso Mensal"
+          label="Faturamento do Mês"
           value={formatCents(data.goals.monthlyProgress)}
           detail={`Meta: ${formatCents(data.goals.monthlyTotal)}`}
           tone="primary"
         />
         <MetricCard
+          label="Novos Clientes"
+          value={data.goals.newCustomersCount.toString()}
+          detail={`Meta: ${data.goals.newCustomersTarget}`}
+          tone="success"
+        />
+        <MetricCard
           label="Progresso Semanal"
           value={formatCents(data.goals.weeklyProgress)}
           detail={`Meta: ${formatCents(data.goals.weeklyTotal)}`}
-          tone="success"
+          tone="neutral"
         />
       </div>
 

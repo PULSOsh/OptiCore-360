@@ -255,25 +255,36 @@ function BottomTabBar({ pathname, onOpenMenu }: { pathname: string; onOpenMenu: 
   
   const hasOperationRole = user?.role === 'ADMIN' || user?.role === 'CONSULTANT';
   
-  const tabs = [
-    { id: 'home', label: 'Início', icon: Home, path: '/' },
+  const tabsLeft = [
     { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },
   ];
   
-  if (hasOperationRole) {
-    tabs.push({ id: 'os', label: 'OS', icon: Box, path: '/os' });
-  } else {
-    tabs.push({ id: 'performance', label: 'Painel', icon: Target, path: '/performance' });
-  }
+  const centerTab = { id: 'home', label: 'Início', icon: Home, path: '/' };
+  
+  const tabsRight = [
+    hasOperationRole 
+      ? { id: 'os', label: 'OS', icon: Box, path: '/os' }
+      : { id: 'performance', label: 'Painel', icon: Target, path: '/performance' },
+    { id: 'profile', label: 'Perfil', icon: UserRound, path: '/profile' }
+  ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border/70 bg-surface/85 backdrop-blur-xl px-2 pb-[env(safe-area-inset-bottom)] pt-2 lg:hidden shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
-      {tabs.map((tab) => {
+    <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border/70 bg-surface/85 backdrop-blur-xl px-1 pb-[env(safe-area-inset-bottom)] pt-2 lg:hidden shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
+      {/* 1. Botão do Menu Completo */}
+      <button type="button" onClick={onOpenMenu} className="flex min-w-[60px] flex-col items-center gap-1 p-2">
+        <span className="grid h-8 w-14 place-items-center rounded-full text-textMuted transition-all hover:text-textPrimary">
+          <Menu size={20} />
+        </span>
+        <span className="text-[10px] font-semibold text-textMuted">Menu</span>
+      </button>
+
+      {/* 2. Clientes */}
+      {tabsLeft.map((tab) => {
         const active = isActivePath(pathname, tab.path);
         const Icon = tab.icon;
         return (
-          <Link key={tab.id} to={tab.path} className="flex min-w-[64px] flex-col items-center gap-1 p-2">
-            <span className={`grid h-8 w-16 place-items-center rounded-full transition-all ${active ? 'bg-brandPrimary-soft text-brandPrimary' : 'text-textMuted hover:text-textPrimary'}`}>
+          <Link key={tab.id} to={tab.path} className="flex min-w-[60px] flex-col items-center gap-1 p-2">
+            <span className={`grid h-8 w-14 place-items-center rounded-full transition-all ${active ? 'bg-brandPrimary-soft text-brandPrimary' : 'text-textMuted hover:text-textPrimary'}`}>
               <Icon size={20} className={active ? 'fill-brandPrimary/20' : ''} />
             </span>
             <span className={`text-[10px] font-semibold ${active ? 'text-brandPrimary' : 'text-textMuted'}`}>
@@ -282,14 +293,32 @@ function BottomTabBar({ pathname, onOpenMenu }: { pathname: string; onOpenMenu: 
           </Link>
         );
       })}
-      
-      {/* Botão do Menu Completo */}
-      <button type="button" onClick={onOpenMenu} className="flex min-w-[64px] flex-col items-center gap-1 p-2">
-        <span className="grid h-8 w-16 place-items-center rounded-full text-textMuted transition-all hover:text-textPrimary">
-          <Menu size={20} />
+
+      {/* 3. Início (Center) */}
+      <Link to={centerTab.path} className="flex min-w-[60px] flex-col items-center gap-1 p-2">
+        <span className={`grid h-8 w-14 place-items-center rounded-full transition-all ${isActivePath(pathname, centerTab.path) ? 'bg-brandPrimary-soft text-brandPrimary' : 'text-textMuted hover:text-textPrimary'}`}>
+          <centerTab.icon size={20} className={isActivePath(pathname, centerTab.path) ? 'fill-brandPrimary/20' : ''} />
         </span>
-        <span className="text-[10px] font-semibold text-textMuted">Menu</span>
-      </button>
+        <span className={`text-[10px] font-semibold ${isActivePath(pathname, centerTab.path) ? 'text-brandPrimary' : 'text-textMuted'}`}>
+          {centerTab.label}
+        </span>
+      </Link>
+      
+      {/* 4 & 5. Painel/OS e Perfil */}
+      {tabsRight.map((tab) => {
+        const active = isActivePath(pathname, tab.path);
+        const Icon = tab.icon;
+        return (
+          <Link key={tab.id} to={tab.path} className="flex min-w-[60px] flex-col items-center gap-1 p-2">
+            <span className={`grid h-8 w-14 place-items-center rounded-full transition-all ${active ? 'bg-brandPrimary-soft text-brandPrimary' : 'text-textMuted hover:text-textPrimary'}`}>
+              <Icon size={20} className={active ? 'fill-brandPrimary/20' : ''} />
+            </span>
+            <span className={`text-[10px] font-semibold ${active ? 'text-brandPrimary' : 'text-textMuted'}`}>
+              {tab.label}
+            </span>
+          </Link>
+        );
+      })}
     </div>
   );
 }

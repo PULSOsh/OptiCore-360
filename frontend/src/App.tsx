@@ -40,12 +40,12 @@ function App() {
           <Route path="crm/new" element={<CustomerRegistrationPage />} />
           <Route path="crm/:customerId/edit" element={<CustomerRegistrationPage />} />
           <Route path="crm/:customerId" element={<CustomerDossier />} />
-          <Route path="sales" element={<Sales />} />
-          <Route path="sales/new" element={<SaleComposerPage />} />
-          <Route path="sales/:saleId/edit" element={<SaleComposerPage />} />
+          <Route path="sales" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Sales /></RequireRole>} />
+          <Route path="sales/new" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><SaleComposerPage /></RequireRole>} />
+          <Route path="sales/:saleId/edit" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><SaleComposerPage /></RequireRole>} />
           <Route path="calendar" element={<Calendar />} />
-          <Route path="os" element={<OSValidator />} />
-          <Route path="os/new" element={<NewRepairOrder />} />
+          <Route path="os" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><OSValidator /></RequireRole>} />
+          <Route path="os/new" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><NewRepairOrder /></RequireRole>} />
           <Route path="inventory" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Inventory /></RequireRole>} />
           <Route path="professionals" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Professionals /></RequireRole>} />
           <Route path="professionals/new" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><ProfessionalRegistrationPage /></RequireRole>} />
@@ -57,7 +57,7 @@ function App() {
           <Route path="team" element={<RequireRole roles={['ADMIN']}><Team /></RequireRole>} />
           <Route path="team/new" element={<RequireRole roles={['ADMIN']}><TeamMemberRegistrationPage /></RequireRole>} />
           <Route path="team/:memberId/edit" element={<RequireRole roles={['ADMIN']}><TeamMemberRegistrationPage /></RequireRole>} />
-          <Route path="campaigns" element={<RequireRole roles={['ADMIN']}><Campaigns /></RequireRole>} />
+          <Route path="campaigns" element={<RequireRole roles={['ADMIN', 'MARKETING']}><Campaigns /></RequireRole>} />
           <Route path="performance" element={<MyPerformance />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

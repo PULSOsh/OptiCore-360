@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Target, Loader2 } from 'lucide-react';
 import { PageHeader, MetricCard, SurfaceCard } from '../components/PageChrome';
 import { apiPath } from '../services/apiBase';
 import { apiFetch } from '../services/apiClient';
@@ -23,8 +24,21 @@ export function MyPerformance() {
       .catch(() => setError(true));
   }, [user?.id]);
 
-  if (error) return <p className="text-sm text-danger mt-10">Não foi possível carregar seu desempenho.</p>;
-  if (!d) return <p className="text-sm text-textSecondary mt-10">Carregando...</p>;
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Meu desempenho" title="Metas e comissão" description="Acompanhe sua evolução."/>
+        <SurfaceCard className="p-8 text-center flex flex-col items-center justify-center border-dashed border-2">
+          <div className="grid h-16 w-16 place-items-center rounded-full bg-brandPrimary/10 text-brandPrimary mb-4">
+            <Target size={32} />
+          </div>
+          <h2 className="text-lg font-semibold text-textPrimary">Nenhuma meta configurada</h2>
+          <p className="mt-2 text-sm text-textSecondary max-w-md">No momento não existem metas ou indicadores de desempenho ativos para o seu perfil. Converse com o administrador caso acredite ser um erro.</p>
+        </SurfaceCard>
+      </div>
+    );
+  }
+  if (!d) return <div className="flex h-40 items-center justify-center"><Loader2 size={32} className="animate-spin text-brandPrimary" /></div>;
 
   const pct = d.goalCents ? Math.min(100, d.salesCents / d.goalCents * 100) : 0;
   
@@ -39,9 +53,11 @@ export function MyPerformance() {
       <SurfaceCard className="p-6">
         <h2 className="font-display text-xl font-semibold">Progresso mensal</h2>
         <div className="mt-4 h-3 overflow-hidden rounded-full bg-surface-alt">
-          <div className="h-full bg-brandPrimary" style={{width:pct+'%'}}/>
+          <div className="h-full bg-brandPrimary transition-all duration-1000" style={{width:pct+'%'}}/>
         </div>
-        <p className="mt-3 text-sm text-textSecondary">Faltam {money(Math.max(0,d.goalCents-d.salesCents))} para a meta.</p>
+        <p className="mt-3 text-sm text-textSecondary">
+          {d.goalCents > 0 ? `Faltam ${money(Math.max(0,d.goalCents-d.salesCents))} para a meta.` : 'Meta não estipulada para o período.'}
+        </p>
       </SurfaceCard>
     </div>
   );

@@ -23,13 +23,14 @@ import type { LucideIcon } from 'lucide-react';
 
 import { SurfaceCard } from './PageChrome';
 import { useAuth } from '../auth/AuthProvider';
-import { ROLE_LABEL } from '../auth/authApi';
+import { ROLE_LABEL, type ApplicationRole } from '../auth/authApi';
 
 type NavItem = {
   id: string;
   label: string;
   icon: LucideIcon;
   path: string;
+  roles?: ApplicationRole[];
 };
 
 type NavSection = {
@@ -48,21 +49,21 @@ const navSections: NavSection[] = [
   {
     label: 'Operação',
     items: [
-      { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales' },
+      { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales', roles: ['ADMIN', 'CONSULTANT'] },
       { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar' },
-      { id: 'os', label: 'OS', icon: Box, path: '/os' },
-      { id: 'inventory', label: 'Estoque', icon: Package, path: '/inventory' },
+      { id: 'os', label: 'OS', icon: Box, path: '/os', roles: ['ADMIN', 'CONSULTANT'] },
+      { id: 'inventory', label: 'Estoque', icon: Package, path: '/inventory', roles: ['ADMIN', 'CONSULTANT'] },
     ],
   },
   {
     label: 'Inteligência',
     items: [
-      { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry' },
-      { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog' },
-      { id: 'campaigns', label: 'Campanhas', icon: Megaphone, path: '/campaigns' },
-      { id: 'professionals', label: 'Médicos e Receitadores', icon: Stethoscope, path: '/professionals' },
+      { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry', roles: ['ADMIN', 'CONSULTANT'] },
+      { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog', roles: ['ADMIN', 'CONSULTANT'] },
+      { id: 'campaigns', label: 'Campanhas', icon: Megaphone, path: '/campaigns', roles: ['ADMIN', 'MARKETING'] },
+      { id: 'professionals', label: 'Médicos e Receitadores', icon: Stethoscope, path: '/professionals', roles: ['ADMIN', 'CONSULTANT'] },
       { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
-      { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team' },
+      { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team', roles: ['ADMIN'] },
     ],
   },
 ];
@@ -236,9 +237,16 @@ export function Layout() {
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
-  return <div className={compact ? 'flex justify-center py-2' : 'border-b border-border/70 px-6 py-6'}><img src="/logo.svg" alt="OptiCore 360" className="h-8 w-auto object-contain" /></div>;
+  return <div className={compact ? 'flex justify-center py-2' : 'border-b border-border/70 px-6 py-6'}><img src="/logo.svg" alt="OptiCore 360" className="h-11 sm:h-14 w-auto object-contain" /></div>;
 }
 
 function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string; mobile?: boolean; onNavigate?: () => void }) {
-  return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{navSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary' : 'bg-surface-alt text-textMuted'}`}><Icon size={17} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted'} /></Link>; })}</div></div>)}</div></div>;
+  const { user } = useAuth();
+  
+  const filteredSections = navSections.map(section => ({
+    ...section,
+    items: section.items.filter(item => !item.roles || (user && item.roles.includes(user.role)))
+  })).filter(section => section.items.length > 0);
+
+  return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{filteredSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary shadow-sm' : 'bg-surface-alt text-textMuted'}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted opacity-0 transition-opacity group-hover:opacity-100'} /></Link>; })}</div></div>)}</div></div>;
 }

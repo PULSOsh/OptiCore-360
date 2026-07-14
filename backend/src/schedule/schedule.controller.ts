@@ -13,6 +13,8 @@ import {
   listLocations,
   listProfessionals,
   updateAppointment,
+  updateProfessional,
+  deleteProfessional,
 } from './schedule.service';
 
 function param(value: string | string[] | undefined) {
@@ -177,6 +179,27 @@ export async function createLocationHandler(
 ) {
   try {
     response.status(201).json(await createLocation(request.body));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateProfessionalHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = req.params;
+    const { name, origin, specialty, registration, phone, email, clinicName, address, active } = req.body;
+    const professional = await updateProfessional(id, { name, origin, specialty, registration, phone, email, clinicName, address, active });
+    res.json(professional);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteProfessionalHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = req.params;
+    await deleteProfessional(id);
+    res.status(204).end();
   } catch (error) {
     next(error);
   }

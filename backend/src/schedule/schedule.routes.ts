@@ -12,6 +12,8 @@ import {
   scheduleErrorHandler,
   updateAppointmentHandler,
   updateAppointmentStatusHandler,
+  updateProfessionalHandler,
+  deleteProfessionalHandler,
 } from './schedule.controller';
 
 export const scheduleRouter = Router();
@@ -27,6 +29,8 @@ scheduleRouter.use(scheduleErrorHandler);
 scheduleResourcesRouter.get('/consultants', listConsultantsHandler);
 scheduleResourcesRouter.get('/professionals', listProfessionalsHandler);
 scheduleResourcesRouter.post('/professionals', createProfessionalHandler);
+scheduleResourcesRouter.patch('/professionals/:id', updateProfessionalHandler);
+scheduleResourcesRouter.delete('/professionals/:id', deleteProfessionalHandler);
 scheduleResourcesRouter.get('/locations', listLocationsHandler);
 scheduleResourcesRouter.post('/locations', createLocationHandler);
 scheduleResourcesRouter.use(scheduleErrorHandler);

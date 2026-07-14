@@ -488,3 +488,23 @@ export async function listConsultants() {
     orderBy: { name: 'asc' },
   });
 }
+
+export async function updateProfessional(id: string, input: {
+  name?: string;
+  origin?: string;
+  specialty?: string;
+  registration?: string;
+  phone?: string;
+  email?: string;
+  clinicName?: string;
+  address?: string;
+  active?: boolean;
+}) {
+  const data: any = { ...input };
+  for (const k of Object.keys(data)) if (data[k] === undefined) delete data[k];
+  return prisma.scheduleProfessional.update({ where: { id }, data });
+}
+
+export async function deleteProfessional(id: string) {
+  return prisma.scheduleProfessional.delete({ where: { id } });
+}

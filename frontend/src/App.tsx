@@ -12,6 +12,8 @@ import { Dashboard } from './pages/Dashboard';
 import { OSValidator } from './pages/OSValidator';
 import { NewRepairOrder } from './pages/NewRepairOrder';
 import { Catalog } from './pages/Catalog';
+import { Inventory } from './pages/Inventory';
+import { Professionals } from './pages/Professionals';
 import { NewLens } from './pages/NewLens';
 import { Pupilometry } from './pages/Pupilometry';
 import { Sales } from './pages/Sales';
@@ -43,6 +45,8 @@ function App() {
           <Route path="calendar" element={<Calendar />} />
           <Route path="os" element={<OSValidator />} />
           <Route path="os/new" element={<NewRepairOrder />} />
+          <Route path="inventory" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Inventory /></RequireRole>} />
+          <Route path="professionals" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Professionals /></RequireRole>} />
           <Route path="catalog" element={<Catalog />} />
           <Route path="catalog/new" element={<NewLens />} />
           <Route path="pupilometry" element={<Pupilometry />} />

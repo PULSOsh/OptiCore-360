@@ -16,6 +16,8 @@ import {
   Users,
   X,
   Megaphone,
+  Package,
+  Stethoscope,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -49,6 +51,7 @@ const navSections: NavSection[] = [
       { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales' },
       { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar' },
       { id: 'os', label: 'OS', icon: Box, path: '/os' },
+      { id: 'inventory', label: 'Estoque', icon: Package, path: '/inventory' },
     ],
   },
   {
@@ -57,6 +60,7 @@ const navSections: NavSection[] = [
       { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry' },
       { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog' },
       { id: 'campaigns', label: 'Campanhas', icon: Megaphone, path: '/campaigns' },
+      { id: 'professionals', label: 'Médicos e Receitadores', icon: Stethoscope, path: '/professionals' },
       { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
       { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team' },
     ],

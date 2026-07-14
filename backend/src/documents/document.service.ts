@@ -141,8 +141,24 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
         : [{ quantity: 1, description: data.product || data.itemDescription || data.reportedIssue || 'Produto Genérico', priceCents: data.totalCents || data.estimateCents || 0, totalCents: data.totalCents || data.estimateCents || 0 }];
 
       items.forEach((item: any) => {
-        const startY = doc.y;
         const desc = item.description || item.product || item.reportedIssue || '-';
+        const textHeight = Math.max(doc.heightOfString(desc, { width: 250 }), 15);
+        
+        if (doc.y + textHeight + 20 > 750) {
+          doc.addPage();
+          doc.y = 50;
+          doc.font('Helvetica-Bold').fontSize(10);
+          doc.text('Qtd', 50, doc.y, { width: 30 });
+          doc.text('Descrição (Cont.)', 90, doc.y, { width: 250 });
+          doc.text('V. Unitário', 350, doc.y, { width: 90, align: 'right' });
+          doc.text('Total', 450, doc.y, { width: 95, align: 'right' });
+          doc.y += 15;
+          doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
+          doc.y += 10;
+          doc.font('Helvetica').fontSize(10);
+        }
+
+        const startY = doc.y;
         doc.text(String(item.quantity || 1), 50, startY, { width: 30, align: 'left' });
         doc.text(desc, 90, startY, { width: 250, align: 'left' });
         
@@ -152,7 +168,6 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
         doc.text(currency(unit), 350, startY, { width: 90, align: 'right' });
         doc.text(currency(lineTotal), 450, startY, { width: 95, align: 'right' });
         
-        const textHeight = Math.max(doc.heightOfString(desc, { width: 250 }), 15);
         doc.y = startY + textHeight + 10;
       });
 
@@ -160,6 +175,8 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
       doc.y += 15;
 
       // --- Totals ---
+      if (doc.y + 80 > 780) { doc.addPage(); doc.y = 50; }
+      
       let totalsY = doc.y;
       doc.font('Helvetica-Bold').fontSize(10);
       doc.text('Subtotal:', 350, totalsY, { width: 80, align: 'right' });
@@ -179,6 +196,7 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
 
       // --- Financial Info ---
       if (!isQuote && data.paidCents !== undefined) {
+        if (doc.y + 60 > 780) { doc.addPage(); doc.y = 50; }
         doc.font('Helvetica-Bold').fontSize(10).text('RESUMO FINANCEIRO');
         doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
         doc.moveDown(1);
@@ -190,6 +208,7 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
           doc.moveDown(0.5);
           doc.font('Helvetica-Bold').text('Parcelas:');
           data.installments.forEach((inst: any, idx: number) => {
+            if (doc.y + 20 > 780) { doc.addPage(); doc.y = 50; }
             const statusStr = inst.status === 'PAID' ? '(Pago)' : '(Pendente)';
             doc.font('Helvetica').text(`  ${idx + 1}ª parcela - ${dateStr(inst.dueDate)} - ${currency(inst.amountCents)} ${statusStr}`);
           });
@@ -208,6 +227,7 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
         textxalign: 'center',
       }, (err, png) => {
         if (!err && png) {
+          if (doc.y + 100 > 780) { doc.addPage(); doc.y = 50; }
           doc.moveDown(2);
           doc.image(png, { fit: [200, 50], align: 'center' });
         }

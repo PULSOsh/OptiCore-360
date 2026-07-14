@@ -236,7 +236,7 @@ export function createDashboardController(
             newCustomersTarget,
             ranking,
             productMix,
-            campaigns: campaigns.map(c => ({ name: c.name, multiplier: c.multiplier, description: c.description ?? '', targetCategory: c.targetCategory, targetBrand: c.targetBrand })),
+            campaigns: campaigns.map(c => ({ name: c.name, multiplier: c.multiplier, description: c.description ?? '' })),
           },
           orders: allOrders,
         });

@@ -134,9 +134,11 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
           <Link to="/performance" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
             <Target size={16} /> Meu desempenho
           </Link>
-          <Link to="/settings" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
-            <Settings size={16} /> Configurações
-          </Link>
+          {user?.role === 'ADMIN' && (
+            <Link to="/settings" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
+              <Settings size={16} /> Configurações
+            </Link>
+          )}
           <button type="button" role="menuitem" onClick={() => { void logoutFromProfile(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Sair da conta</button>
         </div>
       ) : null}

@@ -88,6 +88,13 @@ teamRouter.post('/users', async (request, response, next) => {
     }
 
     const user = await prisma.systemUser.create({ data: { active: true, commissionRateBasisPoints: input.commissionRateBasisPoints ?? 0, discountLimitBasisPoints: input.discountLimitBasisPoints ?? null, discountLimitSource: input.discountLimitSource ?? null, emailNormalized: input.emailNormalized, isSystemAdmin: false, name: input.name, profileId: input.profileId ?? null, role: input.role ?? APPLICATION_ROLE.CONSULTANT, passwordHash, mustChangePassword: true }, select: teamMemberSelect });
+    
+    // Auto-link to the current admin's store, or the first available store if not found
+    const targetStoreId = request.auth?.storeId ?? (await prisma.store.findFirst())?.id;
+    if (targetStoreId) {
+      await prisma.storeMember.create({ data: { storeId: targetStoreId, userId: user.id, role: 'MEMBER' } });
+    }
+
     await prisma.auditLog.create({ data: { action: 'TEAM_MEMBER_CREATED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null } }); 
     
     if (generatedPassword !== null) {

@@ -15,6 +15,7 @@ import {
   UserRound,
   Users,
   X,
+  Megaphone,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -55,6 +56,7 @@ const navSections: NavSection[] = [
     items: [
       { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry' },
       { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog' },
+      { id: 'campaigns', label: 'Campanhas', icon: Megaphone, path: '/campaigns' },
       { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
       { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team' },
     ],

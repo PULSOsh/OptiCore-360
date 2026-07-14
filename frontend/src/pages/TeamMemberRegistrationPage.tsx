@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, LoaderCircle, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, ShieldAlert, Eye, EyeOff, Copy } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { APPLICATION_ROLE, ROLE_LABEL, type ApplicationRole } from '../auth/authApi';
@@ -41,6 +41,10 @@ export function TeamMemberRegistrationPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [autoPassword, setAutoPassword] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -94,10 +98,16 @@ export function TeamMemberRegistrationPage() {
     try {
       if (isEditing && memberId) {
         await updateMember(memberId, form);
+        navigate('/team', { replace: true });
       } else {
-        await createMember(form);
+        const payload = autoPassword ? form : { ...form, initialPassword: form.initialPassword };
+        const result = await createMember(payload);
+        if (result.generatedPassword) {
+          setGeneratedPassword(result.generatedPassword);
+        } else {
+          navigate('/team', { replace: true });
+        }
       }
-      navigate('/team', { replace: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o membro.');
     } finally {
@@ -148,6 +158,36 @@ export function TeamMemberRegistrationPage() {
                   <input aria-label="E-mail" className={FIELD} required type="email" value={form.email} onChange={(event) => change('email', event.target.value)} />
                 </label>
               </div>
+
+              {!isEditing && (
+                <>
+                  <div className="my-2 h-px bg-border/50" />
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <span className="mb-3 block text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">Credenciais de Acesso</span>
+                      
+                      <label className="mb-4 flex cursor-pointer items-center gap-3 text-sm font-semibold text-textPrimary">
+                        <input aria-label="Gerar senha automática" checked={autoPassword} className="h-5 w-5 accent-brandPrimary" type="checkbox" onChange={(event) => setAutoPassword(event.target.checked)} />
+                        Gerar senha automática
+                      </label>
+                      
+                      {autoPassword ? (
+                        <p className="text-sm text-textSecondary">Uma senha segura será gerada automaticamente e exibida na próxima tela.</p>
+                      ) : (
+                        <label className="block max-w-sm">
+                          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">Senha inicial</span>
+                          <div className="relative">
+                            <input aria-label="Senha inicial" className={`${FIELD} pr-10`} required minLength={8} type={showPassword ? "text" : "password"} value={form.initialPassword ?? ''} onChange={(event) => change('initialPassword', event.target.value)} />
+                            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-textPrimary" aria-label="Alternar visibilidade">
+                              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                          </div>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="my-2 h-px bg-border/50" />
 
@@ -206,10 +246,10 @@ export function TeamMemberRegistrationPage() {
             </div>
 
             <div className="mt-8 flex flex-col-reverse justify-end gap-3 border-t border-border/70 pt-6 sm:flex-row sm:items-center">
-              <Link to="/team" className="flex min-h-12 items-center justify-center rounded-xl border border-border px-6 text-sm font-semibold text-textSecondary hover:bg-surface-alt">
+              <Link to="/team" className="flex min-h-12 items-center justify-center w-full sm:w-auto rounded-xl border border-border px-6 text-sm font-semibold text-textSecondary hover:bg-surface-alt">
                 Cancelar
               </Link>
-              <button className="min-h-12 rounded-xl bg-brandPrimary px-8 text-sm font-semibold text-white disabled:opacity-60" disabled={saving} type="submit">
+              <button className="flex min-h-12 w-full sm:w-auto items-center justify-center rounded-xl bg-brandPrimary px-8 text-sm font-semibold text-white disabled:opacity-60" disabled={saving} type="submit">
                 {saving ? (
                   <span className="flex items-center gap-2"><LoaderCircle size={16} className="animate-spin" /> Salvando...</span>
                 ) : (
@@ -220,6 +260,26 @@ export function TeamMemberRegistrationPage() {
           </form>
         </SurfaceCard>
       </div>
+      
+      {generatedPassword !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
+            <h3 className="mb-2 text-xl font-bold text-textPrimary">Senha Gerada</h3>
+            <p className="mb-6 text-sm text-textSecondary">O membro foi criado com sucesso. Copie a senha gerada abaixo. <strong className="text-warning">Ela não será exibida novamente.</strong></p>
+            
+            <div className="mb-6 flex items-center justify-between rounded-xl border border-border bg-surface-alt p-4">
+              <code className="text-lg font-mono font-medium text-textPrimary">{generatedPassword}</code>
+              <button onClick={() => void navigator.clipboard.writeText(generatedPassword)} className="flex items-center gap-2 rounded-lg bg-white p-2 text-sm font-medium text-textPrimary shadow-sm hover:bg-brandPrimary-soft" type="button">
+                <Copy size={16} /> Copiar
+              </button>
+            </div>
+            
+            <button onClick={() => navigate('/team', { replace: true })} className="w-full rounded-xl bg-brandPrimary py-3 text-center text-sm font-semibold text-white hover:bg-brandPrimary-hover" type="button">
+              Entendi, voltar para a equipe
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

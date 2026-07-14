@@ -48,8 +48,7 @@ export function validateStep(step: RegistrationStep, draft: RegistrationDraft) {
     if (draft.personal.email && !/^\S+@\S+\.\S+$/.test(draft.personal.email)) errors.email = 'E-mail inválido.';
   }
   if (step === REGISTRATION_STEP.ADDRESS) {
-    if (!/^\d{8}$/.test(digits(draft.address.cep))) errors.cep = 'Informe um CEP com 8 dígitos.';
-    if (!draft.address.number.trim()) errors.number = 'Informe o número ou s/n.';
+    if (draft.address.cep.trim() && !/^\d{8}$/.test(digits(draft.address.cep))) errors.cep = 'Informe um CEP com 8 dígitos.';
   }
   if (step === REGISTRATION_STEP.OPTICAL && draft.optical.prescription.enabled) {
     const required = [

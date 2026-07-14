@@ -18,6 +18,7 @@ import { SaleComposerPage } from './sales/SaleComposerPage';
 import { Settings } from './pages/Settings';
 import { Team } from './pages/Team';
 import { TeamMemberRegistrationPage } from './pages/TeamMemberRegistrationPage';
+import { Campaigns } from './pages/Campaigns';
 import { MyPerformance } from './pages/MyPerformance';
 import { Profile } from './pages/Profile';
 import { Login } from './pages/Login';
@@ -48,6 +49,7 @@ function App() {
           <Route path="team" element={<Team />} />
           <Route path="team/new" element={<TeamMemberRegistrationPage />} />
           <Route path="team/:memberId/edit" element={<TeamMemberRegistrationPage />} />
+          <Route path="campaigns" element={<Campaigns />} />
           <Route path="performance" element={<MyPerformance />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

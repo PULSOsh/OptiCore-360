@@ -90,11 +90,10 @@ export function parseCustomerInput(body: unknown): ValidationResult<CreateCustom
   }
 
   let address: CustomerAddressInput | undefined;
-  if (addressRecord) {
+  if (addressRecord && (addressRecord.cep || addressRecord.street || addressRecord.number || addressRecord.city)) {
     const cep = requiredString(addressRecord.cep).replace(/\D/g, '');
     const number = requiredString(addressRecord.number);
-    if (!/^\d{8}$/.test(cep)) fieldErrors.cep = 'Informe um CEP com 8 dígitos.';
-    if (!number) fieldErrors.number = 'Informe o número ou s/n.';
+    if (cep && !/^\d{8}$/.test(cep)) fieldErrors.cep = 'Informe um CEP com 8 dígitos.';
     address = {
       cep,
       number,
@@ -104,8 +103,6 @@ export function parseCustomerInput(body: unknown): ValidationResult<CreateCustom
       city: optionalString(addressRecord.city),
       state: optionalString(addressRecord.state)?.toUpperCase(),
     };
-  } else if (hasBlocks) {
-    fieldErrors.cep = 'Informe o endereço do cliente.';
   }
 
   if (Object.keys(fieldErrors).length) return { fieldErrors };

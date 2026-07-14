@@ -9,6 +9,7 @@ import { lookupCep } from './address/address.controller';
 import { createAuthRouter } from './auth/auth.routes';
 import { requireAuthenticated, requireCsrf, requirePasswordChangeCompleted, requireRole } from './auth/auth.middleware';
 import type { LoginThrottleStore } from './auth/auth.throttle';
+import { campaignRouter } from './campaign/campaign.routes';
 import { catalogRouter } from './catalog/catalog.routes';
 import { getDashboardData } from './controllers/dashboardController';
 import { createInventoryItem, getInventory, lookupBarcode } from './controllers/inventoryController';
@@ -59,6 +60,7 @@ export function createApp(options: { loginThrottleStore?: LoginThrottleStore } =
   app.get('/api/sales/catalog', ...operationGuard, requireRole('ADMIN', 'CONSULTANT'), catalogHandler);
   app.use('/api/catalog', ...operationGuard, requireCsrf, requireRole('ADMIN'), catalogRouter);
   app.use('/api/team', ...operationGuard, requireCsrf, requireRole('ADMIN'), teamRouter);
+  app.use('/api/campaigns', ...operationGuard, requireCsrf, requireRole('ADMIN'), campaignRouter);
   app.use('/api/documents', ...operationGuard, requireCsrf, documentRouter);
   app.use('/api/store', ...operationGuard, requireCsrf, storeRouter);
   app.post('/api/inventory', ...operationGuard, requireCsrf, requireRole('ADMIN'), createInventoryItem);

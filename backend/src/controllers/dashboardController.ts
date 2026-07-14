@@ -180,33 +180,47 @@ export function createDashboardController(
       const consultantId = req.query.consultantId;
 
       if (consultantId === undefined) {
-        const orders = await dependencies.listOrders();
-        const totalRevenue = orders.reduce((sum, order) => sum + order.value, 0);
-        const data = {
-          goals: {
-            monthlyTotal: 50000,
-            monthlyProgress: totalRevenue,
-            weeklyTotal: 12000,
-            weeklyProgress: totalRevenue * 0.25,
-            ranking: [
-              { name: 'Sofia Silva (Você)', sales: totalRevenue, avatar: '👩‍💼' },
-              { name: 'Carlos Mendes', sales: totalRevenue * 0.8, avatar: '👨‍💼' },
-              { name: 'Ana Júlia', sales: totalRevenue * 0.5, avatar: '👩‍🔬' },
-            ],
-            productMix: {
-              multifocais: { current: 15, target: 20, label: 'Multifocais Freeform' },
-              antirreflexo: { current: 42, target: 50, label: 'Tratamento Antirreflexo Premium' },
-              fotossensiveis: { current: 8, target: 15, label: 'Lentes Fotossensíveis' },
-            },
-            campaigns: [
-              { name: 'Semana Varilux', multiplier: 1.5, description: 'Bônus de 50% na comissão para vendas de lentes Varilux X Series.' },
-              { name: 'Combo Armação + Lente Solar', multiplier: 1.2, description: 'Venda o segundo par solar com desconto e ganhe multiplicador de 1.2x.' },
-            ],
-          },
-          orders,
-        };
+        const now = getNow();
+        const ranges = fortalezaRanges(now);
+        const fortalezaNow = DateTime.fromJSDate(now, { zone: FORTALEZA_TIME_ZONE });
+        const weekStart = fortalezaNow.startOf('week').toUTC().toJSDate();
+        const nextWeekStart = fortalezaNow.startOf('week').plus({ weeks: 1 }).toUTC().toJSDate();
+        const allOrders = await dependencies.listOrders();
+        const monthOrders = allOrders.filter(o => o.date >= ranges.monthStart && o.date < ranges.nextMonthStart && isEligibleOrderStatus(o.status));
+        const weekOrders = allOrders.filter(o => o.date >= weekStart && o.date < nextWeekStart && isEligibleOrderStatus(o.status));
+        const monthlyProgress = monthOrders.reduce((sum, o) => sum + orderTotalCents(o), 0);
+        const weeklyProgress = weekOrders.reduce((sum, o) => sum + orderTotalCents(o), 0);
 
-        res.json(data);
+        const companyGoal = await prisma.salesGoal.findFirst({ where: { scope: 'COMPANY', referenceMonth: { gte: ranges.monthStart, lt: ranges.nextMonthStart } } });
+        const monthlyTotal = companyGoal?.targetCents ?? 0;
+        const weeklyTotal = Math.round(monthlyTotal / 4);
+
+        const sellers = await prisma.systemUser.findMany({ where: { active: true, role: 'CONSULTANT' }, select: { id: true, name: true } });
+        const ranking = sellers.map(seller => {
+          const sellerSales = monthOrders.filter(o => o.sellerName === seller.name).reduce((sum, o) => sum + orderTotalCents(o), 0);
+          return { name: seller.name, sales: sellerSales / 100, avatar: '\uD83D\uDC64' };
+        }).sort((a, b) => b.sales - a.sales).slice(0, 10);
+
+        const items = await prisma.orderItem.findMany({ where: { order: { date: { gte: ranges.monthStart, lt: ranges.nextMonthStart }, status: { in: [...ELIGIBLE_ORDER_STATUSES] }, deletedAt: null } }, select: { category: true, quantity: true } });
+        const categoryMap = new Map<string, number>();
+        for (const item of items) { categoryMap.set(item.category, (categoryMap.get(item.category) ?? 0) + item.quantity); }
+        const productMix: Record<string, { current: number; target: number; label: string }> = {};
+        for (const [category, count] of categoryMap) { productMix[category] = { current: count, target: 0, label: category }; }
+
+        const campaigns = await prisma.campaign.findMany({ where: { active: true }, orderBy: { createdAt: 'desc' } });
+
+        res.json({
+          goals: {
+            monthlyTotal: monthlyTotal / 100,
+            monthlyProgress: monthlyProgress / 100,
+            weeklyTotal: weeklyTotal / 100,
+            weeklyProgress: weeklyProgress / 100,
+            ranking,
+            productMix,
+            campaigns: campaigns.map(c => ({ name: c.name, multiplier: c.multiplier, description: c.description ?? '' })),
+          },
+          orders: allOrders,
+        });
         return;
       }
 

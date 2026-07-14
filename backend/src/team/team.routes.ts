@@ -1,3 +1,5 @@
+import argon2 from 'argon2';
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 
@@ -74,8 +76,25 @@ teamRouter.post('/users', async (request, response, next) => {
     const input = teamUserInput(request.body);
     if (input.name === undefined || input.name.length === 0 || input.emailNormalized === undefined) { response.status(400).json({ message: 'Nome e e-mail são obrigatórios.' }); return; }
     const commercialError = await validateCommercialLimits(input, request.body); if (commercialError !== null) { response.status(400).json({ message: commercialError }); return; }
-    const user = await prisma.systemUser.create({ data: { active: true, commissionRateBasisPoints: input.commissionRateBasisPoints ?? 0, discountLimitBasisPoints: input.discountLimitBasisPoints ?? null, discountLimitSource: input.discountLimitSource ?? null, emailNormalized: input.emailNormalized, isSystemAdmin: false, name: input.name, profileId: input.profileId ?? null, role: input.role ?? APPLICATION_ROLE.CONSULTANT }, select: teamMemberSelect });
-    await prisma.auditLog.create({ data: { action: 'TEAM_MEMBER_CREATED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null } }); response.status(201).json(user);
+    
+    const candidate = request.body as Record<string, unknown>;
+    let passwordHash: string | null = null;
+    let generatedPassword: string | null = null;
+    if (typeof candidate.initialPassword === 'string' && candidate.initialPassword.length > 0) {
+      passwordHash = await argon2.hash(candidate.initialPassword, { type: argon2.argon2id });
+    } else {
+      generatedPassword = randomBytes(8).toString('hex');
+      passwordHash = await argon2.hash(generatedPassword, { type: argon2.argon2id });
+    }
+
+    const user = await prisma.systemUser.create({ data: { active: true, commissionRateBasisPoints: input.commissionRateBasisPoints ?? 0, discountLimitBasisPoints: input.discountLimitBasisPoints ?? null, discountLimitSource: input.discountLimitSource ?? null, emailNormalized: input.emailNormalized, isSystemAdmin: false, name: input.name, profileId: input.profileId ?? null, role: input.role ?? APPLICATION_ROLE.CONSULTANT, passwordHash, mustChangePassword: true }, select: teamMemberSelect });
+    await prisma.auditLog.create({ data: { action: 'TEAM_MEMBER_CREATED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null } }); 
+    
+    if (generatedPassword !== null) {
+      response.status(201).json({ ...user, generatedPassword });
+    } else {
+      response.status(201).json(user);
+    }
   } catch (error) { next(error); }
 });
 teamRouter.get('/users/:id', async (request, response, next) => {
@@ -93,6 +112,22 @@ teamRouter.patch('/users/:id', async (request, response, next) => {
     const commercialError = await validateCommercialLimits(input, request.body, current); if (commercialError !== null) { response.status(400).json({ message: commercialError }); return; }
     const user = await prisma.$transaction(async (transaction) => { const updated = await transaction.systemUser.update({ where: { id: request.params.id }, data: memberData(input), select: teamMemberSelect }); if (input.active === false) await transaction.authSession.updateMany({ where: { userId: updated.id, revokedAt: null }, data: { revokedAt: new Date() } }); return updated; });
     await prisma.auditLog.create({ data: { action: input.active === false ? 'TEAM_MEMBER_DEACTIVATED' : 'TEAM_MEMBER_UPDATED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null } }); response.json(user);
+  } catch (error) { next(error); }
+});
+
+teamRouter.delete('/users/:id', async (request, response, next) => {
+  try {
+    if (request.auth?.id === request.params.id) { response.status(400).json({ message: 'Não é possível excluir seu próprio usuário.' }); return; }
+    const user = await prisma.systemUser.findUnique({ where: { id: request.params.id }, select: { id: true, name: true } });
+    if (user === null) { response.status(404).json({ message: 'Membro não encontrado.' }); return; }
+    await prisma.$transaction(async (tx) => {
+      await tx.authSession.deleteMany({ where: { userId: user.id } });
+      await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
+      await tx.storeMember.deleteMany({ where: { userId: user.id } });
+      await tx.systemUser.delete({ where: { id: user.id } });
+    });
+    await prisma.auditLog.create({ data: { action: 'TEAM_MEMBER_DELETED', entityType: 'SystemUser', entityId: user.id, userId: request.auth?.id ?? null, metadata: JSON.stringify({ deletedUserName: user.name }) } });
+    response.status(204).end();
   } catch (error) { next(error); }
 });
 teamRouter.get('/profiles', async (_request, response, next) => { try { response.json(await prisma.accessProfile.findMany({ orderBy: { name: 'asc' }, select: { active: true, discountLimitBasisPoints: true, id: true, name: true } })); } catch (error) { next(error); } });

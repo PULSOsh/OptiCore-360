@@ -94,10 +94,9 @@ export function Login() {
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-400 mb-6 border border-emerald-500/30">
             <ShieldCheck size={14} /> Acesso Seguro
           </div>
-          <h1 className="font-display text-4xl font-bold tracking-tight text-white mb-2" style={{ textShadow: '0 4px 24px rgba(0, 0, 0, 0.5)' }}>
-            OptiCore <span className="text-emerald-400">360</span>
-          </h1>
-          <p className="text-sm text-white/50 tracking-widest uppercase">Gestão inteligente para ópticas</p>
+          <div className="flex justify-center mb-6">
+            <img src="/logo.svg" alt="OptiCore 360" className="h-12 w-auto" style={{ filter: 'brightness(0) invert(1)' }} />
+          </div>
         </div>
 
         {changeRequired ? (

@@ -236,7 +236,7 @@ export function Layout() {
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
-  return <div className={compact ? '' : 'border-b border-border/70 px-6 py-6'}><div className="font-display text-xl font-semibold text-textPrimary">OptiCore <span className="text-brandPrimary">360</span></div><p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">Gestão inteligente</p></div>;
+  return <div className={compact ? 'flex justify-center py-2' : 'border-b border-border/70 px-6 py-6'}><img src="/logo.svg" alt="OptiCore 360" className="h-8 w-auto object-contain" /></div>;
 }
 
 function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string; mobile?: boolean; onNavigate?: () => void }) {

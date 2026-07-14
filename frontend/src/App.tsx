@@ -27,6 +27,7 @@ import { Campaigns } from './pages/Campaigns';
 import { MyPerformance } from './pages/MyPerformance';
 import { Profile } from './pages/Profile';
 import { Login } from './pages/Login';
+import { FinanceDashboard } from './pages/finance/FinanceDashboard';
 
 function App() {
   return (
@@ -45,6 +46,7 @@ function App() {
           <Route path="sales/new" element={<RequirePermission permissions={['SALES_CREATE']}><SaleComposerPage /></RequirePermission>} />
           <Route path="sales/:saleId/edit" element={<RequirePermission permissions={['SALES_CREATE']}><SaleComposerPage /></RequirePermission>} />
           <Route path="sales/:saleId/receipt" element={<RequirePermission permissions={['SALES_CREATE']}><SaleReceipt /></RequirePermission>} />
+          <Route path="financeiro" element={<FinanceDashboard />} />
           <Route path="calendar" element={<RequirePermission permissions={['SCHEDULE_READ']}><Calendar /></RequirePermission>} />
           <Route path="os" element={<RequirePermission permissions={['OS_READ']}><OSValidator /></RequirePermission>} />
           <Route path="os/new" element={<RequirePermission permissions={['OS_WRITE']}><NewRepairOrder /></RequirePermission>} />

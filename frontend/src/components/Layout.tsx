@@ -9,6 +9,7 @@ import {
   Home,
   Menu,
   Settings,
+  DollarSign,
   BriefcaseBusiness,
   Target,
   Sparkles,
@@ -50,6 +51,7 @@ const navSections: NavSection[] = [
     label: 'Operação',
     items: [
       { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales', permissions: ['SALES_CREATE', 'SALES_FINANCE'] },
+      { id: 'finance', label: 'Financeiro', icon: DollarSign, path: '/financeiro', permissions: ['SALES_FINANCE', 'SETTINGS_WRITE'] },
       { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar', permissions: ['SCHEDULE_READ'] },
       { id: 'os', label: 'OS', icon: Box, path: '/os', permissions: ['OS_READ', 'OS_WRITE'] },
       { id: 'inventory', label: 'Estoque', icon: Package, path: '/inventory', permissions: ['INVENTORY_READ', 'INVENTORY_WRITE'] },

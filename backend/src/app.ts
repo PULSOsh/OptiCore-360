@@ -26,6 +26,7 @@ import { salesRouter } from './sales/sales.routes';
 import { scheduleResourcesRouter, scheduleRouter } from './schedule/schedule.routes';
 import { storeRouter } from './store/store.routes';
 import { teamRouter } from './team/team.routes';
+import { financeRouter } from './finance/finance.routes';
 
 const operationGuard = [requireAuthenticated, requirePasswordChangeCompleted];
 
@@ -84,6 +85,7 @@ export function createApp(options: { loginThrottleStore?: LoginThrottleStore } =
   app.use('/api/campaigns', ...operationGuard, requireCsrf, requirePermission('SETTINGS_WRITE'), campaignRouter);
   app.use('/api/documents', ...operationGuard, requireCsrf, documentRouter);
   app.use('/api/store', ...operationGuard, requireCsrf, storeRouter);
+  app.use('/api/finance', ...operationGuard, requireCsrf, financeRouter);
   app.post('/api/inventory', ...operationGuard, requireCsrf, requirePermission('INVENTORY_WRITE'), createInventoryItem);
   app.use(express.static(publicDirectory));
   app.use((request, response, next) => { if (request.method !== 'GET' || request.path === '/health' || request.path.startsWith('/api/')) { next(); return; } response.sendFile(path.join(publicDirectory, 'index.html')); });

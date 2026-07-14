@@ -4,6 +4,8 @@ import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 
 import { lookupCep } from './address/address.controller';
 import { createAuthRouter } from './auth/auth.routes';
@@ -35,12 +37,26 @@ export function createApp(options: { loginThrottleStore?: LoginThrottleStore } =
   if (cookieSecret.length === 0) throw new Error('COOKIE_SECRET is required in production.');
   const permittedDevelopmentOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
+  app.use(helmet(
+    process.env.NODE_ENV === 'production' ? undefined : { contentSecurityPolicy: false }
+  ));
+
   app.use(cors({ credentials: true, origin: (origin, callback) => {
     if (origin === undefined || origin === corsOrigin || (corsOrigin === undefined && permittedDevelopmentOrigin.test(origin))) { callback(null, true); return; }
     callback(new Error('Origin is not allowed by CORS.'));
   } }));
   app.use(express.json());
   app.use(cookieParser(cookieSecret));
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 1500, // Limit each IP to 1500 requests per `window` (here, per 15 minutes)
+    standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+    legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+    message: { message: 'Muitas requisições. Tente novamente mais tarde.' },
+  });
+
+  app.use('/api/', apiLimiter);
 
   app.get('/health', (_request, response) => response.json({ status: 'ok' }));
   app.get('/api/health', (_request, response) => response.json({ status: 'ok', service: 'PULSO ERP Backend' }));

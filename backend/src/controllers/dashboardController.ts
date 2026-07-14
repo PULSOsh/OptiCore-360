@@ -81,6 +81,8 @@ export interface ConsultantDashboardSales {
   monthlyCents: number;
   ticketAverageCents: number;
   todayCents: number;
+  newCustomersCount?: number;
+  newCustomersTarget?: number;
 }
 
 export interface ConsultantDashboardGoal {

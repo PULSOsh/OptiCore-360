@@ -41,6 +41,7 @@ export function Campaigns() {
   };
 
   const handleEdit = (campaign: Campaign) => {
+    setForm({
       name: campaign.name,
       description: campaign.description ?? '',
       multiplier: campaign.multiplier,
@@ -76,6 +77,7 @@ export function Campaigns() {
     setSaving(true);
     setError(null);
     try {
+      const payload = {
         name: form.name,
         description: form.description || undefined,
         multiplier: Number(form.multiplier),

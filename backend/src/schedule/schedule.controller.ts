@@ -188,7 +188,7 @@ export async function updateProfessionalHandler(req: Request, res: Response, nex
   try {
     const { id } = req.params;
     const { name, origin, specialty, registration, phone, email, clinicName, address, active } = req.body;
-    const professional = await updateProfessional(id, { name, origin, specialty, registration, phone, email, clinicName, address, active });
+    const professional = await updateProfessional(id as string, { name, origin, specialty, registration, phone, email, clinicName, address, active });
     res.json(professional);
   } catch (error) {
     next(error);
@@ -198,7 +198,7 @@ export async function updateProfessionalHandler(req: Request, res: Response, nex
 export async function deleteProfessionalHandler(req: Request, res: Response, next: NextFunction) {
   try {
     const { id } = req.params;
-    await deleteProfessional(id);
+    await deleteProfessional(id as string);
     res.status(204).end();
   } catch (error) {
     next(error);

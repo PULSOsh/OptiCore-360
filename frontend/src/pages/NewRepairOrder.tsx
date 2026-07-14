@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader, SurfaceCard } from '../components/PageChrome';
 import { createRepairOrder, listCustomers } from '../services/repairOrderApi';
 import { createCustomer } from '../services/customerApi';
+import { EMPTY_REGISTRATION_DRAFT } from '../customer/customerForm.types';
 
 const field = 'mt-2 w-full rounded-2xl border border-border/70 bg-surface px-4 py-3 text-sm text-textPrimary outline-none transition placeholder:text-textMuted focus:border-brandPrimary focus:ring-2 focus:ring-brandPrimary/15';
 
@@ -17,7 +18,8 @@ function QuickCustomerModal({ onClose, onSuccess }: { onClose: () => void, onSuc
     if (!name.trim() || !phone.trim()) { setError('Nome e telefone são obrigatórios.'); return; }
     setSaving(true);
     try {
-      const res = await createCustomer({ name: name.trim(), phone: phone.trim(), document: '', email: '', postalCode: '', street: '', number: '', neighborhood: '', city: '', state: '', reference: '', internalNotes: '' });
+      const draft = { ...EMPTY_REGISTRATION_DRAFT, personal: { ...EMPTY_REGISTRATION_DRAFT.personal, name: name.trim(), phone: phone.trim() } };
+      const res = await createCustomer(draft);
       onSuccess(res.customer.id, res.customer.name, res.customer.phone);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao cadastrar.');

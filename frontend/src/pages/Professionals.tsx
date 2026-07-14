@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Stethoscope, Plus, Search, Loader2, X, AlertCircle, MapPin, Phone, Mail, FileText, Pencil, Trash2 } from 'lucide-react';
+import { Stethoscope, Plus, Search, Loader2, X, AlertCircle, MapPin, Phone, FileText, Pencil, Trash2 } from 'lucide-react';
 import { PageHeader, SurfaceCard } from '../components/PageChrome';
 import { listProfessionals, createProfessional, updateProfessional, deleteProfessional, type Professional } from '../services/professionalApi';
 

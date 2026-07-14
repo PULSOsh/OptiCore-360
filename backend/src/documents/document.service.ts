@@ -91,132 +91,173 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
 
       const dateStr = (d: string | Date | null) => d ? new Date(d).toLocaleDateString('pt-BR') : '';
 
-      // --- Header ---
-      doc.fontSize(22).font('Helvetica-Bold').text(store?.name || 'Ótica Principal', { align: 'center' });
-      doc.fontSize(10).font('Helvetica').text(`CNPJ: ${store?.cnpj || 'Não informado'}`, { align: 'center' });
-      doc.moveDown(1.5);
+      // --- Colors & Styling Tokens ---
+      const brandPrimary = '#0F766E';
+      const textPrimary = '#1E293B';
+      const textSecondary = '#64748B';
+      const borderColor = '#E2E8F0';
+      const bgSoft = '#F8FAFC';
+      const successColor = '#10B981';
+
+      // --- Helpers ---
+      const drawBox = (x: number, y: number, w: number, h: number, title: string, iconChar: string = '') => {
+        doc.roundedRect(x, y, w, h, 8).fillAndStroke(bgSoft, borderColor);
+        doc.moveTo(x, y + 30).lineTo(x + w, y + 30).stroke(borderColor);
+        doc.fill(brandPrimary).fontSize(10).font('Helvetica-Bold').text(title, x + 15, y + 10);
+        return y + 30; // Returns content start Y
+      };
 
       const isQuote = snapshot.type === 'QUOTE';
       const docTitle = isQuote ? 'ORÇAMENTO' : 'COMPROVANTE DE VENDA';
       const docNumber = data.saleNumber || data.osNumber || `#${snapshot.referenceId.slice(0, 8).toUpperCase()}`;
 
-      doc.fontSize(16).font('Helvetica-Bold').text(`${docTitle} - ${docNumber}`, { align: 'center' });
-      doc.fontSize(10).font('Helvetica').text(`Emitido em: ${new Date(snapshot.createdAt).toLocaleString('pt-BR')}`, { align: 'center' });
-      doc.moveDown(2);
+      // --- Header Area ---
+      // Logo text
+      doc.fontSize(22).font('Helvetica-Bold').fillColor(textPrimary).text(store?.name || 'Ótica SOS Ribeiro', 50, 50);
+      doc.fontSize(10).font('Helvetica').fillColor(brandPrimary).text('Cuidando da sua visão, todos os dias.', 50, 75);
+      
+      // Right Side
+      doc.fontSize(14).font('Helvetica-Bold').fillColor(textPrimary).text(docTitle, 300, 50, { width: 245, align: 'right' });
+      doc.fontSize(10).font('Helvetica').fillColor(textSecondary).text('Código da venda', 300, 70, { width: 245, align: 'right' });
+      doc.fontSize(12).font('Helvetica-Bold').fillColor(textPrimary).text(docNumber, 300, 85, { width: 245, align: 'right' });
+      doc.fontSize(10).font('Helvetica').fillColor(textSecondary).text(`Emitido em: ${new Date(snapshot.createdAt).toLocaleString('pt-BR')}`, 300, 105, { width: 245, align: 'right' });
 
-      // --- Customer & Sale Info ---
-      doc.font('Helvetica-Bold').fontSize(12).text('DADOS DO CLIENTE E DA VENDA');
-      doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
-      doc.moveDown(1);
+      // Bottom border for header
+      doc.moveTo(50, 130).lineTo(545, 130).lineWidth(2).stroke(brandPrimary);
+      doc.lineWidth(1); // Reset line width
+      
+      // Status Badge
+      doc.roundedRect(400, 145, 145, 25, 4).fillAndStroke('#D1FAE5', successColor);
+      doc.fill(successColor).fontSize(10).font('Helvetica-Bold').text('VENDA CONFIRMADA', 400, 153, { width: 145, align: 'center' });
 
-      doc.font('Helvetica-Bold').fontSize(10).text('Cliente: ', { continued: true }).font('Helvetica').text(data.customer?.name || 'Consumidor Final');
-      if (data.customer?.cpf) {
-        doc.font('Helvetica-Bold').text('CPF: ', { continued: true }).font('Helvetica').text(data.customer.cpf);
-      }
-      if (data.customer?.phone) {
-        doc.font('Helvetica-Bold').text('Telefone: ', { continued: true }).font('Helvetica').text(data.customer.phone);
-      }
-      doc.font('Helvetica-Bold').text('Vendedor: ', { continued: true }).font('Helvetica').text(data.sellerName || 'Não informado');
-      doc.font('Helvetica-Bold').text('Status: ', { continued: true }).font('Helvetica').text(data.status || 'N/A');
-      doc.moveDown(1.5);
+      doc.y = 190;
 
-      // --- Items Table ---
-      doc.font('Helvetica-Bold').fontSize(12).text('PRODUTOS');
-      doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
-      doc.moveDown(1);
+      // --- Customer & Sale Info Grid ---
+      const boxWidth = 237.5;
+      const boxHeight = 90;
+      
+      // Customer Box
+      let cY = drawBox(50, doc.y, boxWidth, boxHeight, 'DADOS DO CLIENTE');
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(textSecondary).text('Cliente:', 65, cY + 15).font('Helvetica').fillColor(textPrimary).text(data.customer?.name || 'Consumidor Final', 120, cY + 15);
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(textSecondary).text('Telefone:', 65, cY + 35).font('Helvetica').fillColor(textPrimary).text(data.customer?.phone || 'Não informado', 120, cY + 35);
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(textSecondary).text('CPF:', 65, cY + 55).font('Helvetica').fillColor(textPrimary).text(data.customer?.cpf || 'Não informado', 120, cY + 55);
 
-      let currentY = doc.y;
-      doc.font('Helvetica-Bold').fontSize(10);
-      doc.text('Qtd', 50, currentY, { width: 30 });
-      doc.text('Descrição', 90, currentY, { width: 250 });
-      doc.text('V. Unitário', 350, currentY, { width: 90, align: 'right' });
-      doc.text('Total', 450, currentY, { width: 95, align: 'right' });
-      doc.y = currentY + 15;
-      doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-      doc.y += 10;
+      // Sale Box
+      let sY = drawBox(307.5, doc.y, boxWidth, boxHeight, 'DADOS DA VENDA');
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(textSecondary).text('Vendedor:', 322.5, sY + 15).font('Helvetica').fillColor(textPrimary).text(data.sellerName || 'Não informado', 380, sY + 15);
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(textSecondary).text('Status:', 322.5, sY + 35).font('Helvetica-Bold').fillColor(successColor).text(data.status || 'Confirmada', 380, sY + 35);
 
-      doc.font('Helvetica').fontSize(10);
+      doc.y += boxHeight + 20;
+
+      // --- Products Table ---
+      doc.roundedRect(50, doc.y, 495, 25, 4).fill(brandPrimary);
+      doc.fill('#FFFFFF').fontSize(10).font('Helvetica-Bold');
+      doc.text('Qtd', 65, doc.y + 8, { width: 30 });
+      doc.text('Descrição', 100, doc.y + 8, { width: 220 });
+      doc.text('Valor bruto', 320, doc.y + 8, { width: 70, align: 'right' });
+      doc.text('Desconto', 390, doc.y + 8, { width: 70, align: 'right' });
+      doc.text('Total líquido', 460, doc.y + 8, { width: 75, align: 'right' });
+      
+      doc.y += 25;
+
       const items = Array.isArray(data.items) && data.items.length > 0 
         ? data.items 
         : [{ quantity: 1, description: data.product || data.itemDescription || data.reportedIssue || 'Produto Genérico', priceCents: data.totalCents || data.estimateCents || 0, totalCents: data.totalCents || data.estimateCents || 0 }];
 
-      items.forEach((item: any) => {
+      doc.fontSize(10).font('Helvetica');
+      
+      items.forEach((item: any, idx: number) => {
         const desc = item.description || item.product || item.reportedIssue || '-';
-        const textHeight = Math.max(doc.heightOfString(desc, { width: 250 }), 15);
+        const textHeight = Math.max(doc.heightOfString(desc, { width: 220 }), 15);
         
         if (doc.y + textHeight + 20 > 750) {
           doc.addPage();
           doc.y = 50;
-          doc.font('Helvetica-Bold').fontSize(10);
-          doc.text('Qtd', 50, doc.y, { width: 30 });
-          doc.text('Descrição (Cont.)', 90, doc.y, { width: 250 });
-          doc.text('V. Unitário', 350, doc.y, { width: 90, align: 'right' });
-          doc.text('Total', 450, doc.y, { width: 95, align: 'right' });
-          doc.y += 15;
-          doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-          doc.y += 10;
-          doc.font('Helvetica').fontSize(10);
+          // Redraw header
+          doc.roundedRect(50, doc.y, 495, 25, 4).fill(brandPrimary);
+          doc.fill('#FFFFFF').fontSize(10).font('Helvetica-Bold');
+          doc.text('Qtd', 65, doc.y + 8, { width: 30 });
+          doc.text('Descrição (Cont.)', 100, doc.y + 8, { width: 220 });
+          doc.text('Valor bruto', 320, doc.y + 8, { width: 70, align: 'right' });
+          doc.text('Desconto', 390, doc.y + 8, { width: 70, align: 'right' });
+          doc.text('Total líquido', 460, doc.y + 8, { width: 75, align: 'right' });
+          doc.y += 25;
+          doc.font('Helvetica');
         }
 
-        const startY = doc.y;
-        doc.text(String(item.quantity || 1), 50, startY, { width: 30, align: 'left' });
-        doc.text(desc, 90, startY, { width: 250, align: 'left' });
+        const startY = doc.y + 10;
         
-        const unit = item.priceCents !== undefined ? item.priceCents : item.totalCents;
-        const lineTotal = item.totalCents !== undefined ? item.totalCents : (item.priceCents || 0) * (item.quantity || 1);
+        const unit = item.priceCents !== undefined ? item.priceCents : (item.unitPriceCents || item.totalCents);
+        const discount = item.discountCents || 0;
+        const lineTotal = item.totalCents !== undefined ? item.totalCents : (unit * (item.quantity || 1) - discount);
         
-        doc.text(currency(unit), 350, startY, { width: 90, align: 'right' });
-        doc.text(currency(lineTotal), 450, startY, { width: 95, align: 'right' });
+        doc.fillColor(textPrimary).text(String(item.quantity || 1), 65, startY, { width: 30 });
+        doc.font('Helvetica-Bold').text(desc, 100, startY, { width: 220 });
+        doc.font('Helvetica').fillColor(textSecondary).text(currency(unit), 320, startY, { width: 70, align: 'right' });
+        doc.text(currency(discount), 390, startY, { width: 70, align: 'right' });
+        doc.font('Helvetica-Bold').fillColor(textPrimary).text(currency(lineTotal), 460, startY, { width: 75, align: 'right' });
         
         doc.y = startY + textHeight + 10;
+        
+        // Draw line separator if not last item
+        if (idx < items.length - 1) {
+          doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke(borderColor);
+        }
       });
+      
+      doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke(borderColor);
+      doc.y += 20;
 
-      doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-      doc.y += 15;
+      // --- Financial Summary ---
+      if (doc.y + 150 > 750) { doc.addPage(); doc.y = 50; }
 
-      // --- Totals ---
-      if (doc.y + 80 > 780) { doc.addPage(); doc.y = 50; }
+      const summaryY = doc.y;
       
-      let totalsY = doc.y;
-      doc.font('Helvetica-Bold').fontSize(10);
-      doc.text('Subtotal:', 350, totalsY, { width: 80, align: 'right' });
-      doc.font('Helvetica').text(currency(data.subtotalCents || data.totalCents || data.estimateCents || 0), 430, totalsY, { width: 115, align: 'right' });
+      doc.roundedRect(295, summaryY, 250, 140, 8).fillAndStroke(bgSoft, borderColor);
+      doc.fill(brandPrimary).fontSize(10).font('Helvetica-Bold').text('RESUMO FINANCEIRO', 310, summaryY + 15);
       
-      if (data.discountCents > 0) {
-        totalsY += 15;
-        doc.font('Helvetica-Bold').text('Desconto:', 350, totalsY, { width: 80, align: 'right' });
-        doc.font('Helvetica').text(`- ${currency(data.discountCents)}`, 430, totalsY, { width: 115, align: 'right' });
-      }
+      let sy = summaryY + 40;
+      doc.fill(textSecondary).fontSize(10).font('Helvetica-Bold').text('Subtotal:', 310, sy);
+      doc.fill(textPrimary).font('Helvetica').text(currency(data.subtotalCents || data.totalCents || data.estimateCents || 0), 450, sy, { width: 80, align: 'right' });
       
-      totalsY += 20;
-      doc.font('Helvetica-Bold').fontSize(12).text('Total:', 350, totalsY, { width: 80, align: 'right' });
-      doc.text(currency(data.totalCents !== undefined ? data.totalCents : data.estimateCents || 0), 430, totalsY, { width: 115, align: 'right' });
+      sy += 20;
+      doc.fill(textSecondary).font('Helvetica-Bold').text('Desconto:', 310, sy);
+      doc.fill(successColor).font('Helvetica').text(`- ${currency(data.discountCents || 0)}`, 450, sy, { width: 80, align: 'right' });
       
-      doc.y = totalsY + 30;
+      sy += 20;
+      doc.moveTo(310, sy).lineTo(530, sy).stroke(borderColor);
+      
+      sy += 10;
+      doc.roundedRect(310, sy, 220, 30, 4).fill('#D1FAE5');
+      doc.fill(brandPrimary).font('Helvetica-Bold').fontSize(10).text('TOTAL FINAL:', 320, sy + 10);
+      doc.fill(textPrimary).font('Helvetica-Bold').fontSize(14).text(currency(data.totalCents !== undefined ? data.totalCents : data.estimateCents || 0), 410, sy + 7, { width: 110, align: 'right' });
+      
+      doc.y = summaryY + 160;
 
-      // --- Financial Info ---
+      // --- Payments / Installments ---
       if (!isQuote && data.paidCents !== undefined) {
-        if (doc.y + 60 > 780) { doc.addPage(); doc.y = 50; }
-        doc.font('Helvetica-Bold').fontSize(10).text('RESUMO FINANCEIRO');
-        doc.moveTo(50, doc.y + 5).lineTo(545, doc.y + 5).stroke();
-        doc.moveDown(1);
-
-        doc.font('Helvetica-Bold').text('Total Pago: ', { continued: true }).font('Helvetica').text(currency(data.paidCents));
-        doc.font('Helvetica-Bold').text('Saldo Devedor: ', { continued: true }).font('Helvetica').text(currency(data.balanceCents || 0));
+        if (doc.y + 80 > 750) { doc.addPage(); doc.y = 50; }
+        
+        doc.fill(textSecondary).fontSize(10).font('Helvetica-Bold').text('Total Pago:', 310, doc.y - 10);
+        doc.fill(textPrimary).font('Helvetica').text(currency(data.paidCents), 450, doc.y - 10, { width: 80, align: 'right' });
+        
+        doc.fill(textSecondary).font('Helvetica-Bold').text('Saldo Devedor:', 310, doc.y + 10);
+        doc.fill(successColor).font('Helvetica-Bold').text(currency(data.balanceCents || 0), 450, doc.y + 10, { width: 80, align: 'right' });
 
         if (data.installments && data.installments.length > 0) {
-          doc.moveDown(0.5);
-          doc.font('Helvetica-Bold').text('Parcelas:');
+          doc.y += 30;
+          doc.fill(textSecondary).font('Helvetica-Bold').text('Parcelas:', 50, doc.y);
+          doc.y += 15;
           data.installments.forEach((inst: any, idx: number) => {
             if (doc.y + 20 > 780) { doc.addPage(); doc.y = 50; }
             const statusStr = inst.status === 'PAID' ? '(Pago)' : '(Pendente)';
-            doc.font('Helvetica').text(`  ${idx + 1}ª parcela - ${dateStr(inst.dueDate)} - ${currency(inst.amountCents)} ${statusStr}`);
+            doc.fill(textPrimary).font('Helvetica').text(`${idx + 1}ª parcela - ${dateStr(inst.dueDate)} - ${currency(inst.amountCents)} ${statusStr}`, 65, doc.y);
+            doc.y += 15;
           });
         }
-        doc.moveDown(1);
       }
 
-      // --- Footer / Barcode ---
+      // --- Footer / Signature ---
       const barcodeValue = snapshot.referenceId.replace(/-/g, '').slice(0, 12);
       bwipjs.toBuffer({
         bcid: 'code128',
@@ -227,9 +268,15 @@ export async function generateDocumentPdf(snapshotId: string): Promise<Buffer> {
         textxalign: 'center',
       }, (err, png) => {
         if (!err && png) {
-          if (doc.y + 100 > 780) { doc.addPage(); doc.y = 50; }
+          if (doc.y + 150 > 750) { doc.addPage(); doc.y = 50; }
+          
           doc.moveDown(2);
-          doc.image(png, { fit: [200, 50], align: 'center' });
+          doc.image(png, 50, doc.y, { fit: [150, 40] });
+          
+          doc.fill(textSecondary).fontSize(10).font('Helvetica').text('Obrigado por confiar na Ótica SOS Ribeiro!', 50, doc.y + 50);
+          
+          doc.moveTo(350, doc.y + 60).lineTo(545, doc.y + 60).stroke(borderColor);
+          doc.fill(textSecondary).fontSize(9).text('Assinatura do cliente', 350, doc.y + 65, { width: 195, align: 'center' });
         }
         doc.end();
       });

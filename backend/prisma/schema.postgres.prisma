@@ -307,6 +307,7 @@ model SystemUser {
   discountLimitBasisPoints Int?
   discountLimitSource String?
   isSystemAdmin Boolean @default(false)
+  permissions  String[]
   active       Boolean       @default(true)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt

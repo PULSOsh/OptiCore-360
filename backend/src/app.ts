@@ -6,6 +6,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import compression from 'compression';
 
 import { lookupCep } from './address/address.controller';
 import { createAuthRouter } from './auth/auth.routes';
@@ -40,6 +41,8 @@ export function createApp(options: { loginThrottleStore?: LoginThrottleStore } =
   app.use(helmet(
     process.env.NODE_ENV === 'production' ? undefined : { contentSecurityPolicy: false }
   ));
+
+  app.use(compression());
 
   app.use(cors({ credentials: true, origin: (origin, callback) => {
     if (origin === undefined || origin === corsOrigin || (corsOrigin === undefined && permittedDevelopmentOrigin.test(origin))) { callback(null, true); return; }

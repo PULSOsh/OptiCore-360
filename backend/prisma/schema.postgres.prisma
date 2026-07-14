@@ -547,8 +547,11 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members        StoreMember[]
-  inventoryItems InventoryItem[]
+  members               StoreMember[]
+  inventoryItems        InventoryItem[]
+  bankAccounts          BankAccount[]
+  financialCategories   FinancialCategory[]
+  financialTransactions FinancialTransaction[]
 
   @@index([name])
 }
@@ -666,3 +669,71 @@ model Campaign {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 }
+
+// -----------------------------------------------------------------------------
+// --- Financial Module --------------------------------------------------------
+// -----------------------------------------------------------------------------
+
+model BankAccount {
+  id           String   @id @default(uuid())
+  storeId      String
+  name         String
+  type         String   @default("CASH")
+  balanceCents Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  transactions FinancialTransaction[]
+
+  @@index([storeId, active])
+}
+
+model FinancialCategory {
+  id        String   @id @default(uuid())
+  storeId   String
+  name      String
+  type      String
+  parentId  String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  store     Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  parent    FinancialCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  FinancialCategory[] @relation("CategoryHierarchy")
+  transactions FinancialTransaction[]
+
+  @@index([storeId, type])
+}
+
+model FinancialTransaction {
+  id              String    @id @default(uuid())
+  storeId         String
+  accountId       String
+  categoryId      String?
+  type            String
+  amountCents     Int
+  status          String    @default("PENDING")
+  dueDate         DateTime
+  paidAt          DateTime?
+  description     String
+  supplierName    String?
+  documentNumber  String?
+  barcode         String?
+  actorId         String?
+  referenceType   String?
+  referenceId     String?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  store           Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  account         BankAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category        FinancialCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([storeId, type, status])
+  @@index([accountId, dueDate])
+}
+

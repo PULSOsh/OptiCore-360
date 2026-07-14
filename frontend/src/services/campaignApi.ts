@@ -12,6 +12,8 @@ export interface Campaign {
   active: boolean;
   startsAt: string | null;
   endsAt: string | null;
+  targetCategory: string | null;
+  targetBrand: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -26,6 +28,6 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function listCampaigns(): Promise<Campaign[]> { return request<Campaign[]>(''); }
-export async function createCampaign(data: { name: string; description?: string; multiplier?: number; affectsCommissions?: boolean; startsAt?: string; endsAt?: string }): Promise<Campaign> { return request<Campaign>('', { method: 'POST', body: JSON.stringify(data) }); }
-export async function updateCampaign(id: string, data: Partial<{ name: string; description: string; multiplier: number; affectsCommissions: boolean; active: boolean; startsAt: string | null; endsAt: string | null }>): Promise<Campaign> { return request<Campaign>(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }); }
+export async function createCampaign(data: { name: string; description?: string; multiplier?: number; affectsCommissions?: boolean; startsAt?: string; endsAt?: string; targetCategory?: string; targetBrand?: string }): Promise<Campaign> { return request<Campaign>('', { method: 'POST', body: JSON.stringify(data) }); }
+export async function updateCampaign(id: string, data: Partial<{ name: string; description: string | null; multiplier: number; affectsCommissions: boolean; active: boolean; startsAt: string | null; endsAt: string | null; targetCategory: string | null; targetBrand: string | null }>): Promise<Campaign> { return request<Campaign>(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }); }
 export async function deleteCampaign(id: string): Promise<void> { await request<void>(`/${encodeURIComponent(id)}`, { method: 'DELETE' }); }

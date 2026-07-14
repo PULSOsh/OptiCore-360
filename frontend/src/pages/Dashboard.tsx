@@ -1,4 +1,4 @@
-import { CalendarDays, CheckSquare, ChevronRight, CircleDollarSign, LoaderCircle, Plus, Target } from 'lucide-react';
+import { CalendarDays, CheckSquare, ChevronRight, CircleDollarSign, LoaderCircle, Plus, Target, Megaphone, Tag } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -75,6 +75,53 @@ function RoutineList({ appointments }: { appointments: ScheduleAppointment[] }) 
   </div>;
 }
 
+function CampaignBanners({ campaigns }: { campaigns: { name: string; multiplier: number; description: string; targetCategory?: string | null; targetBrand?: string | null; }[] }) {
+  if (!campaigns || campaigns.length === 0) return null;
+  
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-6">
+      {campaigns.map((c, i) => {
+        const isPower = c.multiplier >= 2;
+        return (
+          <div key={i} className={`relative overflow-hidden rounded-2xl p-5 border shadow-lg transition-transform hover:-translate-y-1 ${isPower ? 'bg-gradient-to-br from-amber-500/90 to-amber-600/90 border-amber-400 text-white shadow-amber-500/20' : 'bg-gradient-to-br from-brandPrimary/90 to-[#0c7c7c]/90 border-brandPrimary/50 text-white shadow-brandPrimary/20'}`}>
+            <div className="absolute -right-6 -top-6 opacity-10 pointer-events-none">
+              <Megaphone size={120} />
+            </div>
+            
+            <div className="relative z-10 flex flex-col h-full">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className={`p-1.5 rounded-lg ${isPower ? 'bg-white/20 text-white' : 'bg-white/20 text-white'}`}>
+                    <Megaphone size={18} />
+                  </div>
+                  <h3 className="font-display font-bold text-lg leading-tight line-clamp-1">{c.name}</h3>
+                </div>
+              </div>
+              
+              <div className="mt-auto pt-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-black shadow-sm ${isPower ? 'bg-white text-amber-600' : 'bg-white text-brandPrimary'}`}>
+                    <span className="opacity-70 font-normal">x</span>{c.multiplier} Comissão
+                  </span>
+                </div>
+                
+                {(c.targetCategory || c.targetBrand) ? (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {c.targetCategory && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 text-[10px] font-medium text-white/90 backdrop-blur-sm"><Tag size={10} /> {c.targetCategory}</span>}
+                    {c.targetBrand && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/20 text-[10px] font-medium text-white/90 backdrop-blur-sm"><Tag size={10} /> {c.targetBrand}</span>}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-white/80 font-medium uppercase tracking-wider mt-2">Válido para todo catálogo</p>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<ScheduleConsultant | null | undefined>(undefined);
@@ -120,7 +167,7 @@ export function Dashboard() {
     {sellingProfile ? <>
       {commercialLoading ? <SurfaceCard className="h-56 animate-pulse bg-brandPrimary/10" aria-label="Carregando resumo comercial"><span className="sr-only">Carregando resumo comercial</span></SurfaceCard> : null}
       {commercialError ? <SurfaceCard className="p-5"><SectionFailure message="Não foi possível carregar seu resumo comercial." onRetry={() => void loadCommercial(profile?.id ?? '')} /></SurfaceCard> : null}
-      {commercial ? <><SurfaceCard className="overflow-hidden border-brandPrimary/30 bg-[linear-gradient(135deg,#003b3b,#0c7c7c)] p-5 text-white md:p-7"><div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/70">Faturamento do Mês x Meta</p><h2 className="mt-2 font-display text-3xl font-semibold">{commercial.goal ? formatCents(commercial.sales.monthlyCents) : 'Meta não definida'}</h2><p className="mt-2 text-sm text-white/75">{commercial.goal ? `de ${formatCents(commercial.goal.monthlyTargetCents)} planejados` : 'Defina uma meta para acompanhar seu avanço.'}</p></div><div className="min-w-36"><div className="flex justify-between text-xs font-semibold"><span>Progresso</span><span>{commercial.goal?.progressPercent ?? 0}%</span></div><div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-brandSecondary" style={{ width: `${Math.min(100, Math.max(0, commercial.goal?.progressPercent ?? 0))}%` }} /></div></div></div></SurfaceCard><div className="grid gap-4 sm:grid-cols-4"><MetricCard label="Novos clientes" value={(commercial.sales.newCustomersCount ?? 0).toString()} detail={`Meta: ${commercial.sales.newCustomersTarget ?? 10}`} tone="primary" /><MetricCard label="Vendas de hoje" value={formatCents(commercial.sales.todayCents)} detail="Confirmadas hoje" tone="neutral" /><MetricCard label="Ticket médio" value={formatCents(commercial.sales.ticketAverageCents)} detail={`${commercial.sales.eligibleOrderCount} venda(s) no mês`} tone="neutral" /><MetricCard label="Comissão estimada" value={formatCents(commercial.sales.commissionCents)} detail="Sobre vendas" tone="success" /></div></> : null}
+      {commercial ? <><CampaignBanners campaigns={commercial.campaigns || []} /><SurfaceCard className="overflow-hidden border-brandPrimary/30 bg-[linear-gradient(135deg,#003b3b,#0c7c7c)] p-5 text-white md:p-7"><div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/70">Faturamento do Mês x Meta</p><h2 className="mt-2 font-display text-3xl font-semibold">{commercial.goal ? formatCents(commercial.sales.monthlyCents) : 'Meta não definida'}</h2><p className="mt-2 text-sm text-white/75">{commercial.goal ? `de ${formatCents(commercial.goal.monthlyTargetCents)} planejados` : 'Defina uma meta para acompanhar seu avanço.'}</p></div><div className="min-w-36"><div className="flex justify-between text-xs font-semibold"><span>Progresso</span><span>{commercial.goal?.progressPercent ?? 0}%</span></div><div className="mt-2 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-brandSecondary" style={{ width: `${Math.min(100, Math.max(0, commercial.goal?.progressPercent ?? 0))}%` }} /></div></div></div></SurfaceCard><div className="grid gap-4 sm:grid-cols-4"><MetricCard label="Novos clientes" value={(commercial.sales.newCustomersCount ?? 0).toString()} detail={`Meta: ${commercial.sales.newCustomersTarget ?? 10}`} tone="primary" /><MetricCard label="Vendas de hoje" value={formatCents(commercial.sales.todayCents)} detail="Confirmadas hoje" tone="neutral" /><MetricCard label="Ticket médio" value={formatCents(commercial.sales.ticketAverageCents)} detail={`${commercial.sales.eligibleOrderCount} venda(s) no mês`} tone="neutral" /><MetricCard label="Comissão estimada" value={formatCents(commercial.sales.commissionCents)} detail="Sobre vendas" tone="success" /></div></> : null}
     </> : <AdminDashboard />}
 
     {routineLoading ? <SurfaceCard className="h-64 animate-pulse" aria-label="Carregando rotina"><span className="sr-only">Carregando rotina</span></SurfaceCard> : null}

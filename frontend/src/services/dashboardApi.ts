@@ -24,10 +24,19 @@ export interface ConsultantDashboardGoal {
   progressPercent: number;
 }
 
+export interface ConsultantDashboardCampaign {
+  name: string;
+  multiplier: number;
+  description: string;
+  targetCategory?: string | null;
+  targetBrand?: string | null;
+}
+
 export interface ConsultantDashboard {
   goal: ConsultantDashboardGoal | null;
   sales: ConsultantDashboardSales;
   user: ConsultantDashboardUser;
+  campaigns?: ConsultantDashboardCampaign[];
 }
 
 export class DashboardApiError extends Error {
@@ -85,6 +94,8 @@ export interface StoreDashboardCampaign {
   name: string;
   multiplier: number;
   description: string;
+  targetCategory?: string | null;
+  targetBrand?: string | null;
 }
 
 export interface StoreDashboardData {

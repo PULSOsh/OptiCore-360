@@ -90,10 +90,19 @@ export interface ConsultantDashboardGoal {
   progressPercent: number;
 }
 
+export interface ConsultantDashboardCampaign {
+  name: string;
+  multiplier: number;
+  description: string;
+  targetCategory?: string | null;
+  targetBrand?: string | null;
+}
+
 export interface ConsultantDashboard {
   goal: ConsultantDashboardGoal | null;
   sales: ConsultantDashboardSales;
   user: ConsultantDashboardUser;
+  campaigns?: ConsultantDashboardCampaign[];
 }
 
 export interface SellerOrdersSummary {
@@ -227,7 +236,7 @@ export function createDashboardController(
             newCustomersTarget,
             ranking,
             productMix,
-            campaigns: campaigns.map(c => ({ name: c.name, multiplier: c.multiplier, description: c.description ?? '' })),
+            campaigns: campaigns.map(c => ({ name: c.name, multiplier: c.multiplier, description: c.description ?? '', targetCategory: c.targetCategory, targetBrand: c.targetBrand })),
           },
           orders: allOrders,
         });
@@ -248,7 +257,7 @@ export function createDashboardController(
 
       const now = getNow();
       const ranges = fortalezaRanges(now);
-      const [orders, salesGoal] = await Promise.all([
+      const [orders, salesGoal, campaigns] = await Promise.all([
         dependencies.listOrders({
           sellerName: user.name,
           status: { in: ELIGIBLE_ORDER_STATUSES },
@@ -259,12 +268,20 @@ export function createDashboardController(
           sellerId: user.id,
           referenceMonth: { gte: ranges.monthStart, lt: ranges.nextMonthStart },
         }),
+        prisma.campaign.findMany({ where: { active: true }, orderBy: { createdAt: 'desc' } })
       ]);
       const summary = summarizeSellerOrders(orders, user.commissionRateBasisPoints, now, salesGoal);
       const dashboard: ConsultantDashboard = {
         user: { id: user.id, name: user.name, role: user.role },
         sales: summary.sales,
         goal: summary.goal,
+        campaigns: campaigns.map(c => ({
+          name: c.name,
+          multiplier: c.multiplier,
+          description: c.description ?? '',
+          targetCategory: c.targetCategory,
+          targetBrand: c.targetBrand,
+        })),
       };
 
       res.json(dashboard);

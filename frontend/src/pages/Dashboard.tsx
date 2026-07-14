@@ -85,7 +85,7 @@ export function Dashboard() {
   const [routineError, setRoutineError] = useState(false);
   const [routineLoading, setRoutineLoading] = useState(false);
 
-  const isAdmin = user?.role === 'ADMIN';
+  const isManagement = user?.role === 'ADMIN' || user?.role === 'MARKETING';
 
   const loadCommercial = useCallback(async (consultantId: string) => {
     setCommercial(null); setCommercialLoading(true); setCommercialError(false);
@@ -96,8 +96,8 @@ export function Dashboard() {
     try { setAppointments(await listAppointments({ consultantId, ...fortalezaRoutineRange() })); } catch { setAppointments(null); setRoutineError(true); } finally { setRoutineLoading(false); }
   }, []);
   const loadProfile = useCallback(async () => {
-    if (isAdmin) {
-      setProfile(null); // Admin doesn't have a schedule profile
+    if (isManagement) {
+      setProfile(null); // Management doesn't have a schedule profile
       return;
     }
     setProfile(undefined);
@@ -106,14 +106,14 @@ export function Dashboard() {
       setProfile(activeProfile);
       if (activeProfile) { void loadRoutine(activeProfile.id); if (isConsultant(activeProfile.role)) void loadCommercial(activeProfile.id); }
     } catch { setProfile(null); }
-  }, [loadCommercial, loadRoutine, isAdmin, user?.name]);
+  }, [loadCommercial, loadRoutine, isManagement, user?.name]);
 
   useEffect(() => { void loadProfile(); }, [loadProfile]);
 
-  if (!isAdmin && profile === undefined) return <SurfaceCard className="p-8" aria-busy="true"><LoaderCircle className="animate-spin text-brandPrimary" /><p className="mt-3 text-sm text-textSecondary">Preparando seu painel...</p></SurfaceCard>;
-  if (!isAdmin && profile === null) return <EmptyState title="Perfil indisponível" description={`Não encontramos o perfil associado ao nome '${user?.name}'. Tente novamente antes de carregar dados personalizados.`} action={<button type="button" onClick={() => void loadProfile()} className="min-h-11 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white">Tentar novamente</button>} />;
+  if (!isManagement && profile === undefined) return <SurfaceCard className="p-8" aria-busy="true"><LoaderCircle className="animate-spin text-brandPrimary" /><p className="mt-3 text-sm text-textSecondary">Preparando seu painel...</p></SurfaceCard>;
+  if (!isManagement && profile === null) return <EmptyState title="Perfil indisponível" description={`Não encontramos o perfil associado ao nome '${user?.name}'. Tente novamente antes de carregar dados personalizados.`} action={<button type="button" onClick={() => void loadProfile()} className="min-h-11 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white">Tentar novamente</button>} />;
 
-  const sellingProfile = !isAdmin && profile ? isConsultant(profile.role) : false;
+  const sellingProfile = !isManagement && profile ? isConsultant(profile.role) : false;
   return <div className="space-y-5 pb-10 sm:space-y-6">
     <section className="rounded-[2rem] border border-border/70 bg-surface/90 p-5 shadow-[0_24px_70px_-45px_rgba(0,59,59,0.45)] md:p-7"><p className="text-xs font-semibold uppercase tracking-[0.25em] text-textMuted">{longDate.format(new Date())}</p><div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="font-display text-3xl font-semibold tracking-tight text-textPrimary sm:text-4xl">Olá, {firstName(user?.name ?? 'Usuário')}</h1><p className="mt-2 max-w-xl text-sm text-textSecondary">Aqui está a leitura essencial para conduzir seu dia.</p></div><Link to="/sales/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brandPrimary px-5 text-sm font-semibold text-white shadow-sm hover:bg-brandPrimary-hover"><Plus size={17} />Nova venda</Link></div></section>
 

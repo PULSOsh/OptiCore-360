@@ -279,8 +279,6 @@ export function createDashboardController(
           name: c.name,
           multiplier: c.multiplier,
           description: c.description ?? '',
-          targetCategory: c.targetCategory,
-          targetBrand: c.targetBrand,
         })),
       };
 

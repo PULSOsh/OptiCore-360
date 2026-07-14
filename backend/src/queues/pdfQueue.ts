@@ -5,7 +5,9 @@ const connection = new IORedis(process.env.REDIS_URL || 'redis://127.0.0.1:6379'
   maxRetriesPerRequest: null,
 });
 
-export const pdfQueue = new Queue('pdf-generation', { connection });
+export const pdfQueue = new Queue('pdf-generation', {
+  connection: connection as any
+});
 
 // Configuração do Worker
 export function startPdfWorker() {
@@ -16,7 +18,7 @@ export function startPdfWorker() {
     await new Promise(resolve => setTimeout(resolve, 3000));
     console.log(`[Worker] PDF ${job.id} concluído.`);
     return { success: true };
-  }, { connection });
+  }, { connection: connection as any });
 
   worker.on('completed', job => {
     console.log(`${job.id} finalizado`);

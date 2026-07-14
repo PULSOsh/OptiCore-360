@@ -122,14 +122,19 @@ export function Login() {
       </section>
 
       {/* Direita: Formulário de Login */}
-      <section className="relative flex w-full lg:w-[55%] items-center justify-center bg-surface px-6 py-12 lg:px-16 shadow-[-20px_0_40px_-10px_rgba(0,0,0,0.05)] z-20">
+      <section className="relative flex w-full lg:w-[55%] items-center justify-center overflow-hidden bg-gradient-to-br from-[#0a1a1a] via-[#003b3b] to-[#0a1a1a] lg:bg-none lg:bg-surface px-6 py-12 lg:px-16 shadow-[-20px_0_40px_-10px_rgba(0,0,0,0.05)] z-20">
         
-        {/* Mobile Header */}
-        <div className="absolute left-6 top-8 lg:hidden">
-          <img src="/logo.svg" alt="OptiCore 360" className="h-10 w-auto" />
+        {/* Efeitos WOW para Mobile (Escondidos no Desktop) */}
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjQiPgo8cmVjdCB3aWR0aD0iNCIgaGVpZ2h0PSI0IiBmaWxsPSIjZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDUiLz4KPC9zdmc+')] opacity-20 lg:hidden" />
+        <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-emerald-500/20 blur-[100px] animate-pulse-slow lg:hidden" />
+        <div className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-teal-600/20 blur-[100px] animate-pulse-slow lg:hidden" style={{ animationDelay: '2s' }} />
+
+        {/* Mobile Header com Logo Invertida no fundo escuro */}
+        <div className="absolute left-0 right-0 top-12 flex justify-center lg:hidden">
+          <img src="/logo.svg" alt="OptiCore 360" className="h-10 w-auto drop-shadow-xl" style={{ filter: 'brightness(0) invert(1)' }} />
         </div>
 
-        <div className="w-full max-w-[420px] animate-float-in">
+        <div className="w-full max-w-[420px] animate-float-in mt-16 lg:mt-0 relative z-10 rounded-3xl border border-white/10 lg:border-transparent bg-white/5 lg:bg-transparent p-6 sm:p-8 lg:p-0 backdrop-blur-xl lg:backdrop-blur-none shadow-2xl lg:shadow-none">
           
           {changeRequired ? (
             <div className="space-y-8">
@@ -162,19 +167,19 @@ export function Login() {
           ) : (
             <div className="space-y-8">
               <div>
-                <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-brandPrimary/10 px-3 py-1.5 text-xs font-semibold text-brandPrimary border border-brandPrimary/20">
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-brandPrimary/10 lg:bg-brandPrimary/10 px-3 py-1.5 text-xs font-semibold text-brandPrimary border border-brandPrimary/20">
                   <ShieldCheck size={14} /> Acesso Seguro
                 </div>
-                <h2 className="font-display text-3xl font-bold text-textPrimary">Bem-vindo de volta</h2>
-                <p className="mt-2 text-textSecondary">Insira suas credenciais corporativas para acessar.</p>
+                <h2 className="font-display text-3xl font-bold text-white lg:text-textPrimary">Bem-vindo de volta</h2>
+                <p className="mt-2 text-white/60 lg:text-textSecondary">Insira suas credenciais corporativas para acessar.</p>
               </div>
 
               <form className="space-y-5" onSubmit={submitLogin}>
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-textPrimary" htmlFor="email">E-mail corporativo</label>
+                  <label className="mb-2 block text-sm font-semibold text-white/90 lg:text-textPrimary" htmlFor="email">E-mail corporativo</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted"><Mail size={18} /></span>
-                    <input className="min-h-[52px] w-full rounded-2xl border border-border bg-surface-alt/50 py-2 pl-11 pr-4 text-textPrimary placeholder:text-textMuted outline-none transition-all focus:border-brandPrimary focus:bg-surface focus:ring-4 focus:ring-brandPrimary/10" id="email" autoComplete="email" inputMode="email" placeholder="seu.nome@otica.com" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 lg:text-textMuted"><Mail size={18} /></span>
+                    <input className="min-h-[52px] w-full rounded-2xl border border-white/20 lg:border-border bg-white/5 lg:bg-surface-alt/50 py-2 pl-11 pr-4 text-white lg:text-textPrimary placeholder:text-white/30 lg:placeholder:text-textMuted outline-none transition-all focus:border-brandPrimary focus:bg-white/10 lg:focus:bg-surface focus:ring-4 focus:ring-brandPrimary/10" id="email" autoComplete="email" inputMode="email" placeholder="seu.nome@otica.com" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
                   </div>
                 </div>
                 
@@ -210,11 +215,11 @@ interface PasswordFieldProps {
 function PasswordField({ autoComplete, id, label, icon, placeholder, onChange, onToggle, value, visible }: PasswordFieldProps) {
   return (
     <div>
-      <label className="mb-2 block text-sm font-semibold text-textPrimary" htmlFor={id}>{label}</label>
+      <label className="mb-2 block text-sm font-semibold text-white/90 lg:text-textPrimary" htmlFor={id}>{label}</label>
       <div className="relative">
-        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-textMuted">{icon}</span>
-        <input className="min-h-[52px] w-full rounded-2xl border border-border bg-surface-alt/50 py-2 pl-11 pr-12 text-textPrimary placeholder:text-textMuted outline-none transition-all focus:border-brandPrimary focus:bg-surface focus:ring-4 focus:ring-brandPrimary/10" id={id} autoComplete={autoComplete} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} required type={visible ? 'text' : 'password'} value={value} />
-        <button aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'} className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-textMuted hover:bg-surface hover:text-textPrimary hover:shadow-sm border border-transparent hover:border-border transition-all" onClick={onToggle} type="button">
+        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 lg:text-textMuted">{icon}</span>
+        <input className="min-h-[52px] w-full rounded-2xl border border-white/20 lg:border-border bg-white/5 lg:bg-surface-alt/50 py-2 pl-11 pr-12 text-white lg:text-textPrimary placeholder:text-white/30 lg:placeholder:text-textMuted outline-none transition-all focus:border-brandPrimary focus:bg-white/10 lg:focus:bg-surface focus:ring-4 focus:ring-brandPrimary/10" id={id} autoComplete={autoComplete} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} required type={visible ? 'text' : 'password'} value={value} />
+        <button aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'} className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-white/40 lg:text-textMuted hover:bg-white/10 lg:hover:bg-surface hover:text-white lg:hover:text-textPrimary lg:hover:shadow-sm border border-transparent lg:hover:border-border transition-all" onClick={onToggle} type="button">
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>

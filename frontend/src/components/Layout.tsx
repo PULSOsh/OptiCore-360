@@ -206,23 +206,20 @@ export function Layout() {
         <div className="border-t border-border/70 p-4"><SurfaceCard className="px-4 py-4"><ProfileMenu id="desktop-profile-menu" /></SurfaceCard></div>
       </aside>
 
-      <button
-        ref={mobileMenuTriggerRef}
-        type="button"
-        aria-controls="mobile-navigation"
-        aria-expanded={mobileNavOpen}
-        aria-label="Abrir menu lateral"
-        className="fixed left-4 top-4 z-30 grid h-11 w-11 place-items-center rounded-2xl border border-border/70 bg-surface text-textPrimary shadow-sm transition hover:border-brandPrimary/30 hover:text-brandPrimary focus:outline-none focus-visible:ring-2 focus-visible:ring-brandPrimary lg:hidden"
-        onClick={() => setMobileNavOpen(true)}
-      >
-        <Menu size={18} />
-      </button>
+      {/* Mobile Top Header */}
+      <div className="fixed top-0 left-0 right-0 z-30 flex h-16 items-center justify-center bg-surface/80 backdrop-blur-xl border-b border-border/70 lg:hidden">
+        <img src="/logo.svg" alt="OptiCore 360" className="h-8 w-auto object-contain" />
+      </div>
 
+      {/* Main Content Area */}
       <div className="relative z-10 flex h-dvh min-h-0 flex-col lg:pl-80" inert={mobileNavOpen} aria-hidden={mobileNavOpen || undefined}>
-        <main className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-24 pt-20 sm:px-4 md:px-6 md:pb-10 md:pt-10">
+        <main className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-28 pt-20 sm:px-4 md:px-6 md:pb-10 md:pt-10">
           <div className="mx-auto w-full max-w-7xl"><Outlet /></div>
         </main>
       </div>
+
+      {/* Bottom Tab Bar (Mobile) */}
+      <BottomTabBar pathname={location.pathname} onOpenMenu={() => setMobileNavOpen(true)} />
 
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -250,5 +247,49 @@ function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string
     items: section.items.filter(item => !item.roles || (user && item.roles.includes(user.role)))
   })).filter(section => section.items.length > 0);
 
-  return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{filteredSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary shadow-sm' : 'bg-surface-alt text-textMuted'}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted opacity-0 transition-opacity group-hover:opacity-100'} /></Link>; })}</div></div>)}</div></div>;
+  return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-20' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{filteredSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary shadow-sm' : 'bg-surface-alt text-textMuted'}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted opacity-0 transition-opacity group-hover:opacity-100'} /></Link>; })}</div></div>)}</div></div>;
+}
+
+function BottomTabBar({ pathname, onOpenMenu }: { pathname: string; onOpenMenu: () => void }) {
+  const { user } = useAuth();
+  
+  const hasOperationRole = user?.role === 'ADMIN' || user?.role === 'CONSULTANT';
+  
+  const tabs = [
+    { id: 'home', label: 'Início', icon: Home, path: '/' },
+    { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },
+  ];
+  
+  if (hasOperationRole) {
+    tabs.push({ id: 'os', label: 'OS', icon: Box, path: '/os' });
+  } else {
+    tabs.push({ id: 'performance', label: 'Painel', icon: Target, path: '/performance' });
+  }
+
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border/70 bg-surface/85 backdrop-blur-xl px-2 pb-[env(safe-area-inset-bottom)] pt-2 lg:hidden shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
+      {tabs.map((tab) => {
+        const active = isActivePath(pathname, tab.path);
+        const Icon = tab.icon;
+        return (
+          <Link key={tab.id} to={tab.path} className="flex min-w-[64px] flex-col items-center gap-1 p-2">
+            <span className={`grid h-8 w-16 place-items-center rounded-full transition-all ${active ? 'bg-brandPrimary-soft text-brandPrimary' : 'text-textMuted hover:text-textPrimary'}`}>
+              <Icon size={20} className={active ? 'fill-brandPrimary/20' : ''} />
+            </span>
+            <span className={`text-[10px] font-semibold ${active ? 'text-brandPrimary' : 'text-textMuted'}`}>
+              {tab.label}
+            </span>
+          </Link>
+        );
+      })}
+      
+      {/* Botão do Menu Completo */}
+      <button type="button" onClick={onOpenMenu} className="flex min-w-[64px] flex-col items-center gap-1 p-2">
+        <span className="grid h-8 w-16 place-items-center rounded-full text-textMuted transition-all hover:text-textPrimary">
+          <Menu size={20} />
+        </span>
+        <span className="text-[10px] font-semibold text-textMuted">Menu</span>
+      </button>
+    </div>
+  );
 }

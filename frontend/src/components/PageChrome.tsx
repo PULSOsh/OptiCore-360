@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 type PageHeaderProps = {
   eyebrow?: string;
@@ -17,7 +17,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div
-      className={`rounded-[2rem] border border-border/70 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(246,248,247,0.86))] p-5 shadow-[0_24px_70px_-42px_rgba(0,59,59,0.45)] backdrop-blur-xl md:p-7 ${className}`}
+      className={`rounded-[1.5rem] md:rounded-[2rem] border border-border/70 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(246,248,247,0.86))] p-4 shadow-[0_24px_70px_-42px_rgba(0,59,59,0.45)] backdrop-blur-xl md:p-7 ${className}`}
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
@@ -26,7 +26,7 @@ export function PageHeader({
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-textPrimary md:text-4xl">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-textPrimary md:text-4xl">
             {title}
           </h1>
           {description ? (
@@ -49,7 +49,7 @@ type SurfaceCardProps = {
 export function SurfaceCard({ children, className = '' }: SurfaceCardProps) {
   return (
     <section
-      className={`rounded-[2rem] border border-border/70 bg-surface/95 shadow-[0_24px_70px_-45px_rgba(0,0,0,0.45)] backdrop-blur-xl ${className}`}
+      className={`rounded-[1.5rem] md:rounded-[2rem] border border-border/70 bg-surface/95 shadow-[0_24px_70px_-45px_rgba(0,0,0,0.45)] backdrop-blur-xl ${className}`}
     >
       {children}
     </section>
@@ -81,13 +81,13 @@ export function MetricCard({
           : 'bg-surface-alt text-textPrimary';
 
   return (
-    <SurfaceCard className={`p-5 ${className}`}>
+    <SurfaceCard className={`p-4 md:p-5 ${className}`}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
         {label}
       </p>
       <div className="mt-3 flex items-start justify-between gap-4">
         <div>
-          <div className="font-display text-3xl font-semibold text-textPrimary md:text-[2.15rem]">
+          <div className="font-display text-2xl font-semibold text-textPrimary md:text-[2.15rem]">
             {value}
           </div>
           {detail ? (
@@ -117,7 +117,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={`rounded-[1.75rem] border border-dashed border-border/80 bg-background/70 px-6 py-10 text-center ${className}`}
+      className={`rounded-[1.5rem] md:rounded-[1.75rem] border border-dashed border-border/80 bg-background/70 px-4 md:px-6 py-8 md:py-10 text-center ${className}`}
     >
       <h3 className="font-display text-lg font-semibold text-textPrimary">{title}</h3>
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-textSecondary">

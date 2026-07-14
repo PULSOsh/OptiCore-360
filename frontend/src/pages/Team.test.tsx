@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { APPLICATION_ROLE, type AuthUser } from '../auth/authApi';
+import { type AuthUser } from '../auth/authApi';
 import { Team } from './Team';
 
 const mocks = vi.hoisted(() => ({
@@ -35,14 +35,15 @@ const member = {
   id: 'seller-1',
   name: 'Marina Vendas',
   profileId: 'profile-1',
-  role: APPLICATION_ROLE.CONSULTANT,
+  role: 'CONSULTANT',
+  permissions: ['SALES_CREATE', 'CUSTOMERS_READ'],
 };
 
 describe('Team', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    mocks.currentUser = { id: 'admin-1', mustChangePassword: false, name: 'Ana', role: APPLICATION_ROLE.ADMIN };
+    mocks.currentUser = { id: 'admin-1', mustChangePassword: false, name: 'Ana', role: 'ADMIN', permissions: ['ADMIN'] };
   });
 
   it('renders mobile member cards with translated role labels and administration controls', async () => {
@@ -79,7 +80,8 @@ describe('Team', () => {
       email: 'vendedor@opticore.test',
       discountLimitBasisPoints: 0,
       name: 'Marina Vendas',
-      role: APPLICATION_ROLE.CONSULTANT,
+      role: 'CONSULTANT',
+      permissions: ['SALES_CREATE'],
     }));
   });
 
@@ -101,7 +103,7 @@ describe('Team', () => {
   });
 
   it('shows a safe permission state without administrative controls', async () => {
-    mocks.currentUser = { id: 'seller-1', mustChangePassword: false, name: 'Marina', role: APPLICATION_ROLE.CONSULTANT };
+    mocks.currentUser = { id: 'seller-1', mustChangePassword: false, name: 'Marina', role: 'CONSULTANT', permissions: ['SALES_CREATE'] };
 
     render(<Team />);
 

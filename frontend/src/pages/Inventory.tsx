@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Package, Plus, Search, Loader2, X, AlertCircle } from 'lucide-react';
+import { Package, Plus, Search, Loader2, X, AlertCircle, FileText, CheckCircle2 } from 'lucide-react';
 import { PageHeader, SurfaceCard } from '../components/PageChrome';
-import { listInventory, createInventoryItem, type InventoryItem } from '../services/inventoryApi';
+import { listInventory, createInventoryItem, requestReport, checkReportStatus, type InventoryItem } from '../services/inventoryApi';
 
 export function Inventory() {
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -11,6 +11,10 @@ export function Inventory() {
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
+  
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [reportJobId, setReportJobId] = useState<string | null>(null);
+  const [reportSuccess, setReportSuccess] = useState(false);
 
   const [form, setForm] = useState({
     code: '', name: '', category: 'FRAME', brand: '', stock: '0', minStock: '0', price: '0'
@@ -19,6 +23,40 @@ export function Inventory() {
   useEffect(() => {
     listInventory().then(data => { setItems(data); setFiltered(data); }).catch(e => setError(e.message)).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!reportJobId) return;
+    const interval = setInterval(() => {
+      checkReportStatus(reportJobId).then(res => {
+        if (res.status === 'completed' && res.pdfBase64) {
+          clearInterval(interval);
+          setGeneratingReport(false);
+          setReportJobId(null);
+          setReportSuccess(true);
+          setTimeout(() => setReportSuccess(false), 4000);
+          
+          // Trigger download
+          const link = document.createElement('a');
+          link.href = `data:application/pdf;base64,${res.pdfBase64}`;
+          link.download = `estoque_${new Date().toISOString().substring(0, 10)}.pdf`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } else if (res.status === 'failed') {
+          clearInterval(interval);
+          setGeneratingReport(false);
+          setReportJobId(null);
+          alert('Erro ao gerar relatório de estoque.');
+        }
+      }).catch(err => {
+        clearInterval(interval);
+        setGeneratingReport(false);
+        setReportJobId(null);
+        console.error(err);
+      });
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [reportJobId]);
 
   useEffect(() => {
     if (!search.trim()) { setFiltered(items); return; }
@@ -51,15 +89,33 @@ export function Inventory() {
     }
   }
 
+  async function handleGenerateReport() {
+    if (generatingReport) return;
+    setGeneratingReport(true);
+    try {
+      const res = await requestReport();
+      setReportJobId(res.jobId);
+    } catch (err) {
+      setGeneratingReport(false);
+      alert('Erro ao solicitar relatório.');
+    }
+  }
+
   const categoryLabels: Record<string, string> = { FRAME: 'Armação', LENS: 'Lente', SUNGLASSES: 'Solar', CONTACT_LENS: 'Lente de Contato', ACCESSORY: 'Acessório', SERVICE: 'Serviço' };
 
   return (
     <div className="space-y-6 pb-24">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <PageHeader eyebrow="Operacional" title="Estoque" description="Gerencie produtos e controle de peças." />
-        <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-brandPrimary px-5 py-2.5 text-sm font-semibold text-white hover:bg-brandPrimary-hover transition">
-          <Plus size={18} /> Novo Produto
-        </button>
+        <div className="flex items-center gap-3">
+          {reportSuccess && <span className="text-sm font-semibold text-success flex items-center gap-1"><CheckCircle2 size={16}/> Relatório pronto!</span>}
+          <button onClick={handleGenerateReport} disabled={generatingReport} className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-textSecondary hover:bg-surface-alt transition disabled:opacity-50">
+            {generatingReport ? <Loader2 size={18} className="animate-spin text-brandPrimary" /> : <FileText size={18} />} {generatingReport ? 'Processando...' : 'Gerar Relatório'}
+          </button>
+          <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-brandPrimary px-5 py-2.5 text-sm font-semibold text-white hover:bg-brandPrimary-hover transition">
+            <Plus size={18} /> Novo Produto
+          </button>
+        </div>
       </div>
 
       {showAdd && (
@@ -67,19 +123,29 @@ export function Inventory() {
           <SurfaceCard className="w-full max-w-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button onClick={() => setShowAdd(false)} className="absolute right-4 top-4 text-textMuted hover:text-textPrimary"><X size={20} /></button>
             <h2 className="text-xl font-display font-semibold mb-6 text-textPrimary">Cadastrar Produto</h2>
-            <form onSubmit={handleSubmit} className="grid gap-5 sm:grid-cols-2">
-              <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Código / Barras</label><input required value={form.code} onChange={e => setForm({...form, code: e.target.value})} className={fieldClass} placeholder="Ex: 102938"/></div>
-              <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Nome</label><input required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className={fieldClass} placeholder="Ex: Ray-Ban Aviator"/></div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Categoria</label>
-                <select value={form.category} onChange={e => setForm({...form, category: e.target.value})} className={fieldClass}>
-                  {Object.entries(categoryLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              
+              <div className="rounded-2xl border border-border bg-surface-alt/50 p-5 space-y-4">
+                <h3 className="text-sm font-display font-semibold text-textPrimary border-b border-border/50 pb-2 mb-4">Informações Básicas</h3>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="sm:col-span-2"><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Nome do Produto</label><input required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className={fieldClass} placeholder="Ex: Ray-Ban Aviator Clássico"/></div>
+                  <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Código / Barras</label><input required value={form.code} onChange={e => setForm({...form, code: e.target.value})} className={fieldClass} placeholder="Ex: 102938"/></div>
+                  <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Marca (Opcional)</label><input value={form.brand} onChange={e => setForm({...form, brand: e.target.value})} className={fieldClass} placeholder="Ex: Ray-Ban"/></div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Categoria</label>
+                    <select value={form.category} onChange={e => setForm({...form, category: e.target.value})} className={fieldClass}>
+                      {Object.entries(categoryLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                  </div>
+                </div>
               </div>
-              <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Marca</label><input value={form.brand} onChange={e => setForm({...form, brand: e.target.value})} className={fieldClass} placeholder="Ex: Ray-Ban"/></div>
-              <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Estoque Atual</label><input required type="number" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} className={fieldClass} /></div>
-              <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Estoque Mínimo</label><input required type="number" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})} className={fieldClass} /></div>
-              <div className="sm:col-span-2"><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Preço de Venda (R$)</label><input required value={form.price} onChange={e => setForm({...form, price: e.target.value})} className={fieldClass} placeholder="0,00"/></div>
+
+              <div className="grid gap-5 sm:grid-cols-3 rounded-2xl border border-border bg-surface-alt/50 p-5">
+                <div className="sm:col-span-3"><h3 className="text-sm font-display font-semibold text-textPrimary border-b border-border/50 pb-2">Controle e Precificação</h3></div>
+                <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Estoque Atual</label><input required type="number" min="0" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})} className={fieldClass} /></div>
+                <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Estoque Mínimo</label><input required type="number" min="0" value={form.minStock} onChange={e => setForm({...form, minStock: e.target.value})} className={fieldClass} /></div>
+                <div><label className="block text-xs font-semibold uppercase tracking-wider text-textMuted">Preço de Venda (R$)</label><input required value={form.price} onChange={e => setForm({...form, price: e.target.value})} className={fieldClass} placeholder="0,00"/></div>
+              </div>
               
               <div className="sm:col-span-2 mt-4 flex justify-end gap-3 pt-4 border-t border-border">
                 <button type="button" onClick={() => setShowAdd(false)} className="px-5 py-2.5 rounded-xl border border-border text-sm font-semibold text-textSecondary hover:bg-surface-alt transition">Cancelar</button>

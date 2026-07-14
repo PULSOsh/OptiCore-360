@@ -27,3 +27,15 @@ export async function createInventoryItem(data: Omit<InventoryItem, 'id'>): Prom
   if (!res.ok) throw new Error('Falha ao criar item');
   return res.json();
 }
+
+export async function requestReport(): Promise<{ jobId: string }> {
+  const res = await apiFetch(apiPath('/api/inventory/report'), { method: 'POST' });
+  if (!res.ok) throw new Error('Falha ao solicitar relatório');
+  return res.json();
+}
+
+export async function checkReportStatus(jobId: string): Promise<{ status: string; pdfBase64?: string }> {
+  const res = await apiFetch(apiPath(`/api/inventory/report/${encodeURIComponent(jobId)}`));
+  if (!res.ok) throw new Error('Falha ao verificar status do relatório');
+  return res.json();
+}

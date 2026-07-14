@@ -23,14 +23,14 @@ import type { LucideIcon } from 'lucide-react';
 
 import { SurfaceCard } from './PageChrome';
 import { useAuth } from '../auth/AuthProvider';
-import { ROLE_LABEL, type ApplicationRole } from '../auth/authApi';
+
 
 type NavItem = {
   id: string;
   label: string;
   icon: LucideIcon;
   path: string;
-  roles?: ApplicationRole[];
+  permissions?: string[];
 };
 
 type NavSection = {
@@ -42,28 +42,28 @@ const navSections: NavSection[] = [
   {
     label: 'Visão geral',
     items: [
-      { id: 'dashboard', label: 'Painel principal', icon: Home, path: '/' },
-      { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },
+      { id: 'dashboard', label: 'Painel principal', icon: Home, path: '/', permissions: ['DASHBOARD_READ'] },
+      { id: 'crm', label: 'Clientes', icon: Users, path: '/crm', permissions: ['CUSTOMERS_READ', 'CUSTOMERS_WRITE'] },
     ],
   },
   {
     label: 'Operação',
     items: [
-      { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales', roles: ['ADMIN', 'CONSULTANT'] },
-      { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar' },
-      { id: 'os', label: 'OS', icon: Box, path: '/os', roles: ['ADMIN', 'CONSULTANT'] },
-      { id: 'inventory', label: 'Estoque', icon: Package, path: '/inventory', roles: ['ADMIN', 'CONSULTANT'] },
+      { id: 'sales', label: 'Vendas', icon: Activity, path: '/sales', permissions: ['SALES_CREATE', 'SALES_FINANCE'] },
+      { id: 'calendar', label: 'Agenda', icon: Calendar, path: '/calendar', permissions: ['SCHEDULE_READ'] },
+      { id: 'os', label: 'OS', icon: Box, path: '/os', permissions: ['OS_READ', 'OS_WRITE'] },
+      { id: 'inventory', label: 'Estoque', icon: Package, path: '/inventory', permissions: ['INVENTORY_READ', 'INVENTORY_WRITE'] },
     ],
   },
   {
     label: 'Inteligência',
     items: [
-      { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry', roles: ['ADMIN', 'CONSULTANT'] },
-      { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog', roles: ['ADMIN', 'CONSULTANT'] },
-      { id: 'campaigns', label: 'Campanhas', icon: Megaphone, path: '/campaigns', roles: ['ADMIN', 'MARKETING'] },
-      { id: 'professionals', label: 'Médicos e Receitadores', icon: Stethoscope, path: '/professionals', roles: ['ADMIN', 'CONSULTANT'] },
-      { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' },
-      { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team', roles: ['ADMIN'] },
+      { id: 'pupilometry', label: 'Pupilometria', icon: Eye, path: '/pupilometry', permissions: ['OS_WRITE', 'SALES_CREATE'] },
+      { id: 'catalog', label: 'Catálogo', icon: Box, path: '/catalog', permissions: ['SETTINGS_WRITE', 'SALES_CREATE'] },
+      { id: 'campaigns', label: 'Campanhas', icon: Megaphone, path: '/campaigns', permissions: ['SETTINGS_WRITE'] },
+      { id: 'professionals', label: 'Médicos e Receitadores', icon: Stethoscope, path: '/professionals', permissions: ['CUSTOMERS_READ', 'SALES_CREATE'] },
+      { id: 'performance', label: 'Meu desempenho', icon: Target, path: '/performance' }, // Todos podem ver o próprio
+      { id: 'team', label: 'Equipe e acesso', icon: BriefcaseBusiness, path: '/team', permissions: ['TEAM_READ', 'TEAM_WRITE'] },
     ],
   },
 ];
@@ -122,7 +122,7 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-textPrimary">{user?.name ?? 'Minha conta'}</span>
-          <span className="block text-xs text-textSecondary">{user === null ? 'Sessão ativa' : ROLE_LABEL[user.role]}</span>
+          <span className="block text-xs text-textSecondary">{user === null ? 'Sessão ativa' : user.role}</span>
         </span>
         <ChevronRight size={16} className={open ? 'rotate-90 text-brandPrimary transition-transform' : 'text-textMuted transition-transform'} />
       </button>
@@ -134,7 +134,7 @@ function ProfileMenu({ id, onNavigate }: { id: string; onNavigate?: () => void }
           <Link to="/performance" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
             <Target size={16} /> Meu desempenho
           </Link>
-          {user?.role === 'ADMIN' && (
+          {user?.permissions?.includes('SETTINGS_WRITE') && (
             <Link to="/settings" role="menuitem" onClick={closeAfterNavigation} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-textSecondary hover:bg-surface-alt hover:text-textPrimary">
               <Settings size={16} /> Configurações
             </Link>
@@ -244,7 +244,7 @@ function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string
   
   const filteredSections = navSections.map(section => ({
     ...section,
-    items: section.items.filter(item => !item.roles || (user && item.roles.includes(user.role)))
+    items: section.items.filter(item => !item.permissions || (user && (user.permissions.includes('ADMIN') || item.permissions.some(p => user.permissions.includes(p)))))
   })).filter(section => section.items.length > 0);
 
   return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-20' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{filteredSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary shadow-sm' : 'bg-surface-alt text-textMuted'}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted opacity-0 transition-opacity group-hover:opacity-100'} /></Link>; })}</div></div>)}</div></div>;
@@ -253,7 +253,7 @@ function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string
 function BottomTabBar({ pathname, onOpenMenu }: { pathname: string; onOpenMenu: () => void }) {
   const { user } = useAuth();
   
-  const hasOperationRole = user?.role === 'ADMIN' || user?.role === 'CONSULTANT';
+  const hasOperationRole = user?.permissions?.includes('ADMIN') || user?.permissions?.includes('OS_READ') || user?.permissions?.includes('SALES_CREATE');
   
   const tabsLeft = [
     { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },

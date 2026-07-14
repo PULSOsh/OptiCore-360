@@ -1,31 +1,16 @@
 import { apiPath } from '../services/apiBase';
 
-export const APPLICATION_ROLE = {
-  ADMIN: 'ADMIN',
-  CONSULTANT: 'CONSULTANT',
-  MARKETING: 'MARKETING',
-} as const;
-
-export type ApplicationRole = (typeof APPLICATION_ROLE)[keyof typeof APPLICATION_ROLE];
-
-export const ROLE_LABEL: Record<ApplicationRole, string> = {
-  [APPLICATION_ROLE.ADMIN]: 'Administrador',
-  [APPLICATION_ROLE.CONSULTANT]: 'Vendedor',
-  [APPLICATION_ROLE.MARKETING]: 'Marketing',
-};
 
 export interface AuthUser {
   id: string;
   mustChangePassword: boolean;
   name: string;
-  role: ApplicationRole;
+  role: string;
+  permissions: string[];
 }
 
 let csrfToken: string | null = null;
 
-function isApplicationRole(value: unknown): value is ApplicationRole {
-  return typeof value === 'string' && Object.values(APPLICATION_ROLE).includes(value as ApplicationRole);
-}
 
 function isAuthUser(value: unknown): value is AuthUser {
   if (typeof value !== 'object' || value === null) return false;
@@ -33,7 +18,8 @@ function isAuthUser(value: unknown): value is AuthUser {
   return typeof candidate.id === 'string'
     && typeof candidate.name === 'string'
     && typeof candidate.mustChangePassword === 'boolean'
-    && isApplicationRole(candidate.role);
+    && typeof candidate.role === 'string'
+    && Array.isArray(candidate.permissions);
 }
 
 async function readPayload(response: Response): Promise<unknown> {

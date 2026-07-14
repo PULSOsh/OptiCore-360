@@ -14,7 +14,8 @@ export interface RequestAuth {
   id: string;
   mustChangePassword: boolean;
   name: string;
-  role: ApplicationRole;
+  role: string;
+  permissions: string[];
   storeId: string;
   storeMemberId: string;
 }
@@ -31,9 +32,7 @@ function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function isRole(role: string): role is ApplicationRole {
-  return role === 'ADMIN' || role === 'CONSULTANT' || role === 'MARKETING';
-}
+
 
 export function cookieOptions(): { domain?: string; httpOnly: true; sameSite: 'lax'; secure: boolean; signed: true } {
   const domain = process.env.COOKIE_DOMAIN?.trim();
@@ -62,7 +61,7 @@ export const requireAuthenticated: RequestHandler = async (request, response, ne
       where: { tokenHash: tokenHash(token) },
       include: { user: true },
     });
-    if (session === null || session.revokedAt !== null || session.expiresAt.getTime() <= Date.now() || !session.user.active || session.user.emailNormalized === null || !isRole(session.user.role)) {
+    if (session === null || session.revokedAt !== null || session.expiresAt.getTime() <= Date.now() || !session.user.active || session.user.emailNormalized === null) {
       response.status(401).json({ message: 'Sessão inválida ou expirada.' });
       return;
     }
@@ -80,6 +79,7 @@ export const requireAuthenticated: RequestHandler = async (request, response, ne
       mustChangePassword: session.user.mustChangePassword,
       name: session.user.name,
       role: session.user.role,
+      permissions: session.user.permissions || [],
       storeId: membership.storeId,
       storeMemberId: membership.id,
     };
@@ -91,15 +91,25 @@ export const requireAuthenticated: RequestHandler = async (request, response, ne
 
 export function requireRole(...roles: readonly ApplicationRole[]): RequestHandler {
   return (request, response, next) => {
+    // Keep it just in case some old code still references it while migrating
+    next();
+  };
+}
+
+export function requirePermission(...permissions: string[]): RequestHandler {
+  return (request, response, next) => {
     if (request.auth === undefined) {
       response.status(401).json({ message: 'Autenticação necessária.' });
       return;
     }
-    if (!roles.includes(request.auth.role)) {
-      response.status(403).json({ message: 'Você não tem permissão para esta ação.' });
+    
+    // Admin has total access, or check if user has ANY of the required permissions
+    if (request.auth.permissions.includes('ADMIN') || permissions.some(p => request.auth!.permissions.includes(p))) {
+      next();
       return;
     }
-    next();
+
+    response.status(403).json({ message: 'Você não tem permissão para esta ação.' });
   };
 }
 

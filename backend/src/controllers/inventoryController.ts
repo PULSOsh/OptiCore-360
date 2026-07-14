@@ -40,3 +40,44 @@ export const lookupBarcode = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Erro ao buscar código de barras' });
   }
 };
+
+export const requestInventoryReport = async (req: Request, res: Response) => {
+  try {
+    const { pdfQueue } = await import('../queues/pdfQueue');
+    const storeId = req.auth!.storeId;
+    
+    // Add job to BullMQ
+    const job = await pdfQueue.add('inventory-report', { storeId });
+    res.status(202).json({ jobId: job.id });
+  } catch (error) {
+    console.error('Erro ao agendar relatório:', error);
+    res.status(500).json({ error: 'Erro ao agendar relatório de estoque' });
+  }
+};
+
+export const checkInventoryReportStatus = async (req: Request, res: Response) => {
+  try {
+    const { jobId } = req.params;
+    const { pdfQueue } = await import('../queues/pdfQueue');
+    
+    const job = await pdfQueue.getJob(jobId);
+    if (!job) {
+      res.status(404).json({ message: 'Relatório não encontrado.' });
+      return;
+    }
+
+    const isCompleted = await job.isCompleted();
+    const isFailed = await job.isFailed();
+
+    if (isCompleted) {
+      res.json({ status: 'completed', pdfBase64: job.returnvalue?.pdfBase64 });
+    } else if (isFailed) {
+      res.json({ status: 'failed', error: job.failedReason });
+    } else {
+      res.json({ status: 'pending' });
+    }
+  } catch (error) {
+    console.error('Erro ao checar status do relatório:', error);
+    res.status(500).json({ error: 'Erro ao checar status do relatório' });
+  }
+};

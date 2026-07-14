@@ -299,6 +299,7 @@ model SystemUser {
   id           String        @id @default(uuid())
   name         String
   role         String        @default("CONSULTANT")
+  permissions  String[]      @default([])
   profileId    String?
   emailNormalized String?    @unique
   passwordHash    String?

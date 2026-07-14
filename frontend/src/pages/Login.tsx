@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { AUTH_STATUS, useAuth } from '../auth/AuthProvider';
-import { ROLE_LABEL } from '../auth/authApi';
+
 
 const MINIMUM_PASSWORD_MESSAGE = 'Use ao menos 12 caracteres, incluindo maiúscula, minúscula, número e símbolo.';
 
@@ -146,7 +146,7 @@ export function Login() {
                 <p className="mt-2 text-textSecondary">
                   {user === null ? 'Sua conta exige uma atualização de segurança.' : `Olá, ${user.name}. Substitua sua senha temporária.`}
                 </p>
-                {user !== null ? <p className="mt-4 inline-block rounded-lg bg-surface-alt px-3 py-1 text-xs font-semibold text-textMuted border border-border">Perfil: {ROLE_LABEL[user.role]}</p> : null}
+                {user !== null ? <p className="mt-4 inline-block rounded-lg bg-surface-alt px-3 py-1 text-xs font-semibold text-textMuted border border-border">Perfil: {user.role || 'Sem função'}</p> : null}
               </div>
 
               <form className="space-y-6" onSubmit={submitPasswordChange}>

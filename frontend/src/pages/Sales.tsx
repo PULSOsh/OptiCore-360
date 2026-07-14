@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Trash2,
   WalletCards,
+  Receipt as ReceiptIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -107,7 +108,10 @@ function SaleCard({
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => onDelete(sale.id)} aria-label="Excluir venda" className="grid h-9 w-9 place-items-center rounded-full text-danger transition hover:bg-danger/10"><Trash2 size={15} /></button>
           {sale.status !== SALE_STATUS.QUOTE && sale.status !== SALE_STATUS.CANCELLED && (
-            <ReportButton referenceId={sale.id} className="h-9 w-9" />
+            <>
+              <Link to={`/sales/${sale.id}/receipt`} target="_blank" className="grid h-9 w-9 place-items-center rounded-full text-brandPrimary transition hover:bg-brandPrimary/10" title="Ver Comprovante"><ReceiptIcon size={15} /></Link>
+              <ReportButton referenceId={sale.id} className="h-9 w-9" />
+            </>
           )}
         </div>
         <span className="text-xs font-semibold text-textSecondary">
@@ -440,7 +444,10 @@ export function Sales() {
                 ) : (
                   <div className="flex items-center justify-end gap-2">
                     {sale.status !== SALE_STATUS.CANCELLED && (
-                      <ReportButton referenceId={sale.id} className="h-8 w-8 rounded bg-brandPrimary/5" />
+                      <>
+                        <Link to={`/sales/${sale.id}/receipt`} target="_blank" className="flex h-8 w-8 items-center justify-center rounded bg-brandPrimary/5 text-brandPrimary" title="Ver Comprovante"><ReceiptIcon size={15} /></Link>
+                        <ReportButton referenceId={sale.id} className="h-8 w-8 rounded bg-brandPrimary/5" />
+                      </>
                     )}
                     <span className="rounded-full bg-surface-alt px-3 py-2 text-center text-xs font-semibold">
                       {dateLabel(sale.expectedDelivery)}

@@ -1,6 +1,6 @@
 import { KeyRound, Mail, Shield, UserRound } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
-import { ROLE_LABEL } from '../auth/authApi';
+
 import { PageHeader, SurfaceCard } from '../components/PageChrome';
 
 export function Profile() {
@@ -32,7 +32,7 @@ export function Profile() {
               <h2 className="font-display text-2xl font-semibold text-textPrimary">{user.name}</h2>
               <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-3 py-1 text-xs font-semibold text-textSecondary">
                 <Shield size={14} className="text-brandPrimary" />
-                {ROLE_LABEL[user.role]}
+                {user.role || 'Sem função'}
               </span>
             </div>
           </div>

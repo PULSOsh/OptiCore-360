@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth } from './auth/RequireAuth';
-import { RequireRole } from './auth/RequireRole';
+import { RequirePermission } from './auth/RequirePermission';
 import { Layout } from './components/Layout';
 import { CustomerDossier } from './customer/CustomerDossier';
 import { CustomerRegistrationPage } from './customer/CustomerRegistrationPage';
@@ -19,6 +19,7 @@ import { NewLens } from './pages/NewLens';
 import { Pupilometry } from './pages/Pupilometry';
 import { Sales } from './pages/Sales';
 import { SaleComposerPage } from './sales/SaleComposerPage';
+import { SaleReceipt } from './sales/SaleReceipt';
 import { Settings } from './pages/Settings';
 import { Team } from './pages/Team';
 import { TeamMemberRegistrationPage } from './pages/TeamMemberRegistrationPage';
@@ -36,28 +37,29 @@ function App() {
         <Route element={<RequireAuth />}>
         <Route path="/" element={<Layout />}>
           <Route index element={<Dashboard />} />
-          <Route path="crm" element={<CRM />} />
-          <Route path="crm/new" element={<CustomerRegistrationPage />} />
-          <Route path="crm/:customerId/edit" element={<CustomerRegistrationPage />} />
-          <Route path="crm/:customerId" element={<CustomerDossier />} />
-          <Route path="sales" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Sales /></RequireRole>} />
-          <Route path="sales/new" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><SaleComposerPage /></RequireRole>} />
-          <Route path="sales/:saleId/edit" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><SaleComposerPage /></RequireRole>} />
-          <Route path="calendar" element={<Calendar />} />
-          <Route path="os" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><OSValidator /></RequireRole>} />
-          <Route path="os/new" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><NewRepairOrder /></RequireRole>} />
-          <Route path="inventory" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Inventory /></RequireRole>} />
-          <Route path="professionals" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><Professionals /></RequireRole>} />
-          <Route path="professionals/new" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><ProfessionalRegistrationPage /></RequireRole>} />
-          <Route path="professionals/:id/edit" element={<RequireRole roles={['ADMIN', 'CONSULTANT']}><ProfessionalRegistrationPage /></RequireRole>} />
-          <Route path="catalog" element={<Catalog />} />
-          <Route path="catalog/new" element={<NewLens />} />
-          <Route path="pupilometry" element={<Pupilometry />} />
-          <Route path="settings" element={<RequireRole roles={['ADMIN']}><Settings /></RequireRole>} />
-          <Route path="team" element={<RequireRole roles={['ADMIN']}><Team /></RequireRole>} />
-          <Route path="team/new" element={<RequireRole roles={['ADMIN']}><TeamMemberRegistrationPage /></RequireRole>} />
-          <Route path="team/:memberId/edit" element={<RequireRole roles={['ADMIN']}><TeamMemberRegistrationPage /></RequireRole>} />
-          <Route path="campaigns" element={<RequireRole roles={['ADMIN', 'MARKETING']}><Campaigns /></RequireRole>} />
+          <Route path="crm" element={<RequirePermission permissions={['CUSTOMERS_READ']}><CRM /></RequirePermission>} />
+          <Route path="crm/new" element={<RequirePermission permissions={['CUSTOMERS_WRITE']}><CustomerRegistrationPage /></RequirePermission>} />
+          <Route path="crm/:customerId/edit" element={<RequirePermission permissions={['CUSTOMERS_WRITE']}><CustomerRegistrationPage /></RequirePermission>} />
+          <Route path="crm/:customerId" element={<RequirePermission permissions={['CUSTOMERS_READ']}><CustomerDossier /></RequirePermission>} />
+          <Route path="sales" element={<RequirePermission permissions={['SALES_CREATE']}><Sales /></RequirePermission>} />
+          <Route path="sales/new" element={<RequirePermission permissions={['SALES_CREATE']}><SaleComposerPage /></RequirePermission>} />
+          <Route path="sales/:saleId/edit" element={<RequirePermission permissions={['SALES_CREATE']}><SaleComposerPage /></RequirePermission>} />
+          <Route path="sales/:saleId/receipt" element={<RequirePermission permissions={['SALES_CREATE']}><SaleReceipt /></RequirePermission>} />
+          <Route path="calendar" element={<RequirePermission permissions={['SCHEDULE_READ']}><Calendar /></RequirePermission>} />
+          <Route path="os" element={<RequirePermission permissions={['OS_READ']}><OSValidator /></RequirePermission>} />
+          <Route path="os/new" element={<RequirePermission permissions={['OS_WRITE']}><NewRepairOrder /></RequirePermission>} />
+          <Route path="inventory" element={<RequirePermission permissions={['INVENTORY_READ']}><Inventory /></RequirePermission>} />
+          <Route path="professionals" element={<RequirePermission permissions={['CUSTOMERS_READ', 'SALES_CREATE']}><Professionals /></RequirePermission>} />
+          <Route path="professionals/new" element={<RequirePermission permissions={['CUSTOMERS_WRITE', 'SALES_CREATE']}><ProfessionalRegistrationPage /></RequirePermission>} />
+          <Route path="professionals/:id/edit" element={<RequirePermission permissions={['CUSTOMERS_WRITE', 'SALES_CREATE']}><ProfessionalRegistrationPage /></RequirePermission>} />
+          <Route path="catalog" element={<RequirePermission permissions={['SETTINGS_WRITE', 'SALES_CREATE']}><Catalog /></RequirePermission>} />
+          <Route path="catalog/new" element={<RequirePermission permissions={['SETTINGS_WRITE']}><NewLens /></RequirePermission>} />
+          <Route path="pupilometry" element={<RequirePermission permissions={['OS_WRITE', 'SALES_CREATE']}><Pupilometry /></RequirePermission>} />
+          <Route path="settings" element={<RequirePermission permissions={['SETTINGS_WRITE']}><Settings /></RequirePermission>} />
+          <Route path="team" element={<RequirePermission permissions={['TEAM_READ']}><Team /></RequirePermission>} />
+          <Route path="team/new" element={<RequirePermission permissions={['TEAM_WRITE']}><TeamMemberRegistrationPage /></RequirePermission>} />
+          <Route path="team/:memberId/edit" element={<RequirePermission permissions={['TEAM_WRITE']}><TeamMemberRegistrationPage /></RequirePermission>} />
+          <Route path="campaigns" element={<RequirePermission permissions={['SETTINGS_WRITE']}><Campaigns /></RequirePermission>} />
           <Route path="performance" element={<MyPerformance />} />
           <Route path="profile" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />

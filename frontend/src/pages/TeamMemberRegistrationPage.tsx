@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ArrowLeft, LoaderCircle, ShieldAlert, Eye, EyeOff, Copy } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import { APPLICATION_ROLE, ROLE_LABEL, type ApplicationRole } from '../auth/authApi';
+
 import { useAuth } from '../auth/AuthProvider';
 import { PageHeader, SurfaceCard } from '../components/PageChrome';
 import { createMember, getMember, listProfiles, updateMember, type AccessProfile, type TeamMemberInput } from '../services/teamApi';
@@ -14,7 +14,8 @@ const EMPTY_FORM: TeamMemberInput = {
   email: '',
   name: '',
   profileId: null,
-  role: APPLICATION_ROLE.CONSULTANT,
+  role: '',
+  permissions: [],
 };
 
 const FIELD = 'mt-2 min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-textPrimary outline-none focus:border-brandPrimary focus:ring-2 focus:ring-brandPrimary/20';
@@ -23,15 +24,13 @@ function percentage(value: number): string {
   return (value / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 }
 
-function roleDiscountCeiling(role: ApplicationRole): number {
-  return role === APPLICATION_ROLE.ADMIN ? 10_000 : role === APPLICATION_ROLE.CONSULTANT ? 1_000 : 0;
-}
+
 
 export function TeamMemberRegistrationPage() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isAdmin = user?.role === APPLICATION_ROLE.ADMIN;
+  const isAdmin = user?.permissions?.includes('ADMIN') || user?.permissions?.includes('TEAM_WRITE');
 
   const isEditing = Boolean(memberId);
 
@@ -62,6 +61,7 @@ export function TeamMemberRegistrationPage() {
             name: member.name,
             profileId: member.profileId,
             role: member.role,
+            permissions: member.permissions || [],
           });
         }
       } catch (cause) {
@@ -89,7 +89,16 @@ export function TeamMemberRegistrationPage() {
   };
 
   const selectedProfile = profiles.find((profile) => profile.id === form.profileId);
-  const ceiling = Math.min(roleDiscountCeiling(form.role), selectedProfile?.discountLimitBasisPoints ?? 10_000);
+  const ceiling = Math.min(10_000, selectedProfile?.discountLimitBasisPoints ?? 10_000);
+
+  const togglePermission = (permission: string) => {
+    setForm(current => {
+      const perms = new Set(current.permissions);
+      if (perms.has(permission)) perms.delete(permission);
+      else perms.add(permission);
+      return { ...current, permissions: Array.from(perms) };
+    });
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -153,9 +162,14 @@ export function TeamMemberRegistrationPage() {
                   <input aria-label="Nome" className={FIELD} required value={form.name} onChange={(event) => change('name', event.target.value)} />
                 </label>
                 
-                <label className="sm:col-span-2">
+                <label className="sm:col-span-1">
                   <span className="text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">E-mail de acesso</span>
                   <input aria-label="E-mail" className={FIELD} required type="email" value={form.email} onChange={(event) => change('email', event.target.value)} />
+                </label>
+
+                <label className="sm:col-span-1">
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">Função / Cargo</span>
+                  <input aria-label="Função" className={FIELD} required placeholder="Ex: Vendedor, Gerente, Recepção..." value={form.role} onChange={(event) => change('role', event.target.value)} />
                 </label>
               </div>
 
@@ -191,22 +205,55 @@ export function TeamMemberRegistrationPage() {
 
               <div className="my-2 h-px bg-border/50" />
 
+              <div className="my-6">
+                <span className="mb-4 block text-sm font-display font-semibold text-textPrimary">Acesso e Permissões do Sistema</span>
+                
+                <div className="mb-4 flex items-center justify-between rounded-xl border border-brandPrimary/20 bg-brandPrimary-soft p-4">
+                  <div>
+                    <h4 className="font-semibold text-textPrimary">Administrador Geral</h4>
+                    <p className="text-xs text-textSecondary">Possui acesso total e irrestrito ao sistema.</p>
+                  </div>
+                  <label className="relative inline-flex cursor-pointer items-center">
+                    <input type="checkbox" className="peer sr-only" checked={form.permissions.includes('ADMIN')} onChange={() => togglePermission('ADMIN')} />
+                    <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-brandPrimary peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brandPrimary/20"></div>
+                  </label>
+                </div>
+
+                {!form.permissions.includes('ADMIN') && (
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-bold text-textPrimary border-b border-border pb-2">Clientes (CRM)</h4>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('CUSTOMERS_READ')} onChange={() => togglePermission('CUSTOMERS_READ')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Ver e Pesquisar Clientes</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('CUSTOMERS_WRITE')} onChange={() => togglePermission('CUSTOMERS_WRITE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Cadastrar/Editar Clientes</span></label>
+                      
+                      <h4 className="text-sm font-bold text-textPrimary border-b border-border pb-2 mt-4">Vendas e Caixa</h4>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('SALES_CREATE')} onChange={() => togglePermission('SALES_CREATE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Criar Vendas e Orçamentos</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('SALES_FINANCE')} onChange={() => togglePermission('SALES_FINANCE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Gerenciar Caixa (Estornos, Descontos Avançados)</span></label>
+                    </div>
+
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-bold text-textPrimary border-b border-border pb-2">Agenda e O.S.</h4>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('SCHEDULE_READ')} onChange={() => togglePermission('SCHEDULE_READ')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Ver Agenda</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('OS_READ')} onChange={() => togglePermission('OS_READ')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Ver Ordens de Serviço</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('OS_WRITE')} onChange={() => togglePermission('OS_WRITE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Criar/Editar Ordens de Serviço</span></label>
+
+                      <h4 className="text-sm font-bold text-textPrimary border-b border-border pb-2 mt-4">Estoque e Configurações</h4>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('INVENTORY_READ')} onChange={() => togglePermission('INVENTORY_READ')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Ver Estoque</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('INVENTORY_WRITE')} onChange={() => togglePermission('INVENTORY_WRITE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Dar entrada/Editar Itens</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('TEAM_WRITE')} onChange={() => togglePermission('TEAM_WRITE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Gerenciar Equipe</span></label>
+                      <label className="flex items-center gap-3"><input type="checkbox" checked={form.permissions.includes('SETTINGS_WRITE')} onChange={() => togglePermission('SETTINGS_WRITE')} className="accent-brandPrimary w-4 h-4" /><span className="text-sm text-textSecondary">Configurações do Sistema</span></label>
+                    </div>
+                  </div>
+                )}
+              </div>
+              
               <div className="grid gap-6 sm:grid-cols-2">
                 <label>
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">Perfil Operacional</span>
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">Perfil Operacional Opcional</span>
                   <select aria-label="Perfil" className={FIELD} value={form.profileId ?? ''} onChange={(event) => change('profileId', event.target.value || null)}>
                     <option value="">Sem perfil adicional</option>
                     {profiles.map((profile) => (
                       <option key={profile.id} value={profile.id}>{profile.name}</option>
-                    ))}
-                  </select>
-                </label>
-                
-                <label>
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-textMuted">Papel de Sistema</span>
-                  <select aria-label="Função" className={FIELD} value={form.role} onChange={(event) => change('role', event.target.value as ApplicationRole)}>
-                    {Object.values(APPLICATION_ROLE).map((role) => (
-                      <option key={role} value={role}>{ROLE_LABEL[role]}</option>
                     ))}
                   </select>
                 </label>

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-import { APPLICATION_ROLE } from '../auth/authApi';
+
 import { Login } from './Login';
 
 const login = vi.fn();
@@ -41,7 +41,7 @@ describe('Login', () => {
 
   it('submits credentials and restores the intended internal route', async () => {
     const user = userEvent.setup();
-    login.mockResolvedValue({ id: 'user-1', mustChangePassword: false, name: 'Marina', role: APPLICATION_ROLE.ADMIN });
+    login.mockResolvedValue({ id: 'user-1', mustChangePassword: false, name: 'Marina', role: 'ADMIN', permissions: ['ADMIN'] });
     renderLogin();
 
     await user.type(screen.getByLabelText('E-mail'), 'marina@opticore.test');

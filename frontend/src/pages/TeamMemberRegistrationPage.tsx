@@ -30,7 +30,7 @@ export function TeamMemberRegistrationPage() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isAdmin = user?.permissions?.includes('ADMIN') || user?.permissions?.includes('TEAM_WRITE');
+  const isAdmin = user?.role === 'ADMIN' || user?.permissions?.includes('ADMIN') || user?.permissions?.includes('TEAM_WRITE');
 
   const isEditing = Boolean(memberId);
 

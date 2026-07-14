@@ -104,7 +104,8 @@ export function requirePermission(...permissions: string[]): RequestHandler {
     }
     
     // Admin has total access, or check if user has ANY of the required permissions
-    if (request.auth.permissions.includes('ADMIN') || permissions.some(p => request.auth!.permissions.includes(p))) {
+    const isAdmin = request.auth.role === 'ADMIN' || request.auth.permissions.includes('ADMIN');
+    if (isAdmin || permissions.some(p => request.auth!.permissions.includes(p))) {
       next();
       return;
     }

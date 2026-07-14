@@ -5,8 +5,13 @@ export function RequirePermission({ permissions, children }: { permissions: stri
   const { user, status } = useAuth();
   
   if (status === 'CHECKING') return null;
-  // If user has ADMIN permission, or has any of the required permissions
-  if (!user || (!user.permissions.includes('ADMIN') && !permissions.some(p => user.permissions.includes(p)))) {
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
+
+  // If user has ADMIN role or permission, or has any of the required permissions
+  const isAdmin = user.role === 'ADMIN' || user.permissions.includes('ADMIN');
+  if (!isAdmin && !permissions.some(p => user.permissions.includes(p))) {
     // If not authorized, redirect to dashboard
     return <Navigate to="/" replace />;
   }

@@ -10,7 +10,7 @@ function percentage(value: number): string { return (value / 100).toLocaleString
 function currency(value: number): string { return (value / 100).toLocaleString('pt-BR', { currency: 'BRL', style: 'currency' }); }
 
 export function Team() {
-  const { user } = useAuth(); const isAdmin = user?.permissions?.includes('ADMIN') || user?.permissions?.includes('TEAM_WRITE');
+  const { user } = useAuth(); const isAdmin = user?.role === 'ADMIN' || user?.permissions?.includes('ADMIN') || user?.permissions?.includes('TEAM_WRITE');
   const [members, setMembers] = useState<TeamMember[]>([]); const [profiles, setProfiles] = useState<AccessProfile[]>([]); const [goals, setGoals] = useState<SalesGoal[]>([]); const [error, setError] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
   const [showGoalModal, setShowGoalModal] = useState(false);
   const [savingGoal, setSavingGoal] = useState(false);

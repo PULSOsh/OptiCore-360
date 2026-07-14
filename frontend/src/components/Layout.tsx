@@ -244,7 +244,7 @@ function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string
   
   const filteredSections = navSections.map(section => ({
     ...section,
-    items: section.items.filter(item => !item.permissions || (user && (user.permissions.includes('ADMIN') || item.permissions.some(p => user.permissions.includes(p)))))
+    items: section.items.filter(item => !item.permissions || (user && (user.role === 'ADMIN' || user.permissions.includes('ADMIN') || item.permissions.some(p => user.permissions.includes(p)))))
   })).filter(section => section.items.length > 0);
 
   return <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-20' : 'flex-1 overflow-y-auto px-4 py-5'}><div className="space-y-6">{filteredSections.map((section) => <div key={section.label}><p className="px-3 text-[10px] font-semibold uppercase tracking-[0.35em] text-textMuted">{section.label}</p><div className="mt-3 space-y-2">{section.items.map((item) => { const active = isActivePath(pathname, item.path); const Icon = item.icon; return <Link key={item.id} to={item.path} onClick={onNavigate} className={`group flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all ${active ? 'border-brandPrimary/20 bg-brandPrimary-soft text-brandPrimary' : 'border-transparent text-textSecondary hover:border-border hover:bg-surface-alt/80 hover:text-textPrimary'}`}><span className={`grid h-10 w-10 place-items-center rounded-xl ${active ? 'bg-white text-brandPrimary shadow-sm' : 'bg-surface-alt text-textMuted'}`}><Icon size={18} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.label}</span><span className="block text-[11px] text-textMuted">{active ? 'Tela aberta' : mobile ? 'Toque para abrir' : 'Abrir módulo'}</span></span><ChevronRight size={15} className={active ? 'text-brandPrimary' : 'text-textMuted opacity-0 transition-opacity group-hover:opacity-100'} /></Link>; })}</div></div>)}</div></div>;
@@ -253,7 +253,7 @@ function Navigation({ pathname, mobile = false, onNavigate }: { pathname: string
 function BottomTabBar({ pathname, onOpenMenu }: { pathname: string; onOpenMenu: () => void }) {
   const { user } = useAuth();
   
-  const hasOperationRole = user?.permissions?.includes('ADMIN') || user?.permissions?.includes('OS_READ') || user?.permissions?.includes('SALES_CREATE');
+  const hasOperationRole = user?.role === 'ADMIN' || user?.permissions?.includes('ADMIN') || user?.permissions?.includes('OS_READ') || user?.permissions?.includes('SALES_CREATE');
   
   const tabsLeft = [
     { id: 'crm', label: 'Clientes', icon: Users, path: '/crm' },

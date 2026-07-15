@@ -65,13 +65,31 @@ export const requireAuthenticated: RequestHandler = async (request, response, ne
       response.status(401).json({ message: 'Sessão inválida ou expirada.' });
       return;
     }
-    const membership = await prisma.storeMember.findFirst({
+    let membership = await prisma.storeMember.findFirst({
       where: { userId: session.user.id, active: true },
       select: { id: true, storeId: true },
     });
+    
     if (membership === null) {
-      response.status(403).json({ message: 'Nenhuma loja vinculada ao usuário.' });
-      return;
+      if (session.user.role === 'ADMIN' || session.user.isSystemAdmin) {
+        let defaultStore = await prisma.store.findFirst();
+        if (!defaultStore) {
+          defaultStore = await prisma.store.create({
+            data: { name: 'Loja Matriz' }
+          });
+        }
+        const newMembership = await prisma.storeMember.create({
+          data: {
+            userId: session.user.id,
+            storeId: defaultStore.id,
+            role: 'ADMIN'
+          }
+        });
+        membership = { id: newMembership.id, storeId: newMembership.storeId };
+      } else {
+        response.status(403).json({ message: 'Nenhuma loja vinculada ao usuário.' });
+        return;
+      }
     }
     request.auth = {
       email: session.user.emailNormalized,

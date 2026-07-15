@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronRight, Edit2, FileText, Mail, Phone, Plus, Search, ShieldAlert, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -42,6 +42,7 @@ export function CRM() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [filterTag, setFilterTag] = useState('');
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'intel' | 'rx' | 'orders'>('intel');
@@ -51,12 +52,17 @@ export function CRM() {
 
   const loadCustomers = () => {
     setLoading(true);
-    apiFetch(apiPath('/api/customers'))
+    const query = new URLSearchParams({ page: String(page), limit: String(CUSTOMERS_PER_PAGE) });
+    if (filterTag.trim()) query.append('search', filterTag.trim());
+
+    apiFetch(apiPath(`/api/customers?${query.toString()}`))
       .then((response) => response.json())
-      .then((data) => {
-        setCustomers(data);
+      .then((response) => {
+        const list = response.data || [];
+        setCustomers(list);
+        setTotalPages(response.meta?.totalPages || 1);
         if (selectedCustomer) {
-          const updated = data.find((customer: Customer) => customer.id === selectedCustomer.id);
+          const updated = list.find((customer: Customer) => customer.id === selectedCustomer.id);
           if (updated) {
             setSelectedCustomer(updated);
           }
@@ -70,26 +76,13 @@ export function CRM() {
   };
 
   useEffect(() => {
-    loadCustomers();
-  }, []);
+    const timer = setTimeout(loadCustomers, 300);
+    return () => clearTimeout(timer);
+  }, [page, filterTag]);
 
-  const filteredCustomers = useMemo(() => {
-    const query = filterTag.trim().toLowerCase();
-
-    if (!query) {
-      return customers;
-    }
-
-    return customers.filter((customer) => {
-      const nameMatch = customer.name.toLowerCase().includes(query);
-      const tagMatch = customer.tags?.some((tag) => tag.toLowerCase().includes(query));
-      const phoneMatch = customer.phone?.toLowerCase().includes(query);
-      return Boolean(nameMatch || tagMatch || phoneMatch);
-    });
-  }, [customers, filterTag]);
-
-  const displayedCustomers = filteredCustomers.slice(0, page * CUSTOMERS_PER_PAGE);
-  const hasMore = displayedCustomers.length < filteredCustomers.length;
+  const displayedCustomers = customers;
+  const hasMore = page < totalPages;
+  const hasPrevious = page > 1;
   const taggedCustomers = customers.filter((customer) => (customer.tags?.length || 0) > 0).length;
   const avgAge = customers.reduce((sum, customer) => sum + (customer.age || 0), 0) / Math.max(1, customers.filter((customer) => customer.age).length);
 
@@ -199,7 +192,7 @@ export function CRM() {
               </p>
             </div>
             <div className="text-sm text-textSecondary">
-              {filteredCustomers.length} resultado(s) para a consulta atual
+              Página {page} de {totalPages}
             </div>
           </div>
         </div>
@@ -359,13 +352,22 @@ export function CRM() {
               ))}
             </div>
 
-            {hasMore ? (
-              <div className="border-t border-border/70 bg-surface-alt/50 p-4 text-center">
+            {(hasMore || hasPrevious) ? (
+              <div className="flex items-center justify-between border-t border-border/70 bg-surface-alt/50 p-4">
                 <button
-                  onClick={() => setPage((currentPage) => currentPage + 1)}
-                  className="rounded-full border border-border/70 bg-surface px-4 py-2 text-sm font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary"
+                  disabled={!hasPrevious}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded-full border border-border/70 bg-surface px-4 py-2 text-sm font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary disabled:opacity-50"
                 >
-                  Carregar mais
+                  Anterior
+                </button>
+                <span className="text-sm text-textSecondary">Página {page} de {totalPages}</span>
+                <button
+                  disabled={!hasMore}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="rounded-full border border-border/70 bg-surface px-4 py-2 text-sm font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary disabled:opacity-50"
+                >
+                  Próxima
                 </button>
               </div>
             ) : null}

@@ -4,6 +4,7 @@ import type {
   SaleInventoryItem,
   SalePayload,
   SaleStatus,
+  PaginatedResult,
 } from '../types';
 import { apiPath } from './apiBase';
 import { apiFetch } from './apiClient';
@@ -37,9 +38,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
-export function listSales(search = '') {
-  const query = search.trim() ? '?search=' + encodeURIComponent(search) : '';
-  return request<Sale[]>('/orders' + query);
+export function listSales(search = '', page = 1, limit = 50) {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (search.trim()) query.append('search', search.trim());
+  return request<PaginatedResult<Sale>>('/orders?' + query.toString());
 }
 
 export function getSale(id: string) {

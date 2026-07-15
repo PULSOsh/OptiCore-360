@@ -270,27 +270,40 @@ async function restoreInventory(transaction: Prisma.TransactionClient, orderId: 
   });
 }
 
-export async function listSales(search?: string) {
-  const orders = await prisma.order.findMany({
-    include: orderInclude,
-    orderBy: { date: 'desc' },
-  });
-  const normalized = orders.map(serializeOrder);
-  if (!search?.trim()) return normalized;
-  const needle = normalizeText(search);
-  return normalized.filter((order) =>
-    normalizeText(
-      [
-        order.saleNumber,
-        order.osNumber,
-        order.customer.name,
-        order.customer.phone,
-        order.product,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    ).includes(needle),
-  );
+export async function listSales(page: number = 1, limit: number = 20, search?: string) {
+  const skip = (page - 1) * limit;
+  const take = limit;
+  
+  const where: Prisma.OrderWhereInput = search ? {
+    OR: [
+      { saleNumber: { contains: search, mode: 'insensitive' as const } },
+      { osNumber: { contains: search, mode: 'insensitive' as const } },
+      { customer: { name: { contains: search, mode: 'insensitive' as const } } },
+      { customer: { phone: { contains: search, mode: 'insensitive' as const } } },
+      { product: { contains: search, mode: 'insensitive' as const } },
+    ]
+  } : {};
+
+  const [total, orders] = await Promise.all([
+    prisma.order.count({ where }),
+    prisma.order.findMany({
+      where,
+      skip,
+      take,
+      include: orderInclude,
+      orderBy: { date: 'desc' },
+    })
+  ]);
+
+  return {
+    data: orders.map(serializeOrder),
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    }
+  };
 }
 
 export async function getSale(id: string) {

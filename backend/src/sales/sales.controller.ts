@@ -37,7 +37,11 @@ export function salesErrorHandler(
 
 export async function listSalesHandler(request: Request, response: Response, next: NextFunction) {
   try {
-    response.json(await listSales(typeof request.query.search === 'string' ? request.query.search : undefined));
+    const page = parseInt(typeof request.query.page === 'string' ? request.query.page : '1', 10);
+    const limit = parseInt(typeof request.query.limit === 'string' ? request.query.limit : '20', 10);
+    const search = typeof request.query.search === 'string' ? request.query.search : undefined;
+
+    response.json(await listSales(page, limit, search));
   } catch (error) {
     next(error);
   }

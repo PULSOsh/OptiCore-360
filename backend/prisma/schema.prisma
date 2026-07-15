@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -19,10 +19,12 @@ model Customer {
   age             Int?
   tags            String
   preferences     String?
+  storeId         String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
 
+  store             Store?                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
   prescriptions     Prescription[]
   orders            Order[]
   appointments      Appointment[]
@@ -141,10 +143,12 @@ model OpticalProfileRequest {
   leaseUntil     DateTime?
   resultJson     String?
   lastErrorCode  String?
+  storeId        String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  store    Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
 }
 
 model Prescription {
@@ -162,8 +166,10 @@ model Prescription {
   oeCylindrical Float
   oeAxis        Int
   oeAddition    Float
+  storeId       String?
 
   customer          Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  store             Store?             @relation(fields: [storeId], references: [id], onDelete: Cascade)
   orderOpticalLinks OrderOpticalLink[]
 }
 
@@ -189,10 +195,12 @@ model Order {
   lossReason        String?
   cancelReason      String?
   inventoryDeducted Boolean   @default(false)
+  storeId           String?
   updatedAt         DateTime  @default(now()) @updatedAt
   deletedAt         DateTime?
 
   customer     Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  store        Store?             @relation(fields: [storeId], references: [id], onDelete: Cascade)
   items        OrderItem[]
   payments     OrderPayment[]
   installments OrderInstallment[]
@@ -277,6 +285,7 @@ model Appointment {
   prescriptionReceived Boolean   @default(false)
   overbookAuthorized   Boolean   @default(false)
   overbookAuthorizedBy String?
+  storeId              String?
   requestedAt          DateTime  @default(now())
   confirmedAt          DateTime?
   completedAt          DateTime?
@@ -285,6 +294,7 @@ model Appointment {
   updatedAt            DateTime  @default(now()) @updatedAt
 
   customer     Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  store        Store?                @relation(fields: [storeId], references: [id], onDelete: Cascade)
   professional ScheduleProfessional? @relation(fields: [professionalId], references: [id], onDelete: SetNull)
   location     ScheduleLocation?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
   consultant   SystemUser?           @relation("AppointmentConsultant", fields: [consultantId], references: [id], onDelete: SetNull)
@@ -299,7 +309,6 @@ model SystemUser {
   id                        String               @id @default(uuid())
   name                      String
   role                      String               @default("CONSULTANT")
-  permissions               String[]             @default([])
   profileId                 String?
   emailNormalized           String?              @unique
   passwordHash              String?
@@ -308,6 +317,7 @@ model SystemUser {
   discountLimitBasisPoints  Int?
   discountLimitSource       String?
   isSystemAdmin             Boolean              @default(false)
+  permissions               String[]
   active                    Boolean              @default(true)
   createdAt                 DateTime             @default(now())
   updatedAt                 DateTime             @updatedAt
@@ -548,11 +558,16 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members               StoreMember[]
-  inventoryItems        InventoryItem[]
-  bankAccounts          BankAccount[]
-  financialCategories   FinancialCategory[]
-  financialTransactions FinancialTransaction[]
+  members                StoreMember[]
+  inventoryItems         InventoryItem[]
+  bankAccounts           BankAccount[]
+  financialCategories    FinancialCategory[]
+  financialTransactions  FinancialTransaction[]
+  customers              Customer[]
+  opticalProfileRequests OpticalProfileRequest[]
+  prescriptions          Prescription[]
+  orders                 Order[]
+  appointments           Appointment[]
 
   @@index([name])
 }
@@ -667,8 +682,6 @@ model Campaign {
   active             Boolean   @default(true)
   startsAt           DateTime?
   endsAt             DateTime?
-  targetCategory     String?
-  targetBrand        String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 }

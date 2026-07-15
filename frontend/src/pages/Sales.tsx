@@ -146,41 +146,35 @@ export function Sales() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [statusFilter, setStatusFilter] = useState<'ALL' | SaleStatus>('ALL');
   const [view, setView] = useState<'pipeline' | 'list'>('pipeline');
   const [message, setMessage] = useState('');
 
   function load() {
     setLoading(true);
-    listSales()
-      .then(setSales)
+    listSales(search, page, 50)
+      .then((res) => {
+        setSales(res.data);
+        setTotalPages(res.meta?.totalPages || 1);
+      })
       .catch((error: unknown) =>
         setMessage(error instanceof Error ? error.message : 'Não foi possível carregar vendas.'),
       )
       .finally(() => setLoading(false));
   }
 
-  useEffect(load, []);
+  useEffect(() => {
+    const timer = setTimeout(load, 400);
+    return () => clearTimeout(timer);
+  }, [page, search]);
 
   const visibleSales = useMemo(() => {
-    const needle = search.toLowerCase().trim();
     return sales.filter((sale) => {
-      const matchesSearch =
-        !needle ||
-        [
-          sale.customer.name,
-          sale.customer.phone,
-          sale.saleNumber,
-          sale.osNumber,
-          sale.product,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(needle);
-      return matchesSearch && (statusFilter === 'ALL' || sale.status === statusFilter);
+      return statusFilter === 'ALL' || sale.status === statusFilter;
     });
-  }, [sales, search, statusFilter]);
+  }, [sales, statusFilter]);
 
   const metrics = useMemo(() => {
     const confirmed = sales.filter(
@@ -457,6 +451,25 @@ export function Sales() {
               </div>
             ))}
           </div>
+          {(page > 1 || page < totalPages) && (
+            <div className="flex items-center justify-between border-t border-border/70 bg-surface-alt/50 p-4">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(p => p - 1)}
+                className="rounded-full border border-border/70 bg-surface px-4 py-2 text-sm font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary disabled:opacity-50"
+              >
+                Anterior
+              </button>
+              <span className="text-sm text-textSecondary">Página {page} de {totalPages}</span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => p + 1)}
+                className="rounded-full border border-border/70 bg-surface px-4 py-2 text-sm font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary disabled:opacity-50"
+              >
+                Próxima
+              </button>
+            </div>
+          )}
         </SurfaceCard>
       )}
 

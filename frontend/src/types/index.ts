@@ -1,3 +1,8 @@
+export interface PaginatedResult<T> {
+  data: T[];
+  meta: { total: number; page: number; limit: number; totalPages: number; };
+}
+
 export interface PrescriptionEye {
   spherical: number;
   cylindrical: number;
@@ -351,3 +356,4 @@ export interface SalePayload {
   payments: Array<Omit<SalePayment, 'id' | 'paidAt'>>;
   installments: Array<Omit<SaleInstallment, 'id' | 'paidAt' | 'status'>>;
 }
+

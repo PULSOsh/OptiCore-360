@@ -8,15 +8,19 @@ export function FinanceDashboard() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     async function fetchData() {
+      setLoading(true);
       try {
         const [txRes, accRes] = await Promise.all([
-          apiFetch(apiPath('/finance/transactions')).then(res => res.json()),
+          apiFetch(apiPath(`/finance/transactions?page=${page}&limit=20`)).then(res => res.json()),
           apiFetch(apiPath('/finance/accounts')).then(res => res.json())
         ]);
-        setTransactions(txRes || []);
+        setTransactions(txRes?.data || []);
+        setTotalPages(txRes?.meta?.totalPages || 1);
         setAccounts(accRes || []);
       } catch (error) {
         console.error("Failed to fetch finance data", error);
@@ -25,7 +29,7 @@ export function FinanceDashboard() {
       }
     }
     fetchData();
-  }, []);
+  }, [page]);
 
   const totalBalance = accounts.reduce((acc, account) => acc + (account.balanceCents || 0), 0);
   const pendingIncome = transactions.filter(t => t.type === 'INCOME' && t.status === 'PENDING').reduce((acc, t) => acc + (t.amountCents || 0), 0);
@@ -162,6 +166,25 @@ export function FinanceDashboard() {
               </div>
             )}
           </div>
+          {!loading && (page > 1 || page < totalPages) && (
+            <div className="flex items-center justify-between border-t border-slate-800 pt-4 mt-4">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(p => p - 1)}
+                className="px-4 py-2 text-sm font-medium rounded-md bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+              >
+                Anterior
+              </button>
+              <span className="text-sm text-slate-400">Página {page} de {totalPages}</span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => p + 1)}
+                className="px-4 py-2 text-sm font-medium rounded-md bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+              >
+                Próxima
+              </button>
+            </div>
+          )}
         </div>
       </Card>
     </div>

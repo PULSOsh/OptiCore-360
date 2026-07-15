@@ -43,9 +43,13 @@ function handleCustomerError(response: Response, error: unknown) {
   sendError(response, 500, 'CUSTOMER_ERROR', 'Não foi possível concluir a operação.');
 }
 
-export async function getCustomers(_request: Request, response: Response) {
+export async function getCustomers(request: Request, response: Response) {
   try {
-    response.json(await listCustomers(prisma));
+    const page = parseInt(typeof request.query.page === 'string' ? request.query.page : '1', 10);
+    const limit = parseInt(typeof request.query.limit === 'string' ? request.query.limit : '20', 10);
+    const search = typeof request.query.search === 'string' ? request.query.search : undefined;
+
+    response.json(await listCustomers(prisma, page, limit, search));
   } catch (error) {
     handleCustomerError(response, error);
   }

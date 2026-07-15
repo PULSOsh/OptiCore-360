@@ -86,24 +86,50 @@ function serializeCustomer(customer: CustomerRecord) {
   };
 }
 
-export async function listCustomers(prisma: PrismaClient) {
-  const customers = await prisma.customer.findMany({
-    include: {
-      address: true,
-      opticalProfile: true,
-      prescriptions: true,
-      orders: true,
-      appointments: true,
-      measurements: true,
-      occurrences: true,
-    },
-    orderBy: { createdAt: 'desc' },
-  });
-  return customers.map((customer) => ({
-    ...customer,
-    tags: parseTags(customer.tags),
-    age: calculateAge(customer.birthDate, customer.age),
-  }));
+export async function listCustomers(prisma: PrismaClient, page: number = 1, limit: number = 20, search?: string) {
+  const skip = (page - 1) * limit;
+  const take = limit;
+  
+  const where = search ? {
+    OR: [
+      { name: { contains: search, mode: 'insensitive' as const } },
+      { phone: { contains: search, mode: 'insensitive' as const } },
+      { document: { contains: search, mode: 'insensitive' as const } },
+    ]
+  } : {};
+
+  const [total, customers] = await Promise.all([
+    prisma.customer.count({ where }),
+    prisma.customer.findMany({
+      where,
+      skip,
+      take,
+      include: {
+        address: true,
+        opticalProfile: true,
+        prescriptions: true,
+        orders: true,
+        appointments: true,
+        measurements: true,
+        occurrences: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+  ]);
+
+  return {
+    data: customers.map((customer) => ({
+      ...customer,
+      tags: parseTags(customer.tags),
+      age: calculateAge(customer.birthDate, customer.age),
+    })),
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    }
+  };
 }
 
 export async function getCustomerDossier(prisma: PrismaClient, customerId: string) {

@@ -71,20 +71,41 @@ export const financeHandler = {
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
     const { status, type } = req.query as { status?: string, type?: string };
+    const page = parseInt(typeof req.query.page === 'string' ? req.query.page : '1', 10);
+    const limit = parseInt(typeof req.query.limit === 'string' ? req.query.limit : '20', 10);
+    
+    const skip = (page - 1) * limit;
+    const take = limit;
 
-    const transactions = await prisma.financialTransaction.findMany({
-      where: { 
-        storeId,
-        ...(status ? { status: status as string } : {}),
-        ...(type ? { type: type as string } : {})
-      },
-      include: {
-        account: true,
-        category: true,
-      },
-      orderBy: { dueDate: 'asc' }
+    const where = { 
+      storeId,
+      ...(status ? { status: status as string } : {}),
+      ...(type ? { type: type as string } : {})
+    };
+
+    const [total, transactions] = await Promise.all([
+      prisma.financialTransaction.count({ where }),
+      prisma.financialTransaction.findMany({
+        where,
+        skip,
+        take,
+        include: {
+          account: true,
+          category: true,
+        },
+        orderBy: { dueDate: 'asc' }
+      })
+    ]);
+
+    res.json({
+      data: transactions,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit)
+      }
     });
-    res.json(transactions);
   },
 
   async createTransaction(req: Request, res: Response) {

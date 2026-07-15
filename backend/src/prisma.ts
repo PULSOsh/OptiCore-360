@@ -21,6 +21,7 @@ export const prisma = basePrisma.$extends({
       async findMany({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);
@@ -28,6 +29,7 @@ export const prisma = basePrisma.$extends({
       async findFirst({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);
@@ -35,6 +37,7 @@ export const prisma = basePrisma.$extends({
       async update({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);
@@ -42,6 +45,7 @@ export const prisma = basePrisma.$extends({
       async updateMany({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);
@@ -49,6 +53,7 @@ export const prisma = basePrisma.$extends({
       async delete({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);
@@ -56,6 +61,7 @@ export const prisma = basePrisma.$extends({
       async deleteMany({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);
@@ -63,6 +69,7 @@ export const prisma = basePrisma.$extends({
       async count({ model, args, query }) {
         const store = tenantStorage.getStore();
         if (store && hasStoreId(model)) {
+          args = args || {};
           (args as any).where = { ...(args as any).where, storeId: store.storeId };
         }
         return query(args);

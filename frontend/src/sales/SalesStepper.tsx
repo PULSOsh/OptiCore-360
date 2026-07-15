@@ -1,4 +1,4 @@
-﻿import { Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 import { SALE_STEPS } from './salesForm.types';
 
@@ -9,7 +9,7 @@ interface SalesStepperProps {
 
 export function SalesStepper({ currentStep, onStepClick }: SalesStepperProps) {
   return (
-    <div className="rounded-[1.75rem] border border-border/70 bg-surface/95 p-3 shadow-[0_18px_45px_-38px_rgba(0,0,0,0.5)]">
+    <nav aria-label="Progresso da venda" className="rounded-[1.75rem] border border-border/70 bg-surface/95 p-3 shadow-[0_18px_45px_-38px_rgba(0,0,0,0.5)]">
       <div className="hidden items-center gap-2 lg:flex">
         {SALE_STEPS.map((step, index) => {
           const complete = index < currentStep;
@@ -18,6 +18,8 @@ export function SalesStepper({ currentStep, onStepClick }: SalesStepperProps) {
             <button
               key={step.label}
               type="button"
+              aria-current={active ? 'step' : undefined}
+              aria-label={`${step.label}${complete ? ' (Concluída)' : ''}`}
               onClick={() => onStepClick(index)}
               className={
                 'flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-3 py-3 text-left transition ' +
@@ -67,6 +69,6 @@ export function SalesStepper({ currentStep, onStepClick }: SalesStepperProps) {
           />
         </div>
       </div>
-    </div>
+    </nav>
   );
 }

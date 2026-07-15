@@ -38,11 +38,56 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
     }
   }, [mode, onScan]);
 
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key === 'Tab' && modalRef.current) {
+        const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (event.shiftKey) {
+          if (document.activeElement === firstElement) {
+            lastElement.focus();
+            event.preventDefault();
+          }
+        } else {
+          if (document.activeElement === lastElement) {
+            firstElement.focus();
+            event.preventDefault();
+          }
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    // Focus the first element when opening
+    setTimeout(() => {
+      if (modalRef.current) {
+        const first = modalRef.current.querySelector<HTMLElement>('button, input');
+        first?.focus();
+      }
+    }, 10);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md overflow-hidden rounded-[1.75rem] bg-surface shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scanner-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+    >
+      <div ref={modalRef} className="w-full max-w-md overflow-hidden rounded-[1.75rem] bg-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-border p-4">
-          <h3 className="font-display text-lg font-semibold">Leitor de código</h3>
+          <h3 id="scanner-title" className="font-display text-lg font-semibold">Leitor de código</h3>
           <button onClick={onClose} className="rounded-full p-2 text-textMuted hover:bg-surface-alt hover:text-textPrimary">
             <X size={20} />
           </button>

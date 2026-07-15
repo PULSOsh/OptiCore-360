@@ -85,8 +85,18 @@ function Heading({
   title: string;
   description: string;
 }) {
+  const headingRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [step]);
+
   return (
-    <div className="flex items-start gap-4 border-b border-border/70 pb-5">
+    <div
+      ref={headingRef}
+      tabIndex={-1}
+      className="flex items-start gap-4 border-b border-border/70 pb-5 outline-none focus-visible:ring-2 focus-visible:ring-brandPrimary focus-visible:ring-offset-4 focus-visible:ring-offset-surface rounded-lg"
+    >
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brandPrimary-soft text-brandPrimary">
         <Icon size={21} />
       </span>
@@ -117,6 +127,7 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
   
   const [showScanner, setShowScanner] = useState(false);
   const [scanMessage, setScanMessage] = useState('');
+  const scannerBtnRef = useRef<HTMLButtonElement>(null);
 
   const handleScan = async (barcode: string) => {
     setScanMessage('Buscando...');
@@ -221,6 +232,7 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
               <label className={label}>Catálogo e estoque</label>
               <button
                 type="button"
+                ref={scannerBtnRef}
                 onClick={() => { setShowScanner(true); setScanMessage(''); }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-brandPrimary transition hover:text-brandPrimary-soft"
               >
@@ -280,7 +292,10 @@ export function SaleStepPanels(props: SaleStepPanelsProps) {
             {showScanner && (
               <BarcodeScanner
                 onScan={handleScan}
-                onClose={() => setShowScanner(false)}
+                onClose={() => {
+                  setShowScanner(false);
+                  setTimeout(() => scannerBtnRef.current?.focus(), 0);
+                }}
               />
             )}
             {scanMessage && <p className="mt-2 text-xs text-danger">{scanMessage}</p>}

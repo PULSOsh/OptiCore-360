@@ -25,7 +25,7 @@ class TestAuthRepository implements AuthRepository {
 
   public async findUserByEmailNormalized(emailNormalized: string): Promise<AuthUserRecord | null> {
     return emailNormalized === 'member@example.com'
-      ? { active: true, emailNormalized, id: 'member-1', mustChangePassword: false, name: 'Member', passwordHash: null, role: 'CONSULTANT' }
+      ? { active: true, emailNormalized, id: 'member-1', mustChangePassword: false, name: 'Member', passwordHash: null, role: 'CONSULTANT', permissions: [], isSystemAdmin: false }
       : null;
   }
 

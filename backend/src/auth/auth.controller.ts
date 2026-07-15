@@ -44,7 +44,7 @@ export const login: RequestHandler = async (request, response, next) => {
     response.cookie(AUTH_COOKIE_NAME, token, cookieOptions());
     const csrfToken = issueCsrfToken(response);
     await auth.audit('LOGIN_SUCCEEDED', 'SystemUser', { entityId: user.id, userId: user.id });
-    response.json({ csrfToken, user: { id: user.id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword } });
+    response.json({ csrfToken, user: { id: user.id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword, permissions: user.permissions || [] } });
   } catch (error) { next(error); }
 };
 

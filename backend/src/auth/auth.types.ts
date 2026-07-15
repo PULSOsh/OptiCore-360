@@ -26,6 +26,8 @@ export interface AuthUserRecord {
   name: string;
   passwordHash: string | null;
   role: string;
+  permissions: string[];
+  isSystemAdmin: boolean;
 }
 
 export interface CreateAuthSessionInput {

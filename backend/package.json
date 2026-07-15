@@ -30,7 +30,8 @@
     "luxon": "^3.7.2",
     "multer": "^2.2.0",
     "pdfkit": "^0.19.1",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.3",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/compression": "^1.8.1",

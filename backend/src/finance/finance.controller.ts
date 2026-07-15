@@ -21,15 +21,13 @@ export const financeHandler = {
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
     const { name, type, balanceCents } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
-    if (!['CASH', 'BANK', 'CREDIT_CARD'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
 
     const account = await prisma.bankAccount.create({
       data: {
         storeId,
-        name: String(name),
-        type: String(type),
-        balanceCents: typeof balanceCents === 'number' ? balanceCents : 0,
+        name,
+        type,
+        balanceCents,
       }
     });
     res.status(201).json(account);
@@ -54,15 +52,13 @@ export const financeHandler = {
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
     const { name, type, parentId } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
-    if (!['INCOME', 'EXPENSE'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
 
     const category = await prisma.financialCategory.create({
       data: {
         storeId,
-        name: String(name),
-        type: String(type),
-        parentId: typeof parentId === 'string' ? parentId : null,
+        name,
+        type,
+        parentId: parentId || null,
       }
     });
     res.status(201).json(category);
@@ -74,13 +70,13 @@ export const financeHandler = {
     const storeId = auth?.storeId;
     if (!storeId) return res.status(403).json({ error: 'Store not found in token' });
 
-    const { status, type } = req.query;
+    const { status, type } = req.query as { status?: string, type?: string };
 
     const transactions = await prisma.financialTransaction.findMany({
       where: { 
         storeId,
-        ...(status ? { status: String(status) } : {}),
-        ...(type ? { type: String(type) } : {})
+        ...(status ? { status: status as string } : {}),
+        ...(type ? { type: type as string } : {})
       },
       include: {
         account: true,
@@ -100,41 +96,33 @@ export const financeHandler = {
       accountId, categoryId, type, amountCents, status, dueDate, 
       description, supplierName, documentNumber, barcode, notes
     } = req.body;
-
-    if (!accountId) return res.status(400).json({ error: 'accountId is required' });
-    if (!['INCOME', 'EXPENSE', 'TRANSFER'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
-    if (typeof amountCents !== 'number' || amountCents <= 0) return res.status(400).json({ error: 'Invalid amountCents' });
-    if (!dueDate) return res.status(400).json({ error: 'dueDate is required' });
-    if (!description) return res.status(400).json({ error: 'description is required' });
-
-    const parsedStatus = ['PENDING', 'PAID', 'OVERDUE', 'CANCELLED'].includes(status) ? status : 'PENDING';
     
     let paidAt: Date | null = null;
-    if (parsedStatus === 'PAID') {
+    if (status === 'PAID') {
       paidAt = new Date();
     }
 
     const transaction = await prisma.financialTransaction.create({
       data: {
         storeId,
-        accountId: String(accountId),
-        categoryId: typeof categoryId === 'string' ? categoryId : null,
-        type: String(type),
-        amountCents: amountCents,
-        status: parsedStatus,
-        dueDate: new Date(String(dueDate)),
-        description: String(description),
-        supplierName: typeof supplierName === 'string' ? supplierName : null,
-        documentNumber: typeof documentNumber === 'string' ? documentNumber : null,
-        barcode: typeof barcode === 'string' ? barcode : null,
-        notes: typeof notes === 'string' ? notes : null,
+        accountId,
+        categoryId: categoryId || null,
+        type,
+        amountCents,
+        status,
+        dueDate: new Date(dueDate),
+        description,
+        supplierName: supplierName || null,
+        documentNumber: documentNumber || null,
+        barcode: barcode || null,
+        notes: notes || null,
         paidAt,
         actorId: auth.id
       }
     });
 
-    if (parsedStatus === 'PAID') {
-      await updateAccountBalance(String(accountId), amountCents, String(type));
+    if (status === 'PAID') {
+      await updateAccountBalance(accountId, amountCents, type);
     }
 
     res.status(201).json(transaction);

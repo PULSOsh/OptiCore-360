@@ -229,7 +229,7 @@ export function Sales() {
             </Link>
             <Link
               to="/sales/new?mode=sale"
-              className="inline-flex items-center gap-2 rounded-full bg-brandPrimary px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
+              className="inline-flex items-center gap-2 rounded-full bg-brandPrimary px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-20px_rgba(0,59,59,0.9)] hover:bg-brandPrimary-hover active:scale-95"
             >
               <Plus size={16} /> Nova venda
             </Link>
@@ -358,7 +358,7 @@ export function Sales() {
           </button>
 
           {/* Kanban scroll superior trick using transform or just the hidden scrollbar */}
-          <div id="kanban-scroll" className="overflow-x-auto pb-4 pt-1 snap-x no-scrollbar">
+          <div id="kanban-scroll" className="overflow-x-auto pb-4 pt-1 snap-x no-scrollbar animate-slide-up">
             <div className="flex min-w-max gap-4 px-2">
               {STAGES.map((stage) => {
                 const stageSales = visibleSales.filter((sale) => sale.status === stage.key);
@@ -409,7 +409,7 @@ export function Sales() {
           </div>
         </div>
       ) : (
-        <SurfaceCard className="overflow-hidden">
+        <SurfaceCard className="overflow-hidden animate-slide-up">
           <div className="divide-y divide-border">
             {loading ? (
               <div className="p-4 md:p-5">
@@ -423,10 +423,11 @@ export function Sales() {
                 />
               </div>
             ) : (
-              visibleSales.map((sale) => (
+              visibleSales.map((sale, index) => (
               <div
                 key={sale.id}
-                className="grid gap-4 p-4 md:grid-cols-[1.2fr_1fr_0.7fr_auto] md:items-center md:p-5"
+                style={{ animationDelay: `${index * 50}ms` }}
+                className="group grid gap-4 p-4 transition-all duration-300 hover:bg-surface-alt/70 md:grid-cols-[1.2fr_1fr_0.7fr_auto] md:items-center md:p-5"
               >
                 <div>
                   <p className="font-display text-lg font-semibold">{sale.customer.name}</p>
@@ -457,8 +458,8 @@ export function Sales() {
                   <div className="flex items-center justify-end gap-2">
                     {sale.status !== SALE_STATUS.CANCELLED && (
                       <>
-                        <Link to={`/sales/${sale.id}/receipt`} target="_blank" className="flex h-8 w-8 items-center justify-center rounded bg-brandPrimary/5 text-brandPrimary" title="Ver Comprovante"><ReceiptIcon size={15} /></Link>
-                        <ReportButton referenceId={sale.id} className="h-8 w-8 rounded bg-brandPrimary/5" />
+                        <Link to={`/sales/${sale.id}/receipt`} target="_blank" className="flex h-8 w-8 items-center justify-center rounded bg-brandPrimary/5 text-brandPrimary transition-all hover:scale-110 hover:bg-brandPrimary/15" title="Ver Comprovante"><ReceiptIcon size={15} /></Link>
+                        <ReportButton referenceId={sale.id} className="h-8 w-8 rounded bg-brandPrimary/5 transition-all hover:scale-110 hover:bg-brandPrimary/15" />
                       </>
                     )}
                     <span className="rounded-full bg-surface-alt px-3 py-2 text-center text-xs font-semibold">

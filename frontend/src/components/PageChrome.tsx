@@ -17,7 +17,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div
-      className={`rounded-[1.5rem] md:rounded-[2rem] border border-border/70 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(246,248,247,0.86))] p-4 shadow-[0_24px_70px_-42px_rgba(0,59,59,0.45)] backdrop-blur-xl md:p-7 ${className}`}
+      className={`animate-slide-up rounded-[1.5rem] md:rounded-[2rem] border border-border/70 bg-[linear-gradient(135deg,rgba(255,255,255,0.95),rgba(246,248,247,0.85))] p-4 shadow-[0_24px_70px_-35px_rgba(0,59,59,0.5)] backdrop-blur-2xl md:p-7 ${className}`}
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
@@ -49,7 +49,7 @@ type SurfaceCardProps = {
 export function SurfaceCard({ children, className = '' }: SurfaceCardProps) {
   return (
     <section
-      className={`rounded-[1.5rem] md:rounded-[2rem] border border-border/70 bg-surface/95 shadow-[0_24px_70px_-45px_rgba(0,0,0,0.45)] backdrop-blur-xl ${className}`}
+      className={`animate-slide-up rounded-[1.5rem] md:rounded-[2rem] border border-border/70 bg-surface/95 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.15)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_30px_60px_-30px_rgba(0,0,0,0.25)] ${className}`}
     >
       {children}
     </section>
@@ -80,8 +80,17 @@ export function MetricCard({
           ? 'bg-warning/10 text-warning'
           : 'bg-surface-alt text-textPrimary';
 
+  const toneHoverClass =
+    tone === 'primary'
+      ? 'hover:border-brandPrimary/40 hover:shadow-brandPrimary/10'
+      : tone === 'success'
+        ? 'hover:border-success/40 hover:shadow-success/10'
+        : tone === 'warning'
+          ? 'hover:border-warning/40 hover:shadow-warning/10'
+          : 'hover:border-border-strong/50 hover:shadow-textPrimary/5';
+
   return (
-    <SurfaceCard className={`p-4 md:p-5 ${className}`}>
+    <SurfaceCard className={`group border border-border/70 p-4 md:p-5 transition-all duration-300 ${toneHoverClass} ${className}`}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-textMuted">
         {label}
       </p>

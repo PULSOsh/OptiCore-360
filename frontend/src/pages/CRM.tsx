@@ -149,7 +149,7 @@ export function CRM() {
             </div>
             <button
               onClick={openNewCustomer}
-              className="rounded-full bg-brandPrimary px-4 py-2 text-sm font-semibold text-white shadow-[0_16px_35px_-22px_rgba(0,59,59,0.8)] transition hover:bg-brandPrimary-hover"
+              className="rounded-full bg-brandPrimary px-4 py-2 text-sm font-semibold text-white shadow-[0_16px_35px_-22px_rgba(0,59,59,0.8)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-20px_rgba(0,59,59,0.9)] hover:bg-brandPrimary-hover active:scale-95"
             >
               <span className="inline-flex items-center gap-2">
                 <Plus size={16} />
@@ -227,7 +227,7 @@ export function CRM() {
 
         {!loading && displayedCustomers.length > 0 ? (
           <>
-            <div className="hidden lg:block">
+            <div className="hidden lg:block animate-slide-up">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm text-textSecondary">
                   <thead className="bg-surface-alt/70 text-[11px] font-semibold uppercase tracking-[0.3em] text-textMuted">
@@ -240,8 +240,8 @@ export function CRM() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70 bg-surface">
-                    {displayedCustomers.map((customer) => (
-                      <tr key={customer.id} className="group transition hover:bg-background/70">
+                    {displayedCustomers.map((customer, index) => (
+                      <tr key={customer.id} className="group transition-all duration-300 hover:bg-surface-alt/70 hover:shadow-sm" style={{ animationDelay: `${index * 50}ms` }}>
                         <td className="px-6 py-4 font-semibold text-textPrimary">
                           <div className="flex items-center gap-2">
                             {customer.name}
@@ -250,7 +250,7 @@ export function CRM() {
                                 event.stopPropagation();
                                 openEditCustomer(customer);
                               }}
-                              className="text-textMuted opacity-0 transition hover:text-brandPrimary group-hover:opacity-100"
+                              className="text-textMuted opacity-0 transition-all hover:scale-110 hover:text-brandPrimary group-hover:opacity-100"
                             >
                               <Edit2 size={14} />
                             </button>
@@ -285,13 +285,13 @@ export function CRM() {
                           <div className="flex justify-end gap-2">
                             <button
                               onClick={() => openCustomer(customer)}
-                              className="rounded-full bg-brandPrimary-soft px-4 py-2 text-xs font-semibold text-brandPrimary transition hover:bg-brandPrimary hover:text-white"
+                              className="rounded-full bg-brandPrimary-soft px-4 py-2 text-xs font-semibold text-brandPrimary transition-all duration-300 hover:scale-105 hover:bg-brandPrimary hover:text-white hover:shadow-md"
                             >
                               Visao 360
                             </button>
                             <button
                               onClick={() => openEditCustomer(customer)}
-                              className="rounded-full border border-border/70 bg-surface px-4 py-2 text-xs font-semibold text-textPrimary transition hover:border-brandPrimary/30 hover:text-brandPrimary"
+                              className="rounded-full border border-border/70 bg-surface px-4 py-2 text-xs font-semibold text-textPrimary transition-all duration-300 hover:scale-105 hover:border-brandPrimary/40 hover:text-brandPrimary hover:shadow-sm"
                             >
                               Editar
                             </button>
@@ -304,12 +304,13 @@ export function CRM() {
               </div>
             </div>
 
-            <div className="space-y-4 p-4 lg:hidden">
-              {displayedCustomers.map((customer) => (
+            <div className="space-y-4 p-4 lg:hidden animate-slide-up">
+              {displayedCustomers.map((customer, index) => (
                 <button
                   key={customer.id}
+                  style={{ animationDelay: `${index * 50}ms` }}
                   onClick={() => openCustomer(customer)}
-                  className="w-full rounded-[1.75rem] border border-border/70 bg-surface p-4 text-left shadow-[0_18px_50px_-35px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:border-brandPrimary/30"
+                  className="group w-full rounded-[1.75rem] border border-border/70 bg-surface p-4 text-left shadow-[0_18px_50px_-35px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-1 hover:border-brandPrimary/40 hover:shadow-[0_24px_60px_-30px_rgba(0,59,59,0.3)]"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>

@@ -109,10 +109,10 @@ export function Inventory() {
         <PageHeader eyebrow="Operacional" title="Estoque" description="Gerencie produtos e controle de peças." />
         <div className="flex items-center gap-3">
           {reportSuccess && <span className="text-sm font-semibold text-success flex items-center gap-1"><CheckCircle2 size={16}/> Relatório pronto!</span>}
-          <button onClick={handleGenerateReport} disabled={generatingReport} className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-textSecondary hover:bg-surface-alt transition disabled:opacity-50">
+          <button onClick={handleGenerateReport} disabled={generatingReport} className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-textSecondary transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm hover:border-textMuted disabled:opacity-50 active:scale-95">
             {generatingReport ? <Loader2 size={18} className="animate-spin text-brandPrimary" /> : <FileText size={18} />} {generatingReport ? 'Processando...' : 'Gerar Relatório'}
           </button>
-          <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-brandPrimary px-5 py-2.5 text-sm font-semibold text-white hover:bg-brandPrimary-hover transition">
+          <button onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-brandPrimary px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_15px_30px_-15px_rgba(0,59,59,0.9)] hover:bg-brandPrimary-hover active:scale-95">
             <Plus size={18} /> Novo Produto
           </button>
         </div>
@@ -171,7 +171,7 @@ export function Inventory() {
         ) : filtered.length === 0 ? (
           <EmptyState title="Nenhum produto encontrado" description="Tente ajustar sua busca ou adicione um novo produto." className="border-0 bg-transparent" />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto animate-slide-up">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-surface-alt/50 text-textSecondary">
                 <tr>
@@ -183,8 +183,8 @@ export function Inventory() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map(item => (
-                  <tr key={item.id} className="hover:bg-surface-alt/30 transition">
+                {filtered.map((item, index) => (
+                  <tr key={item.id} style={{ animationDelay: `${index * 50}ms` }} className="group transition-all duration-300 hover:bg-surface-alt/70 hover:shadow-sm">
                     <td className="px-4 py-4 font-mono text-xs text-textMuted">{item.code}</td>
                     <td className="px-4 py-4">
                       <p className="font-semibold text-textPrimary">{item.name}</p>

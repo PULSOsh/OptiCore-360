@@ -3,7 +3,7 @@ import { ChevronRight, Edit2, FileText, Mail, Phone, Plus, Search, ShieldAlert, 
 import { useNavigate } from 'react-router-dom';
 
 import { FloatingNotice } from '../components/FloatingNotice';
-import { EmptyState, MetricCard, PageHeader, SurfaceCard } from '../components/PageChrome';
+import { EmptyState, MetricCard, PageHeader, SurfaceCard, ListSkeleton, TableSkeleton } from '../components/PageChrome';
 import { apiPath } from '../services/apiBase';
 import { apiFetch } from '../services/apiClient';
 import type { Customer } from '../types';
@@ -199,10 +199,11 @@ export function CRM() {
 
         {loading ? (
           <div className="p-6">
-            <div className="space-y-3">
-              <div className="h-20 animate-pulse rounded-[1.5rem] bg-surface-alt/80" />
-              <div className="h-20 animate-pulse rounded-[1.5rem] bg-surface-alt/80" />
-              <div className="h-20 animate-pulse rounded-[1.5rem] bg-surface-alt/80" />
+            <div className="hidden lg:block">
+              <TableSkeleton />
+            </div>
+            <div className="lg:hidden">
+              <ListSkeleton />
             </div>
           </div>
         ) : null}

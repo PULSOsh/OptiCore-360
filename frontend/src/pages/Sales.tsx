@@ -18,7 +18,7 @@ import { Link } from 'react-router-dom';
 
 import { ReportButton } from '../reports/ReportButton';
 import { FloatingNotice } from '../components/FloatingNotice';
-import { EmptyState, MetricCard, PageHeader, SurfaceCard } from '../components/PageChrome';
+import { EmptyState, MetricCard, PageHeader, SurfaceCard, CardSkeleton, ListSkeleton } from '../components/PageChrome';
 import { deleteSale, listSales, updateSaleStatus } from '../services/salesApi';
 import { SALE_STATUS, type Sale, type SaleStatus } from '../types';
 
@@ -385,16 +385,22 @@ export function Sales() {
                     </p>
                   </div>
                   <div className="flex-1 space-y-3 overflow-y-auto p-3">
-                    {stageSales.map((sale) => (
-                      <SaleCard key={sale.id} sale={sale} onStatus={changeStatus} onDelete={removeSale} />
-                    ))}
-                    {!stageSales.length ? (
+                    {loading ? (
+                      <>
+                        <CardSkeleton />
+                        <CardSkeleton />
+                      </>
+                    ) : stageSales.length > 0 ? (
+                      stageSales.map((sale) => (
+                        <SaleCard key={sale.id} sale={sale} onStatus={changeStatus} onDelete={removeSale} />
+                      ))
+                    ) : (
                       <EmptyState
-                        title={loading ? 'Carregando...' : 'Etapa livre'}
+                        title="Etapa livre"
                         description="Nenhuma operação nesta fase com os filtros atuais."
                         className="px-4 py-8"
                       />
-                    ) : null}
+                    )}
                   </div>
                 </section>
               );
@@ -405,7 +411,19 @@ export function Sales() {
       ) : (
         <SurfaceCard className="overflow-hidden">
           <div className="divide-y divide-border">
-            {visibleSales.map((sale) => (
+            {loading ? (
+              <div className="p-4 md:p-5">
+                <ListSkeleton items={5} />
+              </div>
+            ) : visibleSales.length === 0 ? (
+              <div className="p-4 md:p-5">
+                <EmptyState
+                  title="Nenhuma venda encontrada"
+                  description="Ajuste os filtros ou inicie um novo orçamento."
+                />
+              </div>
+            ) : (
+              visibleSales.map((sale) => (
               <div
                 key={sale.id}
                 className="grid gap-4 p-4 md:grid-cols-[1.2fr_1fr_0.7fr_auto] md:items-center md:p-5"
@@ -449,9 +467,10 @@ export function Sales() {
                   </div>
                 )}
               </div>
-            ))}
+              ))
+            )}
           </div>
-          {(page > 1 || page < totalPages) && (
+          {!loading && (page > 1 || page < totalPages) && (
             <div className="flex items-center justify-between border-t border-border/70 bg-surface-alt/50 p-4">
               <button
                 disabled={page <= 1}

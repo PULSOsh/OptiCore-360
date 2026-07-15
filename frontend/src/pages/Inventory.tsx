@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Package, Plus, Search, Loader2, X, AlertCircle, FileText, CheckCircle2 } from 'lucide-react';
-import { PageHeader, SurfaceCard } from '../components/PageChrome';
+import { Plus, Search, Loader2, X, AlertCircle, FileText, CheckCircle2 } from 'lucide-react';
+import { PageHeader, SurfaceCard, TableSkeleton, EmptyState } from '../components/PageChrome';
 import { listInventory, createInventoryItem, requestReport, checkReportStatus, type InventoryItem } from '../services/inventoryApi';
 
 export function Inventory() {
@@ -165,11 +165,11 @@ export function Inventory() {
         </div>
 
         {loading ? (
-          <div className="flex h-40 items-center justify-center"><Loader2 size={32} className="animate-spin text-brandPrimary" /></div>
+          <div className="p-4"><TableSkeleton rows={5} /></div>
         ) : error ? (
           <div className="flex h-40 flex-col items-center justify-center text-danger"><AlertCircle size={32} className="mb-2" />{error}</div>
         ) : filtered.length === 0 ? (
-          <div className="flex h-40 flex-col items-center justify-center text-textMuted"><Package size={48} className="mb-4 opacity-50" /><p>Nenhum produto encontrado.</p></div>
+          <EmptyState title="Nenhum produto encontrado" description="Tente ajustar sua busca ou adicione um novo produto." className="border-0 bg-transparent" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">

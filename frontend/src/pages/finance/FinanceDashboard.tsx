@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { SurfaceCard as Card } from '../../components/PageChrome';
+import { SurfaceCard as Card, TableSkeleton, EmptyState } from '../../components/PageChrome';
 import { Plus, Wallet, ArrowDownCircle, ArrowUpCircle, CheckCircle, Clock } from 'lucide-react';
 import { apiFetch } from '../../services/apiClient';
 import { apiPath } from '../../services/apiBase';
@@ -108,7 +108,9 @@ export function FinanceDashboard() {
           </div>
           <div>
             {loading ? (
-              <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-500"></div></div>
+              <div className="p-4"><TableSkeleton rows={5} /></div>
+            ) : transactions.length === 0 ? (
+              <EmptyState title="Nenhum lançamento encontrado." description="Sua lista de lançamentos para o filtro atual está vazia." className="border-0 bg-transparent" />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left text-slate-300">
@@ -123,13 +125,8 @@ export function FinanceDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {transactions.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-slate-500">Nenhum lançamento encontrado.</td>
-                      </tr>
-                    ) : (
-                      transactions.map((tx: any) => (
-                        <tr key={tx.id} className="border-b border-slate-800 hover:bg-slate-800/20">
+                    {transactions.map((tx: any) => (
+                      <tr key={tx.id} className="border-b border-slate-800 hover:bg-slate-800/20">
                           <td className="px-4 py-3 whitespace-nowrap">{new Date(tx.dueDate).toLocaleDateString('pt-BR')}</td>
                           <td className="px-4 py-3 font-medium text-white">{tx.description}</td>
                           <td className="px-4 py-3 text-slate-400">{tx.category?.name || '---'}</td>
@@ -159,8 +156,7 @@ export function FinanceDashboard() {
                             )}
                           </td>
                         </tr>
-                      ))
-                    )}
+                    ))}
                   </tbody>
                 </table>
               </div>

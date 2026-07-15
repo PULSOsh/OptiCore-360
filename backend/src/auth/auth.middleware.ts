@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
-import { prisma } from '../prisma';
+import { prisma, tenantStorage } from '../prisma';
 
 export const AUTH_COOKIE_NAME = 'opticore_session';
 export const CSRF_COOKIE_NAME = 'opticore_csrf';
@@ -101,7 +101,9 @@ export const requireAuthenticated: RequestHandler = async (request, response, ne
       storeId: membership.storeId,
       storeMemberId: membership.id,
     };
-    next();
+    tenantStorage.run({ storeId: membership.storeId }, () => {
+      next();
+    });
   } catch (error) {
     next(error);
   }

@@ -83,9 +83,9 @@ export function createApp(options: { loginThrottleStore?: LoginThrottleStore } =
   app.use('/api/catalog', ...operationGuard, requireCsrf, requirePermission('SETTINGS_WRITE'), catalogRouter);
   app.use('/api/team', ...operationGuard, requireCsrf, requirePermission('TEAM_WRITE', 'TEAM_READ'), teamRouter);
   app.use('/api/campaigns', ...operationGuard, requireCsrf, requirePermission('SETTINGS_WRITE'), campaignRouter);
-  app.use('/api/documents', ...operationGuard, requireCsrf, documentRouter);
+  app.use('/api/documents', ...operationGuard, requireCsrf, requirePermission('SALES_CREATE', 'OS_READ'), documentRouter);
   app.use('/api/store', ...operationGuard, requireCsrf, storeRouter);
-  app.use('/api/finance', ...operationGuard, requireCsrf, financeRouter);
+  app.use('/api/finance', ...operationGuard, requireCsrf, requirePermission('SALES_FINANCE', 'SETTINGS_WRITE'), financeRouter);
   app.post('/api/inventory', ...operationGuard, requireCsrf, requirePermission('INVENTORY_WRITE'), createInventoryItem);
   app.use(express.static(publicDirectory));
   app.use((request, response, next) => { if (request.method !== 'GET' || request.path === '/health' || request.path.startsWith('/api/')) { next(); return; } response.sendFile(path.join(publicDirectory, 'index.html')); });

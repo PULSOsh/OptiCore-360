@@ -1,4 +1,5 @@
 FROM node:20-bookworm-slim AS base
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /app
 
@@ -16,7 +17,6 @@ RUN pnpm --filter @opticore/database build
 RUN pnpm --filter @opticore/api build
 
 FROM base AS runner
-RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules

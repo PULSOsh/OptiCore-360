@@ -6,6 +6,8 @@ import { env } from './env';
 import { authRoutes } from './routes/auth';
 import { unitRoutes } from './routes/units';
 import { auditRoutes } from './routes/audit';
+import { customerRoutes } from './routes/customers';
+import { prescriptionRoutes } from './routes/prescriptions';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -20,6 +22,8 @@ async function main() {
   await app.register(authRoutes);
   await app.register(unitRoutes);
   await app.register(auditRoutes);
+  await app.register(customerRoutes);
+  await app.register(prescriptionRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

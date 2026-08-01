@@ -26,6 +26,13 @@ enum UnitType {
   FRANQUIA
 }
 
+enum ConsentStatus {
+  NAO_INFORMADO
+  CONCEDIDO
+  NEGADO
+  REVOGADO
+}
+
 model Tenant {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
@@ -35,10 +42,12 @@ model Tenant {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  units        Unit[]
-  users        User[]
-  roles        Role[]
-  auditLogs    AuditLog[]
+  units         Unit[]
+  users         User[]
+  roles         Role[]
+  auditLogs     AuditLog[]
+  customers     Customer[]
+  prescriptions Prescription[]
 
   @@map("tenants")
 }
@@ -55,6 +64,7 @@ model Unit {
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberships Membership[]
   auditLogs   AuditLog[]
+  customers   Customer[]
 
   @@index([tenantId])
   @@map("units")
@@ -133,6 +143,85 @@ model Membership {
   @@unique([userId, unitId])
   @@index([unitId])
   @@map("memberships")
+}
+
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  unitId    String   @db.Uuid
+  name      String
+  cpf       String?
+  birthDate DateTime?
+  phone     String?
+  email     String?
+  address   String?
+  notes     String?
+  isActive  Boolean  @default(true)
+
+  personalDataConsent ConsentStatus @default(NAO_INFORMADO)
+  clinicalDataConsent ConsentStatus @default(NAO_INFORMADO)
+  marketingConsent    ConsentStatus @default(NAO_INFORMADO)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit          Unit           @relation(fields: [unitId], references: [id])
+  dependents    Dependent[]
+  prescriptions Prescription[]
+
+  @@index([tenantId, unitId])
+  @@index([tenantId, name])
+  @@map("customers")
+}
+
+model Dependent {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  customerId   String    @db.Uuid
+  name         String
+  birthDate    DateTime?
+  relationship String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@map("dependents")
+}
+
+model Prescription {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @db.Uuid
+  customerId       String    @db.Uuid
+  professionalName String?
+  issuedAt         DateTime
+  expiresAt        DateTime?
+  notes            String?
+
+  odSpherical  Decimal? @db.Decimal(4, 2)
+  odCylinder   Decimal? @db.Decimal(4, 2)
+  odAxis       Int?
+  odAddition   Decimal? @db.Decimal(4, 2)
+  odPrism      Decimal? @db.Decimal(4, 2)
+  odPrismBase  String?
+
+  oeSpherical  Decimal? @db.Decimal(4, 2)
+  oeCylinder   Decimal? @db.Decimal(4, 2)
+  oeAxis       Int?
+  oeAddition   Decimal? @db.Decimal(4, 2)
+  oePrism      Decimal? @db.Decimal(4, 2)
+  oePrismBase  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@map("prescriptions")
 }
 
 model AuditLog {

@@ -10,14 +10,20 @@ interface Crumb {
 }
 
 function defaultCrumb(pathname: string): Crumb {
+  let best: Crumb | null = null;
+  let bestLength = -1;
+
   for (const section of NAV_SECTIONS) {
     for (const item of section.items) {
-      if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
-        return { section: section.section, label: item.label };
+      const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
+      if (matches && item.href.length > bestLength) {
+        best = { section: section.section, label: item.label };
+        bestLength = item.href.length;
       }
     }
   }
-  return { section: 'Gestão', label: 'Dashboard' };
+
+  return best ?? { section: 'Gestão', label: 'Dashboard' };
 }
 
 const CrumbContext = createContext<{ crumb: Crumb; setCrumb: (label: string) => void } | null>(null);

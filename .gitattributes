@@ -1,3 +1,0 @@
-Dockerfile text eol=lf
-docker-entrypoint.sh text eol=lf
-docker-compose.opticore.yml text eol=lf

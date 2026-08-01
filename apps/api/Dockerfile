@@ -1,0 +1,29 @@
+FROM node:20-bookworm-slim AS base
+RUN corepack enable
+WORKDIR /app
+
+FROM base AS deps
+COPY pnpm-workspace.yaml package.json ./
+COPY apps/api/package.json apps/api/package.json
+COPY packages/database/package.json packages/database/package.json
+RUN pnpm install --filter @opticore/api... --frozen-lockfile=false
+
+FROM deps AS build
+COPY packages/database packages/database
+COPY apps/api apps/api
+RUN pnpm --filter @opticore/database generate
+RUN pnpm --filter @opticore/api build
+
+FROM base AS runner
+ENV NODE_ENV=production
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build /app/packages/database ./packages/database
+COPY apps/api/package.json ./apps/api/package.json
+
+COPY --from=build /app/packages/database/node_modules ./packages/database/node_modules
+
+WORKDIR /app/apps/api
+EXPOSE 4000
+CMD sh -c "npx --no-install prisma db push --skip-generate --schema=../../packages/database/prisma/schema.prisma && node dist/server.js"

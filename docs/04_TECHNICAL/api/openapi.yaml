@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info:
+  title: OptiCore 360 API
+  version: 0.1.0
+servers:
+  - url: https://api.example.com/v1
+paths:
+  /customers:
+    get:
+      summary: Listar clientes do tenant
+      responses: {'200': {description: OK}}
+    post:
+      summary: Criar cliente
+      responses: {'201': {description: Criado}}
+  /customers/{customerId}/prescriptions:
+    get:
+      summary: Listar receitas do cliente
+      parameters: [{name: customerId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: OK}}
+    post:
+      summary: Criar receita óptica
+      responses: {'201': {description: Criado}}
+  /lens-compatibility/evaluate:
+    post:
+      summary: Avaliar compatibilidade entre receita, medidas, armação e lente
+      responses: {'200': {description: Avaliação concluída}}
+  /sales:
+    post:
+      summary: Criar venda
+      responses: {'201': {description: Criado}}
+  /service-orders:
+    get:
+      summary: Listar ordens de serviço
+      responses: {'200': {description: OK}}
+    post:
+      summary: Criar ordem de serviço
+      responses: {'201': {description: Criado}}
+  /dashboard/owner:
+    get:
+      summary: Dashboard consolidado do proprietário
+      responses: {'200': {description: OK}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+security: [{bearerAuth: []}]

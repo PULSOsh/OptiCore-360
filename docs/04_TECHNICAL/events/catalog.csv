@@ -1,0 +1,11 @@
+﻿evento,descrição
+customer.created,Cliente criado
+prescription.created,Receita criada
+measurement.validated,Medidas validadas
+sale.completed,Venda concluída
+service_order.created,OS criada
+service_order.stage_changed,Etapa da OS alterada
+inventory.item_reserved,Item reservado
+cashier.closed,Caixa fechado
+payment.overdue,Pagamento vencido
+consent.revoked,Consentimento revogado

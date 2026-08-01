@@ -1,0 +1,52 @@
+﻿ID,Área,História,Objetivo,Prioridade,Trilha
+UI-001,Acesso,Login,Acesso dividido com composição óptica premium,Média,Design/Front-end
+UI-002,Configuração,Onboarding,"Wizard de empresa, unidades, usuários e importação",Média,Design/Front-end
+UI-003,Gestão,Dashboard do proprietário,"Saúde, KPIs, gráfico, operação e widgets",Alta,Design/Front-end
+UI-004,Gestão,Dashboard do gerente,"Equipe, OS, metas, caixa e pendências",Alta,Design/Front-end
+UI-005,Gestão,Dashboard do vendedor,"Leads, tarefas, vendas, orçamento e metas",Alta,Design/Front-end
+UI-006,Navegação,Busca global,"Linguagem natural, comandos e resultados",Média,Design/Front-end
+UI-007,Comercial,CRM e funis,"Kanban, lista, conversão e perdas",Média,Design/Front-end
+UI-008,Comercial,Detalhe do lead,"Histórico, qualificação, tarefas e conversão",Média,Design/Front-end
+UI-009,Clientes,Clientes,"Lista, segmentos, score e duplicidades",Média,Design/Front-end
+UI-010,Clientes,Cliente 360,"Cadastro, timeline, clínico, comercial e financeiro",Média,Design/Front-end
+UI-011,Óptico,Receitas ópticas,"Lista, validade, profissional e histórico",Alta,Design/Front-end
+UI-012,Óptico,Receita e comparação,"OD/OE, comparação e alertas",Alta,Design/Front-end
+UI-013,Óptico,Medidas e centragem,"DNP, altura, armação e validação",Alta,Design/Front-end
+UI-014,Atendimento,Agenda,"Dia, semana, mês, lista e espera",Média,Design/Front-end
+UI-015,Atendimento,Serviços,"Duração, preço, profissional e unidade",Média,Design/Front-end
+UI-016,Atendimento,Atendimentos,"Status, necessidades, próxima ação e resultados",Média,Design/Front-end
+UI-017,Vendas,PDV rápido,"Busca, código, carrinho e pagamento",Alta,Design/Front-end
+UI-018,Vendas,Venda consultiva,Fluxo óptico guiado e resumo lateral,Alta,Design/Front-end
+UI-019,Vendas,Orçamentos,"Alternativas, versões, vencimento e conversão",Alta,Design/Front-end
+UI-020,Vendas,Vendas,"Histórico, status, estornos e documentos",Alta,Design/Front-end
+UI-021,Catálogo,Produtos ópticos,"Tabela, catálogo, margens e variações",Média,Design/Front-end
+UI-022,Catálogo,Armações,"Itens únicos, tamanho, cor, material e estado",Média,Design/Front-end
+UI-023,Catálogo,Catálogo de lentes,"Fabricante, índice, material e tratamento",Média,Design/Front-end
+UI-024,Catálogo,Configurador de lentes,"Compatibilidade, comparação e recomendação",Média,Design/Front-end
+UI-025,Catálogo,Preços e promoções,"Tabelas, margem, campanhas e aprovação",Média,Design/Front-end
+UI-026,Estoque,Estoque óptico,"Saldos, reservas, itens, giro e valor",Média,Design/Front-end
+UI-027,Estoque,Inventário,"Contagem, código, divergência e aprovação",Média,Design/Front-end
+UI-028,Compras,Compras,"Pedidos, recebimento e reposição",Média,Design/Front-end
+UI-029,Compras,Fornecedores e laboratórios,"Desempenho, prazos, custos e ocorrências",Média,Design/Front-end
+UI-030,Operação,Ordens de serviço,"Kanban, lista, prazos e etapas",Alta,Design/Front-end
+UI-031,Operação,Detalhe da OS,"Resumo técnico, timeline e alertas",Alta,Design/Front-end
+UI-032,Operação,Montagem e conferência,"Checklist, divergências, fotos e aprovação",Alta,Design/Front-end
+UI-033,Operação,Entrega e adaptação,"Conferência, assinatura, orientação e pós-venda",Alta,Design/Front-end
+UI-034,Operação,Garantias e remakes,"Triagem, evidências, custos e decisão",Alta,Design/Front-end
+UI-035,Financeiro,Financeiro,"Executivo, operacional, calendário e DRE",Média,Design/Front-end
+UI-036,Financeiro,Contas a pagar e receber,"Tabela, calendário, detalhes e ações",Média,Design/Front-end
+UI-037,Financeiro,Fechamento de caixa,"Conferência, divergências, justificativa e aprovação",Média,Design/Front-end
+UI-038,Financeiro,Crediário,"Limite, risco, parcelas, cobrança e renegociação",Média,Design/Front-end
+UI-039,Gestão,Metas e comissões,"Ranking, comissão, conversão e produtividade",Alta,Design/Front-end
+UI-040,Crescimento,Marketing,"Calendário, campanhas, cupons e leads",Média,Design/Front-end
+UI-041,Crescimento,Fidelidade e pós-venda,"Pontos, cashback, jornadas e retenção",Média,Design/Front-end
+UI-042,Produtividade,Tarefas,"Lista, calendário, Kanban e recorrência",Média,Design/Front-end
+UI-043,Produtividade,Notificações,"Prioridades, módulos e revisão posterior",Média,Design/Front-end
+UI-044,Documentos,Arquivos,"Biblioteca, preview, permissão e versões",Média,Design/Front-end
+UI-045,Gestão,Relatórios,"Biblioteca, construtor, dashboards e favoritos",Alta,Design/Front-end
+UI-046,Administração,Configurações,"Categorias, busca, favoritos e impacto",Média,Design/Front-end
+UI-047,Administração,Usuários e permissões,"Matriz, perfis, exceções e acesso efetivo",Média,Design/Front-end
+UI-048,Administração,Auditoria,"Timeline, filtros e comparação de alterações",Média,Design/Front-end
+UI-049,Administração,Importação,"Wizard, mapeamento, validação e desfazer",Média,Design/Front-end
+UI-050,OptiCore,Admin SaaS,"Tenants, planos, cobrança, uso e suporte",Média,Design/Front-end
+UI-051,Mobile,Aplicativo móvel,"Home, clientes, agenda, OS e tarefas",Média,Design/Front-end

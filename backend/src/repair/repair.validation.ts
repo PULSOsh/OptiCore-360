@@ -1,4 +1,0 @@
-﻿import { REPAIR_STATUS, RepairDomainError, type RepairInput, type RepairStatus } from './repair.types';
-const flow: Record<RepairStatus, RepairStatus[]> = { RECEIVED: [REPAIR_STATUS.ANALYSIS], ANALYSIS: [REPAIR_STATUS.AWAITING_APPROVAL], AWAITING_APPROVAL: [REPAIR_STATUS.IN_PROGRESS], IN_PROGRESS: [REPAIR_STATUS.READY_FOR_PICKUP], READY_FOR_PICKUP: [REPAIR_STATUS.DELIVERED], DELIVERED: [], CANCELLED: [] };
-export function canTransition(from: RepairStatus, to: RepairStatus) { return to === REPAIR_STATUS.CANCELLED ? from !== REPAIR_STATUS.DELIVERED && from !== REPAIR_STATUS.CANCELLED : flow[from]?.includes(to) ?? false; }
-export function validateRepairInput(input: RepairInput) { if (!input.customerId || !input.itemType || !input.itemDescription?.trim() || !input.reportedIssue?.trim()) throw new RepairDomainError('VALIDATION_ERROR', 'Informe cliente, item recebido e defeito relatado.'); }

@@ -17,10 +17,10 @@ export default function ClientesPage() {
       .catch(() => setError('Não foi possível carregar os clientes.'));
   }, []);
 
-  async function handleSearch(event: React.FormEvent) {
-    event.preventDefault();
+  async function handleSearch(value: string) {
+    setSearch(value);
     try {
-      const r = await api.listCustomers(search);
+      const r = await api.listCustomers(value);
       setCustomers(r.customers);
     } catch {
       setError('Não foi possível buscar clientes.');
@@ -28,61 +28,66 @@ export default function ClientesPage() {
   }
 
   return (
-    <div className="page-shell">
-      <div className="page-header">
+    <>
+      <div className="page-head">
         <div>
           <h1>Clientes</h1>
+          <p>Lista, segmentos, score e duplicidades</p>
         </div>
-        <button className="btn-primary" style={{ width: 'auto' }} onClick={() => router.push('/dashboard/clientes/novo')}>
-          Novo cliente
-        </button>
+        <div className="actions">
+          <button className="btn btn-primary" onClick={() => router.push('/dashboard/clientes/novo')}>
+            ＋ Novo cliente
+          </button>
+        </div>
       </div>
-
-      <form onSubmit={handleSearch} style={{ marginBottom: 16, display: 'flex', gap: 8 }}>
-        <input
-          type="search"
-          placeholder="Buscar por nome"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{
-            flex: 1,
-            border: '1px solid var(--cinza-nebuloso)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '10px 14px',
-            fontSize: 14,
-          }}
-        />
-        <button className="btn-secondary" type="submit">
-          Buscar
-        </button>
-      </form>
 
       {error && <div className="auth-error">{error}</div>}
 
-      {customers === null ? null : customers.length === 0 ? (
-        <div className="empty-state">Nenhum cliente cadastrado ainda.</div>
-      ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Telefone</th>
-              <th>E-mail</th>
-              <th>Cadastrado em</th>
-            </tr>
-          </thead>
-          <tbody>
-            {customers.map((c) => (
-              <tr key={c.id} onClick={() => router.push(`/dashboard/clientes/${c.id}`)}>
-                <td>{c.name}</td>
-                <td>{c.phone ?? '—'}</td>
-                <td>{c.email ?? '—'}</td>
-                <td>{new Date(c.createdAt).toLocaleDateString('pt-BR')}</td>
+      <div className="card table-card">
+        <div className="table-toolbar">
+          <input
+            className="input"
+            style={{ flex: 1 }}
+            placeholder="Buscar em clientes..."
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+          />
+          <span className="chip active">Todos</span>
+          <span className="chip">Recorrentes</span>
+          <span className="chip">Inativos</span>
+        </div>
+
+        {customers === null ? null : customers.length === 0 ? (
+          <div className="empty-state">Nenhum cliente cadastrado ainda.</div>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>E-mail</th>
+                <th>Cadastrado em</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+            </thead>
+            <tbody>
+              {customers.map((c) => (
+                <tr key={c.id} onClick={() => router.push(`/dashboard/clientes/${c.id}`)}>
+                  <td>
+                    <b>{c.name}</b>
+                    <br />
+                    <small className="muted">{c.cpf ?? 'sem CPF cadastrado'}</small>
+                  </td>
+                  <td>{c.phone ?? '—'}</td>
+                  <td>{c.email ?? '—'}</td>
+                  <td>{new Date(c.createdAt).toLocaleDateString('pt-BR')}</td>
+                  <td>›</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </>
   );
 }

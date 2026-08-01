@@ -38,45 +38,68 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-shell">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <h1 className="auth-title">OptiCore 360</h1>
-        <p className="auth-subtitle">Entre para gerenciar sua ótica.</p>
-
-        {error && <div className="auth-error">{error}</div>}
-
-        <div className="form-field">
-          <label htmlFor="email">E-mail</label>
-          <input
-            id="email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+    <div className="login-page">
+      <section className="login-art">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="brand-mark" style={{ width: 34, height: 34 }} />
+          <strong style={{ fontSize: 17 }}>OptiCore 360</strong>
         </div>
-
-        <div className="form-field">
-          <label htmlFor="password">Senha</label>
-          <input
-            id="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-
-        <button className="btn-primary" type="submit" disabled={loading}>
-          {loading ? 'Entrando...' : 'Entrar'}
-        </button>
-
-        <p className="auth-footer">
-          Ainda não tem conta? <Link href="/registro">Comece o teste grátis de 7 dias</Link>
+        <h1>Gestão óptica completa, com clareza em cada decisão.</h1>
+        <p>
+          Vendas, receitas, medidas, lentes, ordens de serviço, estoque e resultados conectados em uma experiência
+          premium.
         </p>
-      </form>
+        <div className="login-chips">
+          <span className="chip">ERP óptico</span>
+          <span className="chip">Multiunidade</span>
+          <span className="chip">SaaS</span>
+        </div>
+      </section>
+
+      <section className="login-form">
+        <form className="login-box" onSubmit={handleSubmit}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="brand-mark" style={{ width: 30, height: 30 }} />
+            <strong style={{ color: 'var(--green-900)', fontSize: 15 }}>OptiCore 360</strong>
+          </div>
+          <h2>Bem-vindo de volta</h2>
+          <p className="muted">Acesse a operação da sua ótica.</p>
+
+          {error && <div className="auth-error">{error}</div>}
+
+          <div className="login-field">
+            <label htmlFor="email">E-mail</label>
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className="login-field">
+            <label htmlFor="password">Senha</label>
+            <input
+              id="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+
+          <button className="btn btn-primary login-submit" type="submit" disabled={loading}>
+            {loading ? 'Entrando...' : 'Entrar no sistema'}
+          </button>
+
+          <p className="muted" style={{ textAlign: 'center', marginTop: 20 }}>
+            Ainda não tem conta? <Link href="/registro">Comece o teste grátis de 7 dias</Link>
+          </p>
+        </form>
+      </section>
     </div>
   );
 }

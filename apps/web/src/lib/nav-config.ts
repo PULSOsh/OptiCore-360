@@ -1,0 +1,23 @@
+export interface NavItem {
+  label: string;
+  href: string;
+}
+
+export interface NavSection {
+  section: string;
+  icon: string;
+  items: NavItem[];
+}
+
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    section: 'Gestão',
+    icon: '◫',
+    items: [{ label: 'Dashboard', href: '/dashboard' }],
+  },
+  {
+    section: 'Clientes',
+    icon: '◎',
+    items: [{ label: 'Clientes', href: '/dashboard/clientes' }],
+  },
+];

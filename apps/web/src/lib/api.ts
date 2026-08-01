@@ -77,6 +77,7 @@ export interface Prescription {
   issuedAt: string;
   expiresAt: string | null;
   notes: string | null;
+  createdAt: string;
   odSpherical: string | null;
   odCylinder: string | null;
   odAxis: number | null;

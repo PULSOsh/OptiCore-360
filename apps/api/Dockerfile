@@ -15,6 +15,7 @@ RUN pnpm --filter @opticore/database generate
 RUN pnpm --filter @opticore/api build
 
 FROM base AS runner
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
@@ -26,4 +27,4 @@ COPY --from=build /app/packages/database/node_modules ./packages/database/node_m
 
 WORKDIR /app/apps/api
 EXPOSE 4000
-CMD sh -c "npx --no-install prisma db push --skip-generate --schema=../../packages/database/prisma/schema.prisma && node dist/server.js"
+CMD ["sh", "-c", "node ../../packages/database/node_modules/prisma/build/index.js db push --skip-generate --schema=../../packages/database/prisma/schema.prisma && node dist/server.js"]

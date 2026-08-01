@@ -12,6 +12,7 @@ FROM deps AS build
 COPY packages/database packages/database
 COPY apps/api apps/api
 RUN pnpm --filter @opticore/database generate
+RUN pnpm --filter @opticore/database build
 RUN pnpm --filter @opticore/api build
 
 FROM base AS runner

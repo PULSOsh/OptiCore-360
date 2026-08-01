@@ -242,34 +242,36 @@ export default function ClienteDetailPage() {
             {customer.prescriptions.length === 0 ? (
               <div className="empty-state">Nenhuma receita cadastrada ainda.</div>
             ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Emitida em</th>
-                    <th>Validade</th>
-                    <th>Profissional</th>
-                    <th>OD</th>
-                    <th>OE</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {customer.prescriptions.map((p) => {
-                    const expired = p.expiresAt ? new Date(p.expiresAt) < today : false;
-                    return (
-                      <tr key={p.id}>
-                        <td>{new Date(p.issuedAt).toLocaleDateString('pt-BR')}</td>
-                        <td>
-                          {p.expiresAt ? new Date(p.expiresAt).toLocaleDateString('pt-BR') : '—'}{' '}
-                          {expired && <span className="status attention">vencida</span>}
-                        </td>
-                        <td>{p.professionalName ?? '—'}</td>
-                        <td>{formatEyeFull(p.odSpherical, p.odCylinder, p.odAxis)}</td>
-                        <td>{formatEyeFull(p.oeSpherical, p.oeCylinder, p.oeAxis)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Emitida em</th>
+                      <th>Validade</th>
+                      <th>Profissional</th>
+                      <th>OD</th>
+                      <th>OE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customer.prescriptions.map((p) => {
+                      const expired = p.expiresAt ? new Date(p.expiresAt) < today : false;
+                      return (
+                        <tr key={p.id}>
+                          <td>{new Date(p.issuedAt).toLocaleDateString('pt-BR')}</td>
+                          <td>
+                            {p.expiresAt ? new Date(p.expiresAt).toLocaleDateString('pt-BR') : '—'}{' '}
+                            {expired && <span className="status attention">vencida</span>}
+                          </td>
+                          <td>{p.professionalName ?? '—'}</td>
+                          <td>{formatEyeFull(p.odSpherical, p.odCylinder, p.odAxis)}</td>
+                          <td>{formatEyeFull(p.oeSpherical, p.oeCylinder, p.oeAxis)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </>

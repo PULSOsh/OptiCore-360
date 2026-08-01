@@ -215,6 +215,25 @@ button {
   flex: 1;
 }
 
+.menu-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(13, 59, 56, 0.08);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.64);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--green-900);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
 .search-btn {
   width: min(390px, 36vw);
   height: 40px;
@@ -667,6 +686,14 @@ button {
 .table-card {
   padding: 0;
   overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.rx-grid-scroll {
+  overflow-x: auto;
 }
 
 .table-toolbar {
@@ -1171,8 +1198,34 @@ button {
   .app {
     display: block;
   }
+  .menu-btn {
+    display: flex;
+  }
   .sidebar {
-    display: none;
+    position: fixed;
+    width: min(82vw, 280px);
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 60;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .sidebar-backdrop.show {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 46, 43, 0.35);
+    backdrop-filter: blur(3px);
+    z-index: 55;
+  }
+  .tenant strong,
+  .tenant small,
+  .nav a span:not(.nav-icon),
+  .nav-section,
+  .powered,
+  .brand span {
+    display: revert;
   }
   .main {
     padding: 0 14px 30px;
@@ -1192,18 +1245,32 @@ button {
   .prescription-visual {
     grid-template-columns: 1fr;
   }
+  .split .side-panel {
+    position: static;
+    top: auto;
+  }
   .page-head {
     align-items: flex-start;
     flex-direction: column;
   }
   .actions {
     margin-left: 0;
+    width: 100%;
+  }
+  .actions .btn {
+    flex: 1;
   }
   .login-page {
     grid-template-columns: 1fr;
   }
   .login-art {
     display: none;
+  }
+  .login-form {
+    padding: 30px 22px;
+  }
+  .rx-grid {
+    min-width: 620px;
   }
 }
 
@@ -1219,5 +1286,16 @@ button {
   }
   .page-head h1 {
     font-size: 23px;
+  }
+  .search-btn span:not(.key) {
+    display: none;
+  }
+  .search-btn {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .command-results {
+    grid-template-columns: 1fr;
   }
 }

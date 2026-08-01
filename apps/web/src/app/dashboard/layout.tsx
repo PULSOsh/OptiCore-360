@@ -61,6 +61,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { crumb } = useCrumb();
   const [commandOpen, setCommandOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     function handleKeydown(e: KeyboardEvent) {
@@ -68,11 +69,18 @@ function Shell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setCommandOpen((v) => !v);
       }
-      if (e.key === 'Escape') setCommandOpen(false);
+      if (e.key === 'Escape') {
+        setCommandOpen(false);
+        setMenuOpen(false);
+      }
     }
     window.addEventListener('keydown', handleKeydown);
     return () => window.removeEventListener('keydown', handleKeydown);
   }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   async function handleLogout() {
     await api.logout();
@@ -84,7 +92,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app">
-      <aside className="sidebar">
+      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <Link href="/dashboard" className="brand">
           <span className="brand-mark" />
           <span>OptiCore 360</span>
@@ -125,8 +133,17 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
+      <div
+        className={`sidebar-backdrop ${menuOpen ? 'show' : ''}`}
+        onClick={() => setMenuOpen(false)}
+        aria-hidden="true"
+      />
+
       <main className="main">
         <header className="topbar">
+          <button className="menu-btn" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}>
+            ☰
+          </button>
           <div className="crumb">
             {tenantName} <span>›</span> {crumb.section} <span>›</span> <b>{crumb.label}</b>
           </div>

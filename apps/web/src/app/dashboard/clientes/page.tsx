@@ -60,32 +60,34 @@ export default function ClientesPage() {
         {customers === null ? null : customers.length === 0 ? (
           <div className="empty-state">Nenhum cliente cadastrado ainda.</div>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nome</th>
-                <th>Telefone</th>
-                <th>E-mail</th>
-                <th>Cadastrado em</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((c) => (
-                <tr key={c.id} onClick={() => router.push(`/dashboard/clientes/${c.id}`)}>
-                  <td>
-                    <b>{c.name}</b>
-                    <br />
-                    <small className="muted">{c.cpf ?? 'sem CPF cadastrado'}</small>
-                  </td>
-                  <td>{c.phone ?? '—'}</td>
-                  <td>{c.email ?? '—'}</td>
-                  <td>{new Date(c.createdAt).toLocaleDateString('pt-BR')}</td>
-                  <td>›</td>
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Telefone</th>
+                  <th>E-mail</th>
+                  <th>Cadastrado em</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {customers.map((c) => (
+                  <tr key={c.id} onClick={() => router.push(`/dashboard/clientes/${c.id}`)}>
+                    <td>
+                      <b>{c.name}</b>
+                      <br />
+                      <small className="muted">{c.cpf ?? 'sem CPF cadastrado'}</small>
+                    </td>
+                    <td>{c.phone ?? '—'}</td>
+                    <td>{c.email ?? '—'}</td>
+                    <td>{new Date(c.createdAt).toLocaleDateString('pt-BR')}</td>
+                    <td>›</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </>

@@ -150,15 +150,17 @@ export function NovaReceitaForm({ customerId, onCreated }: { customerId: string;
       <div className="card-title" style={{ marginTop: 20 }}>
         <h3>Refração</h3>
       </div>
-      <div className="rx-grid">
-        <div />
-        {['ESF', 'CIL', 'EIXO', 'ADIÇÃO', 'PRISMA', 'BASE'].map((x) => (
-          <div className="rx-cell rx-head" key={x}>
-            {x}
-          </div>
-        ))}
-        <EyeRow label="OD" value={od} onChange={setOd} />
-        <EyeRow label="OE" value={oe} onChange={setOe} />
+      <div className="rx-grid-scroll">
+        <div className="rx-grid">
+          <div />
+          {['ESF', 'CIL', 'EIXO', 'ADIÇÃO', 'PRISMA', 'BASE'].map((x) => (
+            <div className="rx-cell rx-head" key={x}>
+              {x}
+            </div>
+          ))}
+          <EyeRow label="OD" value={od} onChange={setOd} />
+          <EyeRow label="OE" value={oe} onChange={setOe} />
+        </div>
       </div>
 
       <div className="field" style={{ marginTop: 16 }}>

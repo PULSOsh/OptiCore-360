@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma, TenantPlan } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+import { sendEmail, planChangedEmailTemplate } from '../lib/email';
 
 const updatePlanSchema = z.object({
   plan: z.nativeEnum(TenantPlan),
@@ -36,6 +37,12 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
       entity: 'Tenant',
       entityId: user.tenantId,
       metadata: { from: tenant.plan, to: plan },
+    });
+
+    await sendEmail({
+      to: user.email,
+      subject: 'Plano atualizado',
+      html: planChangedEmailTemplate(user.name, updated.name, plan),
     });
 
     return reply.send({ tenant: updated });

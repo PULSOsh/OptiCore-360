@@ -141,12 +141,8 @@ export default function TarefasPage() {
       )}
 
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(230px, 1fr))',
-          gap: 12,
-          overflowX: 'auto',
-        }}
+        className="kanban-grid"
+        style={{ '--kanban-cols': 'repeat(3, minmax(230px, 1fr))' } as React.CSSProperties}
       >
         {STAGES.map((stage) => {
           const stageTasks = tasks.filter((t) => t.status === stage.value);

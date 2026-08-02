@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { prisma, BudgetStatus } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
-import { sendEmail, budgetSentEmailTemplate } from '../lib/email';
 
 const itemSchema = z.object({
   description: z.string().min(1),
@@ -143,10 +142,7 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: 'dados_invalidos' });
     }
 
-    const budget = await prisma.budget.findFirst({
-      where: { id, tenantId: user.tenantId },
-      include: { items: true, customer: true },
-    });
+    const budget = await prisma.budget.findFirst({ where: { id, tenantId: user.tenantId } });
     if (!budget) {
       return reply.code(404).send({ error: 'nao_encontrado' });
     }
@@ -169,15 +165,6 @@ export async function budgetRoutes(app: FastifyInstance): Promise<void> {
       entityId: id,
       metadata: { from: budget.status, to: status },
     });
-
-    if (status === BudgetStatus.ENVIADO && budget.status !== BudgetStatus.ENVIADO && budget.customer.email) {
-      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
-      await sendEmail({
-        to: budget.customer.email,
-        subject: 'Você recebeu um novo orçamento',
-        html: budgetSentEmailTemplate(budget.customer.name, tenant?.name ?? '', computeTotal(budget.items)),
-      });
-    }
 
     return reply.send({ budget: updated });
   });

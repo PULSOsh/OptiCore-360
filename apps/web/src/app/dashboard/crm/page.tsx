@@ -182,12 +182,8 @@ export default function CrmPage() {
       )}
 
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(6, minmax(220px, 1fr))',
-          gap: 12,
-          overflowX: 'auto',
-        }}
+        className="kanban-grid"
+        style={{ '--kanban-cols': 'repeat(6, minmax(220px, 1fr))' } as React.CSSProperties}
       >
         {STAGES.map((stage) => {
           const stageLeads = leads.filter((l) => l.stage === stage.value);

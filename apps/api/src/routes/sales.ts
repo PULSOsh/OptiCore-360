@@ -6,7 +6,6 @@ import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
 import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-totals';
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
-import { sendEmail, saleReceiptEmailTemplate } from '../lib/email';
 import { createNotification } from '../lib/notifications';
 import { applyCoupon, CouponError } from '../lib/coupons';
 import { assertCreditAvailable, CreditError } from '../lib/credit';
@@ -205,17 +204,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     await notifyLowStockLenses(user.tenantId, customer.unitId, lowStockLensIds);
 
-    const saleTotals = computeSaleTotals(sale);
-    if (sale.status === SaleStatus.PAGA && customer.email) {
-      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
-      await sendEmail({
-        to: customer.email,
-        subject: 'Pagamento confirmado',
-        html: saleReceiptEmailTemplate(customer.name, tenant?.name ?? '', saleTotals.total, sale.id),
-      });
-    }
-
-    return reply.code(201).send({ sale: { ...sale, ...saleTotals } });
+    return reply.code(201).send({ sale: { ...sale, ...computeSaleTotals(sale) } });
   });
 
   app.get('/sales/:id', { preHandler: requireAuth }, async (request, reply) => {
@@ -341,18 +330,6 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     await notifyLowStockLenses(user.tenantId, budget.unitId, lowStockLensIds);
 
-    if (sale.status === SaleStatus.PAGA) {
-      const customer = await prisma.customer.findUnique({ where: { id: budget.customerId } });
-      if (customer?.email) {
-        const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
-        await sendEmail({
-          to: customer.email,
-          subject: 'Pagamento confirmado',
-          html: saleReceiptEmailTemplate(customer.name, tenant?.name ?? '', computeSaleTotals(sale).total, sale.id),
-        });
-      }
-    }
-
     return reply.code(201).send({ sale: { ...sale, ...computeSaleTotals(sale) } });
   });
 
@@ -366,7 +343,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     const sale = await prisma.sale.findFirst({
       where: { id, tenantId: user.tenantId },
-      include: { items: true, payments: true, customer: true },
+      include: { items: true, payments: true },
     });
     if (!sale) {
       return reply.code(404).send({ error: 'nao_encontrado' });
@@ -405,15 +382,6 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       entityId: sale.id,
       metadata: { method, amount },
     });
-
-    if (updated.status === SaleStatus.PAGA && sale.status !== SaleStatus.PAGA && sale.customer.email) {
-      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
-      await sendEmail({
-        to: sale.customer.email,
-        subject: 'Pagamento confirmado',
-        html: saleReceiptEmailTemplate(sale.customer.name, tenant?.name ?? '', computeSaleTotals(updated).total, sale.id),
-      });
-    }
 
     return reply.code(201).send({ sale: { ...updated, ...computeSaleTotals(updated) } });
   });

@@ -71,12 +71,8 @@ export default function ConsertoOculosPage() {
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, minmax(230px, 1fr))',
-          gap: 12,
-          overflowX: 'auto',
-        }}
+        className="kanban-grid"
+        style={{ '--kanban-cols': 'repeat(5, minmax(230px, 1fr))' } as React.CSSProperties}
       >
         {STAGES.map((stage) => {
           const stageOrders = orders.filter((o) => o.status === stage.value);

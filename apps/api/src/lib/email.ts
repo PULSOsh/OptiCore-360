@@ -64,38 +64,18 @@ export function welcomeEmailTemplate(userName: string, companyName: string): str
   );
 }
 
-export function budgetSentEmailTemplate(customerName: string, companyName: string, total: number): string {
-  return layout(
-    'Seu orçamento chegou',
-    `<p style="color:#33413c; font-size:14px; line-height:1.6;">
-       Olá, ${customerName}. A <b>${companyName}</b> enviou um orçamento no valor de
-       <b>${currency(total)}</b> para sua avaliação. Entre em contato com a loja para tirar dúvidas ou aprovar.
-     </p>`,
-  );
-}
+const PLAN_LABEL: Record<string, string> = {
+  BASICO: 'Básico',
+  PROFISSIONAL: 'Profissional',
+  ENTERPRISE: 'Enterprise',
+};
 
-export function saleReceiptEmailTemplate(customerName: string, companyName: string, total: number, saleId: string): string {
+export function planChangedEmailTemplate(userName: string, companyName: string, plan: string): string {
   return layout(
-    'Pagamento confirmado',
+    'Plano atualizado',
     `<p style="color:#33413c; font-size:14px; line-height:1.6;">
-       Olá, ${customerName}. Recebemos a quitação do valor de <b>${currency(total)}</b> referente ao pedido
-       <b>#${saleId.slice(0, 8)}</b> na <b>${companyName}</b>. Obrigado pela confiança!
-     </p>`,
-  );
-}
-
-export function warrantyUpdateEmailTemplate(
-  customerName: string,
-  companyName: string,
-  statusLabel: string,
-  resolution?: string | null,
-): string {
-  return layout(
-    'Atualização da sua garantia',
-    `<p style="color:#33413c; font-size:14px; line-height:1.6;">
-       Olá, ${customerName}. Sua solicitação de garantia na <b>${companyName}</b> teve uma atualização de status:
-       <b>${statusLabel}</b>.
-       ${resolution ? `<br/><br/><i>${resolution}</i>` : ''}
+       Olá, ${userName}. A assinatura da <b>${companyName}</b> no OptiCore 360 foi atualizada para o plano
+       <b>${PLAN_LABEL[plan] ?? plan}</b>.
      </p>`,
   );
 }

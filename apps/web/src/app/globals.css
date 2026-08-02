@@ -367,6 +367,13 @@ button {
   display: inline;
 }
 
+.kanban-grid {
+  display: grid;
+  grid-template-columns: var(--kanban-cols, repeat(3, minmax(230px, 1fr)));
+  gap: 12px;
+  overflow-x: auto;
+}
+
 .btn-link:hover:not(:disabled) {
   color: var(--green-900);
   text-decoration: underline;
@@ -1373,12 +1380,12 @@ a:focus-visible,
   .sidebar {
     position: fixed;
     width: min(82vw, 280px);
-    transform: translateX(-100%);
-    transition: transform 0.25s ease;
+    left: -300px;
+    transition: left 0.25s ease;
     z-index: 60;
   }
   .sidebar.open {
-    transform: translateX(0);
+    left: 0;
   }
   .sidebar-backdrop.show {
     display: block;
@@ -1418,6 +1425,13 @@ a:focus-visible,
     grid-template-columns: 1fr !important;
     border-bottom: 1px solid var(--border);
     padding-bottom: 12px;
+  }
+  .kanban-grid {
+    grid-template-columns: 1fr !important;
+    overflow-x: visible;
+  }
+  .table th {
+    font-size: 11px;
   }
   .item-row-grid .btn-link {
     justify-self: start;

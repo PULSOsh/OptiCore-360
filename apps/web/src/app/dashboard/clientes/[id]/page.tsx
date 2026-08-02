@@ -12,6 +12,7 @@ import {
   type CompatibilityResult,
   type Budget,
   type Sale,
+  type ServiceOrder,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
@@ -34,6 +35,23 @@ const SALE_STATUS: Record<string, { label: string; className: string }> = {
   PAGA: { label: 'Paga', className: 'ok' },
   CANCELADA: { label: 'Cancelada', className: 'critical' },
 };
+
+const OS_STATUS: Record<string, { label: string; className: string }> = {
+  AGUARDANDO_LABORATORIO: { label: 'Aguardando laboratório', className: 'attention' },
+  EM_MONTAGEM: { label: 'Em montagem', className: 'attention' },
+  CONFERENCIA: { label: 'Conferência', className: 'attention' },
+  PRONTO_ENTREGA: { label: 'Pronto para entrega', className: 'ok' },
+  ENTREGUE: { label: 'Entregue', className: 'ok' },
+  CANCELADA: { label: 'Cancelada', className: 'critical' },
+};
+
+const OS_STAGE_ORDER = ['AGUARDANDO_LABORATORIO', 'EM_MONTAGEM', 'CONFERENCIA', 'PRONTO_ENTREGA', 'ENTREGUE'];
+
+function nextOsStage(status: string): string | null {
+  const index = OS_STAGE_ORDER.indexOf(status);
+  if (index === -1 || index === OS_STAGE_ORDER.length - 1) return null;
+  return OS_STAGE_ORDER[index + 1];
+}
 
 const PAYMENT_METHODS: { value: string; label: string }[] = [
   { value: 'DINHEIRO', label: 'Dinheiro' },
@@ -83,6 +101,8 @@ export default function ClienteDetailPage() {
   const [lenses, setLenses] = useState<Lens[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [serviceOrders, setServiceOrders] = useState<ServiceOrder[]>([]);
+  const [osError, setOsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
@@ -110,6 +130,8 @@ export default function ClienteDetailPage() {
       setBudgets(budgets);
       const { sales } = await api.listSales(params.id);
       setSales(sales);
+      const { serviceOrders } = await api.listServiceOrders(params.id);
+      setServiceOrders(serviceOrders);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError('Cliente não encontrado.');
@@ -193,6 +215,28 @@ export default function ClienteDetailPage() {
       reload();
     } catch {
       setSaleError('Não foi possível cancelar a venda.');
+    }
+  }
+
+  async function handleCreateServiceOrder(saleId: string) {
+    setOsError(null);
+    try {
+      await api.createServiceOrder(saleId);
+      reload();
+    } catch {
+      setOsError('Não foi possível abrir a ordem de serviço.');
+    }
+  }
+
+  async function handleAdvanceServiceOrder(os: ServiceOrder) {
+    const next = nextOsStage(os.status);
+    if (!next) return;
+    setOsError(null);
+    try {
+      await api.updateServiceOrderStatus(os.id, next);
+      reload();
+    } catch {
+      setOsError('Não foi possível mover a ordem de serviço.');
     }
   }
 
@@ -753,6 +797,82 @@ export default function ClienteDetailPage() {
         </>
       )}
 
+      {tab === 'Atendimentos' && (
+        <>
+          {osError && <div className="auth-error">{osError}</div>}
+
+          {(() => {
+            const salesWithoutOs = sales.filter(
+              (s) => s.status !== 'CANCELADA' && !serviceOrders.some((os) => os.saleId === s.id),
+            );
+            return salesWithoutOs.length > 0 ? (
+              <div className="card" style={{ marginBottom: 16 }}>
+                <div className="card-title">
+                  <h3>Abrir ordem de serviço</h3>
+                </div>
+                {salesWithoutOs.map((s) => (
+                  <div className="list-row" key={s.id}>
+                    <span style={{ fontSize: 11 }}>
+                      Venda de {new Date(s.createdAt).toLocaleDateString('pt-BR')} —{' '}
+                      {s.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    </span>
+                    <span />
+                    <button className="btn-link" onClick={() => handleCreateServiceOrder(s.id)}>
+                      abrir OS
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null;
+          })()}
+
+          {serviceOrders.length === 0 ? (
+            <div className="card">
+              <div className="empty-state">Nenhuma ordem de serviço registrada ainda.</div>
+            </div>
+          ) : (
+            <div className="card table-card">
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Aberta em</th>
+                      <th>Itens</th>
+                      <th>Status</th>
+                      <th>Entregue em</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {serviceOrders.map((os) => {
+                      const statusInfo = OS_STATUS[os.status] ?? { label: os.status, className: 'info' };
+                      const next = nextOsStage(os.status);
+                      return (
+                        <tr key={os.id}>
+                          <td>{new Date(os.createdAt).toLocaleDateString('pt-BR')}</td>
+                          <td>{os.sale?.items.length ?? 0} item(ns)</td>
+                          <td>
+                            <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
+                          </td>
+                          <td>{os.deliveredAt ? new Date(os.deliveredAt).toLocaleDateString('pt-BR') : '—'}</td>
+                          <td>
+                            {next && (
+                              <button className="btn-link" onClick={() => handleAdvanceServiceOrder(os)}>
+                                avançar para {OS_STATUS[next]?.label.toLowerCase()}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
       {tab === 'Documentos' && (
         <div className="card table-card">
           {sales.length === 0 ? (
@@ -801,6 +921,7 @@ export default function ClienteDetailPage() {
         tab !== 'Medidas' &&
         tab !== 'Orçamentos' &&
         tab !== 'Compras' &&
+        tab !== 'Atendimentos' &&
         tab !== 'Documentos' && (
         <div className="card">
           <div className="empty-state">Este módulo ainda está em construção e chega em uma próxima fase.</div>

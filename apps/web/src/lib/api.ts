@@ -356,6 +356,23 @@ export interface CreateLeadInput {
   notes?: string;
 }
 
+export interface ServiceOrder {
+  id: string;
+  customerId: string;
+  saleId: string;
+  status: string;
+  expectedDate: string | null;
+  deliveredAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  sale?: { id: string; items: SaleItem[] };
+}
+
+export interface CreateServiceOrderInput {
+  expectedDate?: string;
+  notes?: string;
+}
+
 export interface LensStock {
   id: string;
   unitId: string;
@@ -475,6 +492,19 @@ export const api = {
     request<{ lead: Lead }>('/leads', { method: 'POST', body: JSON.stringify(input) }),
   updateLead: (id: string, input: UpdateLeadInput) =>
     request<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+
+  listServiceOrders: (customerId: string) =>
+    request<{ serviceOrders: ServiceOrder[] }>(`/customers/${customerId}/service-orders`),
+  createServiceOrder: (saleId: string, input: CreateServiceOrderInput = {}) =>
+    request<{ serviceOrder: ServiceOrder }>(`/sales/${saleId}/service-orders`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateServiceOrderStatus: (id: string, status: string) =>
+    request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
 
   getLensStock: (lensId: string) =>
     request<{ stocks: LensStock[]; movements: StockMovementRecord[] }>(`/lenses/${lensId}/stock`),

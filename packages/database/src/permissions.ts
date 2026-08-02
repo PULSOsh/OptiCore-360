@@ -24,6 +24,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'lead.view', description: 'Consultar leads do funil comercial' },
   { code: 'stock.manage', description: 'Registrar entradas, saídas e ajustes de estoque' },
   { code: 'stock.view', description: 'Consultar estoque de lentes' },
+  { code: 'serviceorder.manage', description: 'Criar e movimentar ordens de serviço' },
+  { code: 'serviceorder.view', description: 'Consultar ordens de serviço' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -42,6 +44,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'lead.manage',
   'lead.view',
   'stock.view',
+  'serviceorder.manage',
+  'serviceorder.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage'];

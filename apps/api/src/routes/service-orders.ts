@@ -1,0 +1,122 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { prisma, ServiceOrderStatus } from '@opticore/database';
+import { requireAuth, hasPermission } from '../lib/auth-guard';
+import { writeAudit } from '../lib/audit';
+
+const createServiceOrderSchema = z.object({
+  expectedDate: z.string().datetime().optional(),
+  notes: z.string().optional(),
+});
+
+const updateStatusSchema = z.object({
+  status: z.nativeEnum(ServiceOrderStatus),
+});
+
+export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/customers/:customerId/service-orders', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { customerId } = request.params as { customerId: string };
+
+    const customer = await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId } });
+    if (!customer) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, customer.unitId, 'serviceorder.view')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const serviceOrders = await prisma.serviceOrder.findMany({
+      where: { customerId, tenantId: user.tenantId },
+      include: { sale: { include: { items: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return reply.send({ serviceOrders });
+  });
+
+  app.post('/sales/:id/service-orders', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = createServiceOrderSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!sale) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, sale.unitId, 'serviceorder.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const existing = await prisma.serviceOrder.findUnique({ where: { saleId: sale.id } });
+    if (existing) {
+      return reply.code(409).send({ error: 'ordem_ja_existe' });
+    }
+
+    const { expectedDate, notes } = parsed.data;
+
+    const serviceOrder = await prisma.serviceOrder.create({
+      data: {
+        tenantId: user.tenantId,
+        unitId: sale.unitId,
+        customerId: sale.customerId,
+        saleId: sale.id,
+        expectedDate: expectedDate ? new Date(expectedDate) : undefined,
+        notes,
+      },
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: sale.unitId,
+      action: 'serviceorder.created',
+      entity: 'ServiceOrder',
+      entityId: serviceOrder.id,
+      metadata: { saleId: sale.id },
+    });
+
+    return reply.code(201).send({ serviceOrder });
+  });
+
+  app.patch('/service-orders/:id/status', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = updateStatusSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos' });
+    }
+
+    const serviceOrder = await prisma.serviceOrder.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!serviceOrder) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, serviceOrder.unitId, 'serviceorder.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const { status } = parsed.data;
+    const updated = await prisma.serviceOrder.update({
+      where: { id },
+      data: {
+        status,
+        deliveredAt: status === ServiceOrderStatus.ENTREGUE ? new Date() : serviceOrder.deliveredAt,
+      },
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: serviceOrder.unitId,
+      action: 'serviceorder.status_changed',
+      entity: 'ServiceOrder',
+      entityId: id,
+      metadata: { from: serviceOrder.status, to: status },
+    });
+
+    return reply.send({ serviceOrder: updated });
+  });
+}

@@ -103,6 +103,15 @@ enum StockMovementType {
   AJUSTE
 }
 
+enum ServiceOrderStatus {
+  AGUARDANDO_LABORATORIO
+  EM_MONTAGEM
+  CONFERENCIA
+  PRONTO_ENTREGA
+  ENTREGUE
+  CANCELADA
+}
+
 model Tenant {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
@@ -126,6 +135,7 @@ model Tenant {
   leads         Lead[]
   lensStocks    LensStock[]
   stockMovements StockMovement[]
+  serviceOrders  ServiceOrder[]
 
   @@map("tenants")
 }
@@ -149,6 +159,7 @@ model Unit {
   leads       Lead[]
   lensStocks     LensStock[]
   stockMovements StockMovement[]
+  serviceOrders  ServiceOrder[]
 
   @@index([tenantId])
   @@map("units")
@@ -258,6 +269,7 @@ model Customer {
   budgets       Budget[]
   sales         Sale[]
   leads         Lead[]
+  serviceOrders ServiceOrder[]
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -501,9 +513,10 @@ model Sale {
   tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   unit     Unit          @relation(fields: [unitId], references: [id])
   customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  budget   Budget?       @relation(fields: [budgetId], references: [id])
-  items    SaleItem[]
-  payments SalePayment[]
+  budget       Budget?       @relation(fields: [budgetId], references: [id])
+  items        SaleItem[]
+  payments     SalePayment[]
+  serviceOrder ServiceOrder?
 
   @@index([tenantId, customerId])
   @@index([tenantId, unitId])
@@ -570,6 +583,30 @@ model Lead {
   @@index([tenantId, unitId])
   @@index([tenantId, stage])
   @@map("leads")
+}
+
+model ServiceOrder {
+  id           String             @id @default(uuid()) @db.Uuid
+  tenantId     String             @db.Uuid
+  unitId       String             @db.Uuid
+  customerId   String             @db.Uuid
+  saleId       String             @unique @db.Uuid
+  status       ServiceOrderStatus @default(AGUARDANDO_LABORATORIO)
+  expectedDate DateTime?
+  deliveredAt  DateTime?
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit     Unit     @relation(fields: [unitId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@index([tenantId, unitId])
+  @@map("service_orders")
 }
 
 model AuditLog {

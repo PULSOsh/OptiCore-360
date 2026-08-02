@@ -462,8 +462,8 @@ export default function ClienteDetailPage() {
                 </div>
                 {loyaltyError && <div className="auth-error" style={{ fontSize: 11 }}>{loyaltyError}</div>}
                 {showRedeem ? (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
-                    <div className="field" style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap' }}>
+                    <div className="field" style={{ flex: 1, minWidth: 120 }}>
                       <label>Pontos a resgatar</label>
                       <input
                         type="number"
@@ -863,8 +863,8 @@ export default function ClienteDetailPage() {
                             <tr>
                               <td colSpan={7}>
                                 <div
-                                  className="form-grid"
-                                  style={{ gridTemplateColumns: '1fr 1fr auto', alignItems: 'end', margin: '8px 0' }}
+                                  className="item-row-grid"
+                                  style={{ '--item-cols': '1fr 1fr auto', margin: '8px 0' } as React.CSSProperties}
                                 >
                                   <div className="field">
                                     <label>Forma de pagamento</label>
@@ -1015,8 +1015,8 @@ export default function ClienteDetailPage() {
                     </div>
                     {openingWarrantyFor === s.id && (
                       <div
-                        className="form-grid"
-                        style={{ gridTemplateColumns: '1fr 2fr auto', margin: '8px 0', alignItems: 'end' }}
+                        className="item-row-grid"
+                        style={{ '--item-cols': '1fr 2fr auto', margin: '8px 0' } as React.CSSProperties}
                       >
                         <div className="field">
                           <label>Tipo</label>

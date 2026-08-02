@@ -314,12 +314,21 @@ button {
   font-weight: 700;
   cursor: pointer;
   font-size: 12px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn-primary {
   background: linear-gradient(135deg, var(--green-900), var(--green-700));
   color: white;
   box-shadow: 0 9px 22px rgba(13, 59, 56, 0.18);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 26px rgba(13, 59, 56, 0.26);
 }
 
 .btn-primary:disabled {
@@ -333,6 +342,40 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.8);
   color: var(--green-900);
   box-shadow: 0 7px 20px rgba(13, 59, 56, 0.06);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 9px 22px rgba(13, 59, 56, 0.1);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--teal-500, #2f8f82);
+  font-weight: 700;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease;
+  display: inline;
+}
+
+.btn-link:hover:not(:disabled) {
+  color: var(--green-900);
+  text-decoration: underline;
+}
+
+.btn-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  text-decoration: none;
 }
 
 .grid {
@@ -714,6 +757,17 @@ button {
   color: var(--text);
   min-width: 0;
   font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input:hover {
+  border-color: rgba(13, 59, 56, 0.28);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--teal-500);
+  box-shadow: 0 0 0 3px var(--teal-100);
 }
 
 .table {
@@ -850,10 +904,47 @@ button {
   color: var(--text);
   font-family: inherit;
   font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field input:hover,
+.field select:hover,
+.field textarea:hover {
+  border-color: rgba(13, 59, 56, 0.28);
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--teal-500);
+  box-shadow: 0 0 0 3px var(--teal-100);
+}
+
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .field textarea {
   min-height: 76px;
+}
+
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--teal-500);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.item-row-grid {
+  display: grid;
+  grid-template-columns: var(--item-cols, 1fr);
+  gap: 12px;
+  align-items: end;
 }
 
 .rx-grid {
@@ -1317,6 +1408,14 @@ button {
   .form-grid,
   .prescription-visual {
     grid-template-columns: 1fr;
+  }
+  .item-row-grid {
+    grid-template-columns: 1fr !important;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+  }
+  .item-row-grid .btn-link {
+    justify-self: start;
   }
   .split .side-panel {
     position: static;

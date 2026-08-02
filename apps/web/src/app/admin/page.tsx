@@ -48,73 +48,88 @@ export default function AdminPage() {
 
   if (!me.user.isSuperAdmin) {
     return (
-      <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
-        <h2>Acesso restrito</h2>
-        <p>Esta área é exclusiva da administração da plataforma OptiCore 360.</p>
+      <div style={{ maxWidth: 480, margin: '80px auto', padding: '0 20px' }}>
+        <div className="card">
+          <div className="card-title">
+            <h3>Acesso restrito</h3>
+          </div>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Esta área é exclusiva da administração da plataforma OptiCore 360.
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 32, fontFamily: 'sans-serif', maxWidth: 1100, margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 20px' }}>
+      <div className="page-head">
         <div>
-          <h1 style={{ margin: 0 }}>Admin SaaS · OptiCore 360</h1>
-          <p style={{ color: '#666', fontSize: 13 }}>Painel somente leitura das empresas (tenants) da plataforma</p>
+          <h1>Admin SaaS · OptiCore 360</h1>
+          <p>Painel das empresas (tenants) da plataforma</p>
         </div>
-        <span style={{ fontSize: 12, color: '#666' }}>{me.user.email}</span>
+        <div className="actions">
+          <small className="muted">{me.user.email}</small>
+        </div>
       </div>
 
-      {error === 'forbidden' && <p style={{ color: 'crimson' }}>Você não tem acesso de super-admin.</p>}
-      {error && error !== 'forbidden' && <p style={{ color: 'crimson' }}>{error}</p>}
+      {error === 'forbidden' && <div className="auth-error">Você não tem acesso de super-admin.</div>}
+      {error && error !== 'forbidden' && <div className="auth-error">{error}</div>}
 
       {!tenants ? (
-        <p>Carregando...</p>
+        <div className="card">
+          <div className="empty-state">Carregando...</div>
+        </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '1px solid #ddd' }}>
-                <th style={{ padding: 8 }}>Empresa</th>
-                <th style={{ padding: 8 }}>Plano</th>
-                <th style={{ padding: 8 }}>Status</th>
-                <th style={{ padding: 8 }}>Usuários</th>
-                <th style={{ padding: 8 }}>Unidades</th>
-                <th style={{ padding: 8 }}>Clientes</th>
-                <th style={{ padding: 8 }}>Criado em</th>
-                <th style={{ padding: 8 }}>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tenants.map((t) => {
-                const statusInfo = STATUS_LABEL[t.status] ?? { label: t.status, className: '' };
-                return (
-                  <tr key={t.id} style={{ borderBottom: '1px solid #eee' }}>
-                    <td style={{ padding: 8 }}>{t.name}</td>
-                    <td style={{ padding: 8 }}>{t.plan}</td>
-                    <td style={{ padding: 8 }}>{statusInfo.label}</td>
-                    <td style={{ padding: 8 }}>{t.userCount}</td>
-                    <td style={{ padding: 8 }}>{t.unitCount}</td>
-                    <td style={{ padding: 8 }}>{t.customerCount}</td>
-                    <td style={{ padding: 8 }}>{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
-                    <td style={{ padding: 8 }}>
-                      <select
-                        value={t.status}
-                        onChange={(e) => handleStatusChange(t.id, e.target.value)}
-                        style={{ fontSize: 12 }}
-                      >
-                        {STATUS_OPTIONS.map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABEL[s]?.label ?? s}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="card table-card">
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Empresa</th>
+                  <th>Plano</th>
+                  <th>Status</th>
+                  <th>Usuários</th>
+                  <th>Unidades</th>
+                  <th>Clientes</th>
+                  <th>Criado em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tenants.map((t) => {
+                  const statusInfo = STATUS_LABEL[t.status] ?? { label: t.status, className: 'info' };
+                  return (
+                    <tr key={t.id}>
+                      <td>{t.name}</td>
+                      <td>{t.plan}</td>
+                      <td>
+                        <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
+                      </td>
+                      <td>{t.userCount}</td>
+                      <td>{t.unitCount}</td>
+                      <td>{t.customerCount}</td>
+                      <td>{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
+                      <td>
+                        <select
+                          className="input"
+                          style={{ height: 32, fontSize: 12 }}
+                          value={t.status}
+                          onChange={(e) => handleStatusChange(t.id, e.target.value)}
+                        >
+                          {STATUS_OPTIONS.map((s) => (
+                            <option key={s} value={s}>
+                              {STATUS_LABEL[s]?.label ?? s}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

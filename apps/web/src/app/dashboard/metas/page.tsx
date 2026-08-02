@@ -114,7 +114,7 @@ export default function MetasPage() {
                         onChange={(e) => setTargetAmount(e.target.value)}
                       />
                     </div>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap' }}>
                       <button
                         className="btn btn-primary"
                         style={{ width: 'auto' }}

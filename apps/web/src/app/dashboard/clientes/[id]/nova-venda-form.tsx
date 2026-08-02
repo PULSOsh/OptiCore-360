@@ -94,8 +94,13 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
       {items.map((item, index) => (
         <div
           key={index}
-          className="form-grid"
-          style={{ gridTemplateColumns: '1.4fr 1fr 1fr 0.6fr 0.8fr 0.8fr auto', marginBottom: 8, alignItems: 'end' }}
+          className="item-row-grid"
+          style={
+            {
+              '--item-cols': '1.4fr 1fr 1fr 0.6fr 0.8fr 0.8fr auto',
+              marginBottom: 8,
+            } as React.CSSProperties
+          }
         >
           <div className="field">
             <label>Descrição</label>

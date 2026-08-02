@@ -149,8 +149,8 @@ export default function ComprasPage() {
           {items.map((item, index) => (
             <div
               key={index}
-              className="form-grid"
-              style={{ gridTemplateColumns: '2fr 1fr 1fr auto', marginBottom: 8, alignItems: 'end' }}
+              className="item-row-grid"
+              style={{ '--item-cols': '2fr 1fr 1fr auto', marginBottom: 8 } as React.CSSProperties}
             >
               <div className="field">
                 <label>Lente</label>

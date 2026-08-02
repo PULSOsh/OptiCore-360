@@ -123,6 +123,21 @@ enum LoyaltyTransactionType {
   AJUSTE
 }
 
+enum WarrantyType {
+  GARANTIA
+  REMAKE
+  AJUSTE
+  RECLAMACAO
+}
+
+enum WarrantyStatus {
+  ABERTA
+  EM_ANALISE
+  APROVADA
+  RECUSADA
+  CONCLUIDA
+}
+
 enum ServiceOrderStatus {
   AGUARDANDO_LABORATORIO
   EM_MONTAGEM
@@ -163,6 +178,7 @@ model Tenant {
   commissionRules CommissionRule[]
   loyaltyAccounts LoyaltyAccount[]
   loyaltyTransactions LoyaltyTransaction[]
+  warranties      Warranty[]
 
   @@map("tenants")
 }
@@ -190,6 +206,7 @@ model Unit {
   purchaseOrders PurchaseOrder[]
   expenses       Expense[]
   salesGoals     SalesGoal[]
+  warranties     Warranty[]
 
   @@index([tenantId])
   @@map("units")
@@ -303,6 +320,7 @@ model Customer {
   leads         Lead[]
   serviceOrders ServiceOrder[]
   loyaltyAccount LoyaltyAccount?
+  warranties    Warranty[]
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -554,6 +572,7 @@ model Sale {
   payments     SalePayment[]
   serviceOrder ServiceOrder?
   loyaltyTransactions LoyaltyTransaction[]
+  warranties   Warranty[]
 
   @@index([tenantId, customerId])
   @@index([tenantId, unitId])
@@ -771,6 +790,31 @@ model Expense {
 
   @@index([tenantId, unitId])
   @@map("expenses")
+}
+
+model Warranty {
+  id          String         @id @default(uuid()) @db.Uuid
+  tenantId    String         @db.Uuid
+  unitId      String         @db.Uuid
+  customerId  String         @db.Uuid
+  saleId      String         @db.Uuid
+  type        WarrantyType
+  status      WarrantyStatus @default(ABERTA)
+  description String
+  resolution  String?
+  resolvedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit     Unit     @relation(fields: [unitId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@index([tenantId, unitId])
+  @@map("warranties")
 }
 
 model ServiceOrder {

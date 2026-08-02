@@ -36,6 +36,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'commission.view', description: 'Consultar comissoes (proprias ou de toda a equipe)' },
   { code: 'loyalty.manage', description: 'Resgatar e ajustar pontos de fidelidade' },
   { code: 'loyalty.view', description: 'Consultar saldo e historico de fidelidade' },
+  { code: 'warranty.manage', description: 'Abrir e movimentar chamados de garantia/pos-venda' },
+  { code: 'warranty.view', description: 'Consultar chamados de garantia/pos-venda' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -60,6 +62,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'commission.view',
   'loyalty.manage',
   'loyalty.view',
+  'warranty.manage',
+  'warranty.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];

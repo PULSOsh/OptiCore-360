@@ -373,6 +373,22 @@ export interface CreateServiceOrderInput {
   notes?: string;
 }
 
+export interface Warranty {
+  id: string;
+  saleId: string;
+  type: string;
+  status: string;
+  description: string;
+  resolution: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateWarrantyInput {
+  type: string;
+  description: string;
+}
+
 export interface LoyaltyTransaction {
   id: string;
   type: string;
@@ -612,6 +628,18 @@ export const api = {
     request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }),
+
+  listWarranties: (customerId: string) => request<{ warranties: Warranty[] }>(`/customers/${customerId}/warranties`),
+  createWarranty: (saleId: string, input: CreateWarrantyInput) =>
+    request<{ warranty: Warranty }>(`/sales/${saleId}/warranties`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateWarrantyStatus: (id: string, status: string, resolution?: string) =>
+    request<{ warranty: Warranty }>(`/warranties/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, resolution }),
     }),
 
   getLoyalty: (customerId: string) => request<LoyaltyInfo>(`/customers/${customerId}/loyalty`),

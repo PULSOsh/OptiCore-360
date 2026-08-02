@@ -14,6 +14,7 @@ import {
   type Sale,
   type ServiceOrder,
   type LoyaltyInfo,
+  type Warranty,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
@@ -53,6 +54,21 @@ function nextOsStage(status: string): string | null {
   if (index === -1 || index === OS_STAGE_ORDER.length - 1) return null;
   return OS_STAGE_ORDER[index + 1];
 }
+
+const WARRANTY_TYPE_LABELS: Record<string, string> = {
+  GARANTIA: 'Garantia',
+  REMAKE: 'Remake',
+  AJUSTE: 'Ajuste',
+  RECLAMACAO: 'Reclamação',
+};
+
+const WARRANTY_STATUS: Record<string, { label: string; className: string }> = {
+  ABERTA: { label: 'Aberta', className: 'attention' },
+  EM_ANALISE: { label: 'Em análise', className: 'attention' },
+  APROVADA: { label: 'Aprovada', className: 'ok' },
+  RECUSADA: { label: 'Recusada', className: 'critical' },
+  CONCLUIDA: { label: 'Concluída', className: 'ok' },
+};
 
 const PAYMENT_METHODS: { value: string; label: string }[] = [
   { value: 'DINHEIRO', label: 'Dinheiro' },
@@ -108,6 +124,11 @@ export default function ClienteDetailPage() {
   const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
   const [redeemPoints, setRedeemPoints] = useState('');
   const [showRedeem, setShowRedeem] = useState(false);
+  const [warranties, setWarranties] = useState<Warranty[]>([]);
+  const [warrantyError, setWarrantyError] = useState<string | null>(null);
+  const [openingWarrantyFor, setOpeningWarrantyFor] = useState<string | null>(null);
+  const [warrantyType, setWarrantyType] = useState('GARANTIA');
+  const [warrantyDescription, setWarrantyDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
@@ -137,6 +158,8 @@ export default function ClienteDetailPage() {
       setSales(sales);
       const { serviceOrders } = await api.listServiceOrders(params.id);
       setServiceOrders(serviceOrders);
+      const { warranties } = await api.listWarranties(params.id);
+      setWarranties(warranties);
       api
         .getLoyalty(params.id)
         .then(setLoyalty)
@@ -252,6 +275,32 @@ export default function ClienteDetailPage() {
       setLoyalty(info);
     } catch {
       setLoyaltyError('Não foi possível resgatar os pontos. Verifique o saldo disponível.');
+    }
+  }
+
+  async function handleCreateWarranty(saleId: string) {
+    setWarrantyError(null);
+    if (!warrantyDescription.trim()) {
+      setWarrantyError('Descreva o problema relatado pelo cliente.');
+      return;
+    }
+    try {
+      await api.createWarranty(saleId, { type: warrantyType, description: warrantyDescription });
+      setOpeningWarrantyFor(null);
+      setWarrantyDescription('');
+      reload();
+    } catch {
+      setWarrantyError('Não foi possível abrir o chamado.');
+    }
+  }
+
+  async function handleWarrantyStatus(id: string, status: string) {
+    setWarrantyError(null);
+    try {
+      await api.updateWarrantyStatus(id, status);
+      reload();
+    } catch {
+      setWarrantyError('Não foi possível atualizar o chamado.');
     }
   }
 
@@ -924,6 +973,130 @@ export default function ClienteDetailPage() {
                             {next && (
                               <button className="btn-link" onClick={() => handleAdvanceServiceOrder(os)}>
                                 avançar para {OS_STATUS[next]?.label.toLowerCase()}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="card-title" style={{ marginTop: 24 }}>
+            <h3>Pós-venda</h3>
+          </div>
+
+          {warrantyError && <div className="auth-error">{warrantyError}</div>}
+
+          {(() => {
+            const salesWithoutOpenWarranty = sales.filter((s) => s.status !== 'CANCELADA');
+            return salesWithoutOpenWarranty.length > 0 ? (
+              <div className="card" style={{ marginBottom: 16 }}>
+                <div className="card-title">
+                  <h3>Abrir chamado de garantia/remake</h3>
+                </div>
+                {salesWithoutOpenWarranty.map((s) => (
+                  <div key={s.id}>
+                    <div className="list-row">
+                      <span style={{ fontSize: 11 }}>
+                        Venda de {new Date(s.createdAt).toLocaleDateString('pt-BR')} —{' '}
+                        {s.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                      </span>
+                      <span />
+                      <button
+                        className="btn-link"
+                        onClick={() => setOpeningWarrantyFor(openingWarrantyFor === s.id ? null : s.id)}
+                      >
+                        {openingWarrantyFor === s.id ? 'cancelar' : 'abrir chamado'}
+                      </button>
+                    </div>
+                    {openingWarrantyFor === s.id && (
+                      <div
+                        className="form-grid"
+                        style={{ gridTemplateColumns: '1fr 2fr auto', margin: '8px 0', alignItems: 'end' }}
+                      >
+                        <div className="field">
+                          <label>Tipo</label>
+                          <select value={warrantyType} onChange={(e) => setWarrantyType(e.target.value)}>
+                            {Object.entries(WARRANTY_TYPE_LABELS).map(([value, label]) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label>Descrição</label>
+                          <input
+                            value={warrantyDescription}
+                            onChange={(e) => setWarrantyDescription(e.target.value)}
+                          />
+                        </div>
+                        <button
+                          className="btn btn-primary"
+                          style={{ width: 'auto', height: 40 }}
+                          onClick={() => handleCreateWarranty(s.id)}
+                        >
+                          Abrir
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null;
+          })()}
+
+          {warranties.length === 0 ? (
+            <div className="card">
+              <div className="empty-state">Nenhum chamado de garantia/remake registrado ainda.</div>
+            </div>
+          ) : (
+            <div className="card table-card">
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Tipo</th>
+                      <th>Descrição</th>
+                      <th>Status</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {warranties.map((w) => {
+                      const statusInfo = WARRANTY_STATUS[w.status] ?? { label: w.status, className: 'info' };
+                      return (
+                        <tr key={w.id}>
+                          <td>{new Date(w.createdAt).toLocaleDateString('pt-BR')}</td>
+                          <td>{WARRANTY_TYPE_LABELS[w.type] ?? w.type}</td>
+                          <td>{w.description}</td>
+                          <td>
+                            <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
+                          </td>
+                          <td>
+                            {w.status === 'ABERTA' && (
+                              <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'EM_ANALISE')}>
+                                analisar
+                              </button>
+                            )}
+                            {w.status === 'EM_ANALISE' && (
+                              <>
+                                <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'APROVADA')}>
+                                  aprovar
+                                </button>{' '}
+                                <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'RECUSADA')}>
+                                  recusar
+                                </button>
+                              </>
+                            )}
+                            {w.status === 'APROVADA' && (
+                              <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'CONCLUIDA')}>
+                                concluir
                               </button>
                             )}
                           </td>

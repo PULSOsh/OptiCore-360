@@ -42,9 +42,21 @@ export interface LoginInput {
 }
 
 export interface MeResponse {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; isSuperAdmin: boolean };
   tenant: { id: string; name: string; plan: string; status: string } | null;
   memberships: { unit: { id: string; name: string; type: string }; role: { id: string; name: string } }[];
+}
+
+export interface AdminTenant {
+  id: string;
+  name: string;
+  plan: string;
+  status: string;
+  trialEndsAt: string | null;
+  createdAt: string;
+  userCount: number;
+  unitCount: number;
+  customerCount: number;
 }
 
 export interface Customer {
@@ -626,6 +638,13 @@ export const api = {
     }),
   updateServiceOrderStatus: (id: string, status: string) =>
     request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  listAdminTenants: () => request<{ tenants: AdminTenant[] }>('/admin/tenants'),
+  updateAdminTenantStatus: (id: string, status: string) =>
+    request<{ tenant: unknown }>(`/admin/tenants/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),

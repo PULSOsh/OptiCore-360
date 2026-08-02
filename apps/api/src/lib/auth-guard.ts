@@ -47,6 +47,24 @@ export function hasPermission(user: AuthenticatedUser, unitId: string, permissio
   );
 }
 
+export async function requireSuperAdmin(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const token = request.cookies[SESSION_COOKIE];
+  const payload = token ? verifySession(token) : null;
+
+  if (!payload) {
+    reply.code(401).send({ error: 'nao_autenticado' });
+    return reply;
+  }
+
+  const user = await loadUser(payload.sub);
+  if (!user || !user.isActive || !user.isSuperAdmin) {
+    reply.code(403).send({ error: 'sem_permissao' });
+    return reply;
+  }
+
+  request.currentUser = user;
+}
+
 export function requirePermission(permissionCode: string, getUnitId: (request: FastifyRequest) => string) {
   return async function (request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const user = request.currentUser;

@@ -219,6 +219,7 @@ model User {
   email               String    @unique
   passwordHash        String
   isActive            Boolean   @default(true)
+  isSuperAdmin        Boolean   @default(false)
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
   lastLoginAt         DateTime?

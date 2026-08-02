@@ -179,7 +179,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const user = request.currentUser!;
     const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
     return reply.send({
-      user: { id: user.id, name: user.name, email: user.email },
+      user: { id: user.id, name: user.name, email: user.email, isSuperAdmin: user.isSuperAdmin },
       tenant: tenant ? { id: tenant.id, name: tenant.name, plan: tenant.plan, status: tenant.status } : null,
       memberships: user.memberships.map((m) => ({
         unit: { id: m.unit.id, name: m.unit.name, type: m.unit.type },

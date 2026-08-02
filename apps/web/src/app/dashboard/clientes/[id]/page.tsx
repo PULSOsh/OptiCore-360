@@ -2,10 +2,28 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { api, ApiError, type CustomerDetail, type Measurement, type Lens, type CompatibilityResult } from '@/lib/api';
+import {
+  api,
+  ApiError,
+  type CustomerDetail,
+  type Measurement,
+  type Lens,
+  type CompatibilityResult,
+  type Budget,
+} from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
 import { NovaMedidaForm } from './nova-medida-form';
+import { NovoOrcamentoForm } from './novo-orcamento-form';
+
+const BUDGET_STATUS: Record<string, { label: string; className: string }> = {
+  RASCUNHO: { label: 'Rascunho', className: 'info' },
+  ENVIADO: { label: 'Enviado', className: 'attention' },
+  APROVADO: { label: 'Aprovado', className: 'ok' },
+  RECUSADO: { label: 'Recusado', className: 'critical' },
+  EXPIRADO: { label: 'Expirado', className: 'critical' },
+  CONVERTIDO: { label: 'Convertido', className: 'ok' },
+};
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -27,7 +45,16 @@ function formatEyeFull(spherical: string | null, cylinder: string | null, axis: 
   return `${sph} / ${cyl}${axis !== null ? ` × ${axis}` : ''}`;
 }
 
-const TABS = ['Visão geral', 'Receitas', 'Medidas', 'Compras', 'Atendimentos', 'Financeiro', 'Documentos'] as const;
+const TABS = [
+  'Visão geral',
+  'Receitas',
+  'Medidas',
+  'Orçamentos',
+  'Compras',
+  'Atendimentos',
+  'Financeiro',
+  'Documentos',
+] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ClienteDetailPage() {
@@ -35,10 +62,13 @@ export default function ClienteDetailPage() {
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [lenses, setLenses] = useState<Lens[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
   const [showNewMeasurement, setShowNewMeasurement] = useState(false);
+  const [showNewBudget, setShowNewBudget] = useState(false);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
   const [selectedLensId, setSelectedLensId] = useState('');
   const [compatResult, setCompatResult] = useState<CompatibilityResult | null>(null);
   const [checkingCompat, setCheckingCompat] = useState(false);
@@ -51,6 +81,8 @@ export default function ClienteDetailPage() {
       setCustomer(customer);
       const { measurements } = await api.listMeasurements(params.id);
       setMeasurements(measurements);
+      const { budgets } = await api.listBudgets(params.id);
+      setBudgets(budgets);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError('Cliente não encontrado.');
@@ -86,6 +118,16 @@ export default function ClienteDetailPage() {
       setCompatResult(null);
     } finally {
       setCheckingCompat(false);
+    }
+  }
+
+  async function handleUpdateBudgetStatus(budgetId: string, status: string) {
+    setBudgetError(null);
+    try {
+      await api.updateBudgetStatus(budgetId, status);
+      reload();
+    } catch {
+      setBudgetError('Não foi possível atualizar o status do orçamento.');
     }
   }
 
@@ -420,7 +462,98 @@ export default function ClienteDetailPage() {
         </>
       )}
 
-      {tab !== 'Visão geral' && tab !== 'Receitas' && tab !== 'Medidas' && (
+      {tab === 'Orçamentos' && (
+        <>
+          <div className="page-head" style={{ margin: '0 0 16px' }}>
+            <div />
+            <div className="actions">
+              <button className="btn btn-secondary" onClick={() => setShowNewBudget((v) => !v)}>
+                {showNewBudget ? 'Cancelar' : '＋ Novo orçamento'}
+              </button>
+            </div>
+          </div>
+
+          {budgetError && <div className="auth-error">{budgetError}</div>}
+
+          {showNewBudget && (
+            <NovoOrcamentoForm
+              customerId={customer.id}
+              prescriptionId={latestPrescription?.id}
+              onCreated={() => {
+                setShowNewBudget(false);
+                reload();
+              }}
+            />
+          )}
+
+          {budgets.length === 0 ? (
+            <div className="card">
+              <div className="empty-state">Nenhum orçamento cadastrado ainda.</div>
+            </div>
+          ) : (
+            <div className="card table-card">
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Itens</th>
+                      <th>Total</th>
+                      <th>Válido até</th>
+                      <th>Status</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {budgets.map((b) => {
+                      const statusInfo = BUDGET_STATUS[b.status] ?? { label: b.status, className: 'info' };
+                      return (
+                        <tr key={b.id}>
+                          <td>{new Date(b.createdAt).toLocaleDateString('pt-BR')}</td>
+                          <td>{b.items.length} item(ns)</td>
+                          <td>{b.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                          <td>{b.validUntil ? new Date(b.validUntil).toLocaleDateString('pt-BR') : '—'}</td>
+                          <td>
+                            <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
+                          </td>
+                          <td>
+                            {b.status === 'RASCUNHO' && (
+                              <button
+                                className="btn-link"
+                                onClick={() => handleUpdateBudgetStatus(b.id, 'ENVIADO')}
+                              >
+                                enviar
+                              </button>
+                            )}
+                            {b.status === 'ENVIADO' && (
+                              <>
+                                <button
+                                  className="btn-link"
+                                  onClick={() => handleUpdateBudgetStatus(b.id, 'APROVADO')}
+                                >
+                                  aprovar
+                                </button>{' '}
+                                <button
+                                  className="btn-link"
+                                  onClick={() => handleUpdateBudgetStatus(b.id, 'RECUSADO')}
+                                >
+                                  recusar
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab !== 'Visão geral' && tab !== 'Receitas' && tab !== 'Medidas' && tab !== 'Orçamentos' && (
         <div className="card">
           <div className="empty-state">Este módulo ainda está em construção e chega em uma próxima fase.</div>
         </div>

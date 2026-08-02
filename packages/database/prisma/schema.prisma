@@ -55,6 +55,15 @@ enum LensDesign {
   OCUPACIONAL
 }
 
+enum BudgetStatus {
+  RASCUNHO
+  ENVIADO
+  APROVADO
+  RECUSADO
+  EXPIRADO
+  CONVERTIDO
+}
+
 model Tenant {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
@@ -73,6 +82,7 @@ model Tenant {
   measurements  Measurement[]
   frames        Frame[]
   lenses        Lens[]
+  budgets       Budget[]
 
   @@map("tenants")
 }
@@ -91,6 +101,7 @@ model Unit {
   auditLogs   AuditLog[]
   customers   Customer[]
   frames      Frame[]
+  budgets     Budget[]
 
   @@index([tenantId])
   @@map("units")
@@ -196,6 +207,7 @@ model Customer {
   dependents    Dependent[]
   prescriptions Prescription[]
   measurements  Measurement[]
+  budgets       Budget[]
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -246,6 +258,7 @@ model Prescription {
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  budgets  Budget[]
 
   @@index([tenantId, customerId])
   @@map("prescriptions")
@@ -302,6 +315,7 @@ model Frame {
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   unit         Unit          @relation(fields: [unitId], references: [id])
   measurements Measurement[]
+  budgetItems  BudgetItem[]
 
   @@unique([tenantId, code])
   @@index([tenantId, unitId])
@@ -327,10 +341,56 @@ model Lens {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  budgetItems BudgetItem[]
 
   @@index([tenantId])
   @@map("lenses")
+}
+
+model Budget {
+  id             String       @id @default(uuid()) @db.Uuid
+  tenantId       String       @db.Uuid
+  unitId         String       @db.Uuid
+  customerId     String       @db.Uuid
+  prescriptionId String?      @db.Uuid
+  status         BudgetStatus @default(RASCUNHO)
+  version        Int          @default(1)
+  validUntil     DateTime?
+  notes          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit         Unit          @relation(fields: [unitId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  prescription Prescription? @relation(fields: [prescriptionId], references: [id])
+  items        BudgetItem[]
+
+  @@index([tenantId, customerId])
+  @@index([tenantId, unitId])
+  @@map("budgets")
+}
+
+model BudgetItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  budgetId    String   @db.Uuid
+  description String
+  frameId     String?  @db.Uuid
+  lensId      String?  @db.Uuid
+  quantity    Int      @default(1)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  discount    Decimal  @default(0) @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+
+  budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  frame  Frame? @relation(fields: [frameId], references: [id])
+  lens   Lens?  @relation(fields: [lensId], references: [id])
+
+  @@index([budgetId])
+  @@map("budget_items")
 }
 
 model AuditLog {

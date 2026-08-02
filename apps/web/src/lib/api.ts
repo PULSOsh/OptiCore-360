@@ -227,6 +227,47 @@ export interface CompatibilityResult {
   warnings: string[];
 }
 
+export interface BudgetItem {
+  id: string;
+  description: string;
+  frameId: string | null;
+  lensId: string | null;
+  quantity: number;
+  unitPrice: string;
+  discount: string;
+  frame?: Frame | null;
+  lens?: Lens | null;
+}
+
+export interface Budget {
+  id: string;
+  customerId: string;
+  prescriptionId: string | null;
+  status: string;
+  version: number;
+  validUntil: string | null;
+  notes: string | null;
+  createdAt: string;
+  items: BudgetItem[];
+  total: number;
+}
+
+export interface CreateBudgetItemInput {
+  description: string;
+  frameId?: string;
+  lensId?: string;
+  quantity?: number;
+  unitPrice: number;
+  discount?: number;
+}
+
+export interface CreateBudgetInput {
+  prescriptionId?: string;
+  validUntil?: string;
+  notes?: string;
+  items: CreateBudgetItemInput[];
+}
+
 export const api = {
   register: (input: RegisterInput) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
@@ -269,5 +310,17 @@ export const api = {
     request<{ result: CompatibilityResult }>('/compatibility/check', {
       method: 'POST',
       body: JSON.stringify(input),
+    }),
+
+  listBudgets: (customerId: string) => request<{ budgets: Budget[] }>(`/customers/${customerId}/budgets`),
+  createBudget: (customerId: string, input: CreateBudgetInput) =>
+    request<{ budget: Budget }>(`/customers/${customerId}/budgets`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateBudgetStatus: (budgetId: string, status: string) =>
+    request<{ budget: Budget }>(`/budgets/${budgetId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
     }),
 };

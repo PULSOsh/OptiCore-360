@@ -14,6 +14,9 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'frame.view', description: 'Consultar armações do catálogo' },
   { code: 'lens.manage', description: 'Cadastrar e editar lentes do catálogo' },
   { code: 'lens.view', description: 'Consultar lentes do catálogo' },
+  { code: 'budget.manage', description: 'Criar e editar orçamentos' },
+  { code: 'budget.view', description: 'Consultar orçamentos' },
+  { code: 'budget.approve', description: 'Aprovar ou recusar orçamentos' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -25,6 +28,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'measurement.view',
   'frame.view',
   'lens.view',
+  'budget.manage',
+  'budget.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage'];
@@ -40,7 +45,7 @@ export const SYSTEM_ROLES = [
     name: 'Gerente',
     description: 'Gestão operacional da unidade',
     isSystem: true,
-    permissions: ['audit.view', ...ATENDIMENTO_PERMISSIONS, ...CATALOGO_PERMISSIONS],
+    permissions: ['audit.view', 'budget.approve', ...ATENDIMENTO_PERMISSIONS, ...CATALOGO_PERMISSIONS],
   },
   {
     name: 'Vendedor',

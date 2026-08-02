@@ -268,6 +268,52 @@ export interface CreateBudgetInput {
   items: CreateBudgetItemInput[];
 }
 
+export interface SaleItem {
+  id: string;
+  description: string;
+  frameId: string | null;
+  lensId: string | null;
+  quantity: number;
+  unitPrice: string;
+  discount: string;
+  frame?: Frame | null;
+  lens?: Lens | null;
+}
+
+export interface SalePayment {
+  id: string;
+  method: string;
+  amount: string;
+  installments: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface Sale {
+  id: string;
+  customerId: string;
+  budgetId: string | null;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+  items: SaleItem[];
+  payments: SalePayment[];
+  total: number;
+  paid: number;
+  balance: number;
+}
+
+export interface CreatePaymentInput {
+  method: string;
+  amount: number;
+  installments?: number;
+  notes?: string;
+}
+
+export interface ConvertBudgetInput {
+  payments?: CreatePaymentInput[];
+}
+
 export const api = {
   register: (input: RegisterInput) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
@@ -323,4 +369,18 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+
+  listSales: (customerId: string) => request<{ sales: Sale[] }>(`/customers/${customerId}/sales`),
+  convertBudgetToSale: (budgetId: string, input: ConvertBudgetInput = {}) =>
+    request<{ sale: Sale }>(`/budgets/${budgetId}/convert`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  addSalePayment: (saleId: string, input: CreatePaymentInput) =>
+    request<{ sale: Sale }>(`/sales/${saleId}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  cancelSale: (saleId: string) =>
+    request<{ sale: Sale }>(`/sales/${saleId}/cancel`, { method: 'PATCH' }),
 };

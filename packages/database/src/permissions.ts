@@ -17,6 +17,9 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'budget.manage', description: 'Criar e editar orçamentos' },
   { code: 'budget.view', description: 'Consultar orçamentos' },
   { code: 'budget.approve', description: 'Aprovar ou recusar orçamentos' },
+  { code: 'sale.manage', description: 'Registrar vendas e pagamentos' },
+  { code: 'sale.view', description: 'Consultar vendas' },
+  { code: 'sale.cancel', description: 'Cancelar vendas' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -30,6 +33,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'lens.view',
   'budget.manage',
   'budget.view',
+  'sale.manage',
+  'sale.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage'];
@@ -45,7 +50,13 @@ export const SYSTEM_ROLES = [
     name: 'Gerente',
     description: 'Gestão operacional da unidade',
     isSystem: true,
-    permissions: ['audit.view', 'budget.approve', ...ATENDIMENTO_PERMISSIONS, ...CATALOGO_PERMISSIONS],
+    permissions: [
+      'audit.view',
+      'budget.approve',
+      'sale.cancel',
+      ...ATENDIMENTO_PERMISSIONS,
+      ...CATALOGO_PERMISSIONS,
+    ],
   },
   {
     name: 'Vendedor',

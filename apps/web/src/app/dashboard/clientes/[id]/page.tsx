@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import {
   api,
@@ -10,6 +10,7 @@ import {
   type Lens,
   type CompatibilityResult,
   type Budget,
+  type Sale,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
@@ -24,6 +25,22 @@ const BUDGET_STATUS: Record<string, { label: string; className: string }> = {
   EXPIRADO: { label: 'Expirado', className: 'critical' },
   CONVERTIDO: { label: 'Convertido', className: 'ok' },
 };
+
+const SALE_STATUS: Record<string, { label: string; className: string }> = {
+  ABERTA: { label: 'Aberta', className: 'attention' },
+  PARCIAL: { label: 'Pagamento parcial', className: 'attention' },
+  PAGA: { label: 'Paga', className: 'ok' },
+  CANCELADA: { label: 'Cancelada', className: 'critical' },
+};
+
+const PAYMENT_METHODS: { value: string; label: string }[] = [
+  { value: 'DINHEIRO', label: 'Dinheiro' },
+  { value: 'CARTAO_CREDITO', label: 'Cartão de crédito' },
+  { value: 'CARTAO_DEBITO', label: 'Cartão de débito' },
+  { value: 'PIX', label: 'Pix' },
+  { value: 'CREDIARIO', label: 'Crediário' },
+  { value: 'BOLETO', label: 'Boleto' },
+];
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -63,12 +80,17 @@ export default function ClienteDetailPage() {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [lenses, setLenses] = useState<Lens[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [sales, setSales] = useState<Sale[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
   const [showNewMeasurement, setShowNewMeasurement] = useState(false);
   const [showNewBudget, setShowNewBudget] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
+  const [saleError, setSaleError] = useState<string | null>(null);
+  const [addingPaymentFor, setAddingPaymentFor] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
+  const [paymentAmount, setPaymentAmount] = useState('');
   const [selectedLensId, setSelectedLensId] = useState('');
   const [compatResult, setCompatResult] = useState<CompatibilityResult | null>(null);
   const [checkingCompat, setCheckingCompat] = useState(false);
@@ -83,6 +105,8 @@ export default function ClienteDetailPage() {
       setMeasurements(measurements);
       const { budgets } = await api.listBudgets(params.id);
       setBudgets(budgets);
+      const { sales } = await api.listSales(params.id);
+      setSales(sales);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError('Cliente não encontrado.');
@@ -128,6 +152,44 @@ export default function ClienteDetailPage() {
       reload();
     } catch {
       setBudgetError('Não foi possível atualizar o status do orçamento.');
+    }
+  }
+
+  async function handleConvertBudget(budgetId: string) {
+    setBudgetError(null);
+    try {
+      await api.convertBudgetToSale(budgetId);
+      setTab('Compras');
+      reload();
+    } catch {
+      setBudgetError('Não foi possível converter o orçamento em venda.');
+    }
+  }
+
+  async function handleAddPayment(saleId: string) {
+    setSaleError(null);
+    const amount = Number(paymentAmount);
+    if (!amount || amount <= 0) {
+      setSaleError('Informe um valor de pagamento válido.');
+      return;
+    }
+    try {
+      await api.addSalePayment(saleId, { method: paymentMethod, amount });
+      setAddingPaymentFor(null);
+      setPaymentAmount('');
+      reload();
+    } catch {
+      setSaleError('Não foi possível registrar o pagamento.');
+    }
+  }
+
+  async function handleCancelSale(saleId: string) {
+    setSaleError(null);
+    try {
+      await api.cancelSale(saleId);
+      reload();
+    } catch {
+      setSaleError('Não foi possível cancelar a venda.');
     }
   }
 
@@ -541,6 +603,11 @@ export default function ClienteDetailPage() {
                                 </button>
                               </>
                             )}
+                            {b.status === 'APROVADO' && (
+                              <button className="btn-link" onClick={() => handleConvertBudget(b.id)}>
+                                converter em venda
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -553,7 +620,121 @@ export default function ClienteDetailPage() {
         </>
       )}
 
-      {tab !== 'Visão geral' && tab !== 'Receitas' && tab !== 'Medidas' && tab !== 'Orçamentos' && (
+      {tab === 'Compras' && (
+        <>
+          {saleError && <div className="auth-error">{saleError}</div>}
+
+          {sales.length === 0 ? (
+            <div className="card">
+              <div className="empty-state">
+                Nenhuma compra registrada ainda. Aprove um orçamento e converta-o em venda.
+              </div>
+            </div>
+          ) : (
+            <div className="card table-card">
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Itens</th>
+                      <th>Total</th>
+                      <th>Pago</th>
+                      <th>Saldo</th>
+                      <th>Status</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sales.map((s) => {
+                      const statusInfo = SALE_STATUS[s.status] ?? { label: s.status, className: 'info' };
+                      const canPay = s.status === 'ABERTA' || s.status === 'PARCIAL';
+                      return (
+                        <Fragment key={s.id}>
+                          <tr>
+                            <td>{new Date(s.createdAt).toLocaleDateString('pt-BR')}</td>
+                            <td>{s.items.length} item(ns)</td>
+                            <td>{s.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                            <td>{s.paid.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                            <td>{s.balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                            <td>
+                              <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
+                            </td>
+                            <td>
+                              {canPay && (
+                                <button
+                                  className="btn-link"
+                                  onClick={() =>
+                                    setAddingPaymentFor(addingPaymentFor === s.id ? null : s.id)
+                                  }
+                                >
+                                  {addingPaymentFor === s.id ? 'cancelar' : 'registrar pagamento'}
+                                </button>
+                              )}{' '}
+                              {s.status !== 'CANCELADA' && (
+                                <button className="btn-link" onClick={() => handleCancelSale(s.id)}>
+                                  cancelar venda
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                          {addingPaymentFor === s.id && (
+                            <tr>
+                              <td colSpan={7}>
+                                <div
+                                  className="form-grid"
+                                  style={{ gridTemplateColumns: '1fr 1fr auto', alignItems: 'end', margin: '8px 0' }}
+                                >
+                                  <div className="field">
+                                    <label>Forma de pagamento</label>
+                                    <select
+                                      value={paymentMethod}
+                                      onChange={(e) => setPaymentMethod(e.target.value)}
+                                    >
+                                      {PAYMENT_METHODS.map((m) => (
+                                        <option key={m.value} value={m.value}>
+                                          {m.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div className="field">
+                                    <label>Valor</label>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={paymentAmount}
+                                      onChange={(e) => setPaymentAmount(e.target.value)}
+                                    />
+                                  </div>
+                                  <button
+                                    className="btn btn-primary"
+                                    type="button"
+                                    style={{ width: 'auto', height: 40 }}
+                                    onClick={() => handleAddPayment(s.id)}
+                                  >
+                                    Confirmar
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab !== 'Visão geral' &&
+        tab !== 'Receitas' &&
+        tab !== 'Medidas' &&
+        tab !== 'Orçamentos' &&
+        tab !== 'Compras' && (
         <div className="card">
           <div className="empty-state">Este módulo ainda está em construção e chega em uma próxima fase.</div>
         </div>

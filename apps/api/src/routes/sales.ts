@@ -1,0 +1,237 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { prisma, BudgetStatus, SaleStatus, PaymentMethod } from '@opticore/database';
+import { requireAuth, hasPermission } from '../lib/auth-guard';
+import { writeAudit } from '../lib/audit';
+
+const paymentSchema = z.object({
+  method: z.nativeEnum(PaymentMethod),
+  amount: z.number().min(0.01),
+  installments: z.number().int().min(1).default(1),
+  notes: z.string().optional(),
+});
+
+const convertBudgetSchema = z.object({
+  payments: z.array(paymentSchema).default([]),
+});
+
+function toNumber(value: unknown): number {
+  return Number(value as number | string);
+}
+
+function computeItemsTotal(items: { quantity: number; unitPrice: unknown; discount: unknown }[]) {
+  return items.reduce((sum, item) => {
+    return sum + item.quantity * toNumber(item.unitPrice) - toNumber(item.discount);
+  }, 0);
+}
+
+function computeSaleTotals(sale: {
+  items: { quantity: number; unitPrice: unknown; discount: unknown }[];
+  payments: { amount: unknown }[];
+}) {
+  const total = computeItemsTotal(sale.items);
+  const paid = sale.payments.reduce((sum, p) => sum + toNumber(p.amount), 0);
+  return { total, paid, balance: total - paid };
+}
+
+export async function saleRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/customers/:customerId/sales', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { customerId } = request.params as { customerId: string };
+
+    const customer = await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId } });
+    if (!customer) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, customer.unitId, 'sale.view')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const sales = await prisma.sale.findMany({
+      where: { customerId, tenantId: user.tenantId },
+      include: { items: true, payments: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return reply.send({
+      sales: sales.map((s) => ({ ...s, ...computeSaleTotals(s) })),
+    });
+  });
+
+  app.get('/sales/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+
+    const sale = await prisma.sale.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { items: { include: { frame: true, lens: true } }, payments: true, customer: true },
+    });
+    if (!sale) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, sale.unitId, 'sale.view')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    return reply.send({ sale: { ...sale, ...computeSaleTotals(sale) } });
+  });
+
+  app.post('/budgets/:id/convert', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = convertBudgetSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const budget = await prisma.budget.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { items: true },
+    });
+    if (!budget) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, budget.unitId, 'sale.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+    if (budget.status !== BudgetStatus.APROVADO) {
+      return reply.code(409).send({ error: 'orcamento_nao_aprovado' });
+    }
+
+    const existingSale = await prisma.sale.findUnique({ where: { budgetId: budget.id } });
+    if (existingSale) {
+      return reply.code(409).send({ error: 'orcamento_ja_convertido' });
+    }
+
+    const { payments } = parsed.data;
+    const budgetTotal = computeItemsTotal(budget.items);
+    const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+    const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= budgetTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+
+    const sale = await prisma.$transaction(async (tx) => {
+      const created = await tx.sale.create({
+        data: {
+          tenantId: user.tenantId,
+          unitId: budget.unitId,
+          customerId: budget.customerId,
+          budgetId: budget.id,
+          status,
+          items: {
+            create: budget.items.map((item) => ({
+              description: item.description,
+              frameId: item.frameId,
+              lensId: item.lensId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              discount: item.discount,
+            })),
+          },
+          payments: {
+            create: payments.map((p) => ({
+              method: p.method,
+              amount: p.amount,
+              installments: p.installments,
+              notes: p.notes,
+            })),
+          },
+        },
+        include: { items: true, payments: true },
+      });
+
+      await tx.budget.update({ where: { id: budget.id }, data: { status: BudgetStatus.CONVERTIDO } });
+
+      return created;
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: budget.unitId,
+      action: 'sale.created_from_budget',
+      entity: 'Sale',
+      entityId: sale.id,
+      metadata: { budgetId: budget.id },
+    });
+
+    return reply.code(201).send({ sale: { ...sale, ...computeSaleTotals(sale) } });
+  });
+
+  app.post('/sales/:id/payments', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = paymentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const sale = await prisma.sale.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { items: true, payments: true },
+    });
+    if (!sale) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, sale.unitId, 'sale.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+    if (sale.status === SaleStatus.CANCELADA) {
+      return reply.code(409).send({ error: 'venda_cancelada' });
+    }
+
+    const { method, amount, installments, notes } = parsed.data;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.salePayment.create({
+        data: { saleId: sale.id, method, amount, installments, notes },
+      });
+
+      const total = computeItemsTotal(sale.items);
+      const paidSoFar = sale.payments.reduce((sum, p) => sum + toNumber(p.amount), 0) + amount;
+      const nextStatus = paidSoFar >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+
+      return tx.sale.update({
+        where: { id: sale.id },
+        data: { status: nextStatus },
+        include: { items: true, payments: true },
+      });
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: sale.unitId,
+      action: 'sale.payment_added',
+      entity: 'Sale',
+      entityId: sale.id,
+      metadata: { method, amount },
+    });
+
+    return reply.code(201).send({ sale: { ...updated, ...computeSaleTotals(updated) } });
+  });
+
+  app.patch('/sales/:id/cancel', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+
+    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!sale) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, sale.unitId, 'sale.cancel')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const updated = await prisma.sale.update({ where: { id }, data: { status: SaleStatus.CANCELADA } });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: sale.unitId,
+      action: 'sale.cancelled',
+      entity: 'Sale',
+      entityId: id,
+    });
+
+    return reply.send({ sale: updated });
+  });
+}

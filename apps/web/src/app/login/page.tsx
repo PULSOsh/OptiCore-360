@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
+import { BrandLogo } from '@/lib/brand/BrandLogo';
 
 const ERROR_MESSAGES: Record<string, string> = {
   credenciais_invalidas: 'E-mail ou senha incorretos.',
@@ -40,10 +41,7 @@ export default function LoginPage() {
   return (
     <div className="login-page">
       <section className="login-art">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="brand-mark" style={{ width: 34, height: 34 }} />
-          <strong style={{ fontSize: 17 }}>OptiCore 360</strong>
-        </div>
+        <BrandLogo variant="negative" className="login-logo" />
         <h1>Gestão óptica completa, com clareza em cada decisão.</h1>
         <p>
           Vendas, receitas, medidas, lentes, ordens de serviço, estoque e resultados conectados em uma experiência
@@ -58,10 +56,7 @@ export default function LoginPage() {
 
       <section className="login-form">
         <form className="login-box" onSubmit={handleSubmit}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="brand-mark" style={{ width: 30, height: 30 }} />
-            <strong style={{ color: 'var(--green-900)', fontSize: 15 }}>OptiCore 360</strong>
-          </div>
+          <BrandLogo variant="horizontal" className="login-logo" />
           <h2>Bem-vindo de volta</h2>
           <p className="muted">Acesse a operação da sua ótica.</p>
 

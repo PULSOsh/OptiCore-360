@@ -1,3 +1,5 @@
+import type { OptiCoreIconName } from './brand/icon-names';
+
 export interface NavItem {
   label: string;
   href: string;
@@ -5,29 +7,29 @@ export interface NavItem {
 
 export interface NavSection {
   section: string;
-  icon: string;
+  icon: OptiCoreIconName;
   items: NavItem[];
 }
 
 export const NAV_SECTIONS: NavSection[] = [
   {
     section: 'Gestão',
-    icon: '◫',
+    icon: 'dashboard',
     items: [{ label: 'Dashboard', href: '/dashboard' }],
   },
   {
     section: 'Clientes',
-    icon: '◎',
+    icon: 'customers',
     items: [{ label: 'Clientes', href: '/dashboard/clientes' }],
   },
   {
     section: 'Comercial',
-    icon: '◈',
+    icon: 'crm',
     items: [{ label: 'Funil', href: '/dashboard/crm' }],
   },
   {
     section: 'Óptico',
-    icon: '◉',
+    icon: 'frames-optical',
     items: [
       { label: 'Armações', href: '/dashboard/armacoes' },
       { label: 'Lentes', href: '/dashboard/lentes' },
@@ -35,7 +37,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     section: 'Operação',
-    icon: '⚒',
+    icon: 'repair',
     items: [
       { label: 'Conserto de óculos', href: '/dashboard/os' },
       { label: 'Tarefas', href: '/dashboard/tarefas' },
@@ -43,7 +45,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     section: 'Estoque',
-    icon: '▤',
+    icon: 'inventory',
     items: [
       { label: 'Compras', href: '/dashboard/compras' },
       { label: 'Transferências', href: '/dashboard/transferencias' },
@@ -51,12 +53,12 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     section: 'Crescimento',
-    icon: '★',
+    icon: 'marketing',
     items: [{ label: 'Marketing', href: '/dashboard/marketing' }],
   },
   {
     section: 'Gestão financeira',
-    icon: '◆',
+    icon: 'finance',
     items: [
       { label: 'Financeiro', href: '/dashboard/financeiro' },
       { label: 'Caixa', href: '/dashboard/caixa' },
@@ -67,7 +69,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     section: 'Configurações',
-    icon: '⚙',
+    icon: 'settings',
     items: [
       { label: 'Unidades', href: '/dashboard/unidades' },
       { label: 'Plano e assinatura', href: '/dashboard/plano' },

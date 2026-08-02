@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
+import { BrandLogo } from '@/lib/brand/BrandLogo';
 
 const ERROR_MESSAGES: Record<string, string> = {
   email_ja_cadastrado: 'Este e-mail já está cadastrado.',
@@ -41,10 +42,7 @@ export default function RegistroPage() {
   return (
     <div className="login-page">
       <section className="login-art">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="brand-mark" style={{ width: 34, height: 34 }} />
-          <strong style={{ fontSize: 17 }}>OptiCore 360</strong>
-        </div>
+        <BrandLogo variant="negative" className="login-logo" />
         <h1>Comece grátis por 7 dias, sem compromisso.</h1>
         <p>Configure sua ótica, unidades e equipe em minutos e explore todos os módulos do OptiCore 360.</p>
         <div className="login-chips">
@@ -56,10 +54,7 @@ export default function RegistroPage() {
 
       <section className="login-form">
         <form className="login-box" onSubmit={handleSubmit}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="brand-mark" style={{ width: 30, height: 30 }} />
-            <strong style={{ color: 'var(--green-900)', fontSize: 15 }}>OptiCore 360</strong>
-          </div>
+          <BrandLogo variant="horizontal" className="login-logo" />
           <h2>Criar sua conta</h2>
           <p className="muted">Configure sua ótica no OptiCore 360.</p>
 

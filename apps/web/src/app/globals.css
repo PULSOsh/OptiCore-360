@@ -86,13 +86,6 @@ button {
   text-decoration: none;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--green-900), var(--teal-500));
-}
-
 .tenant {
   margin: 4px 4px 12px;
   padding: 11px 12px;
@@ -169,8 +162,23 @@ button {
 
 .nav-icon {
   width: 20px;
-  text-align: center;
-  font-size: 14px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.brand-logo-img {
+  height: 32px;
+  width: auto;
+}
+
+.brand-logo-collapsed {
+  display: none;
+}
+
+.login-logo {
+  height: 34px;
+  width: auto;
+  margin-bottom: 8px;
 }
 
 .sidebar-bottom {
@@ -1343,9 +1351,18 @@ a:focus-visible,
   .tenant small,
   .nav a span:not(.nav-icon),
   .nav-section,
-  .powered,
-  .brand span {
+  .powered {
     display: none;
+  }
+  .brand {
+    justify-content: center;
+  }
+  .brand-logo-full {
+    display: none;
+  }
+  .brand-logo-collapsed {
+    display: block;
+    height: 30px;
   }
   .tenant {
     padding: 10px;
@@ -1399,9 +1416,17 @@ a:focus-visible,
   .tenant small,
   .nav a span:not(.nav-icon),
   .nav-section,
-  .powered,
-  .brand span {
+  .powered {
     display: revert;
+  }
+  .brand {
+    justify-content: flex-start;
+  }
+  .brand-logo-full {
+    display: block;
+  }
+  .brand-logo-collapsed {
+    display: none;
   }
   .main {
     padding: 0 14px 30px;

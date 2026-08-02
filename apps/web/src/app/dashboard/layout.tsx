@@ -7,6 +7,8 @@ import { api, type Notification } from '@/lib/api';
 import { MeProvider, useMe } from '@/lib/me-context';
 import { CrumbProvider, useCrumb } from '@/lib/crumb-context';
 import { NAV_SECTIONS } from '@/lib/nav-config';
+import { BrandLogo } from '@/lib/brand/BrandLogo';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -126,7 +128,7 @@ function NotificationBell() {
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
       <button className="icon-btn" title="Avisos" onClick={() => setOpen((v) => !v)} style={{ position: 'relative' }}>
-        🔔
+        <OptiCoreIcon name="notification" size={20} />
         {unreadCount > 0 && (
           <span
             style={{
@@ -251,8 +253,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="app">
       <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <Link href="/dashboard" className="brand">
-          <span className="brand-mark" />
-          <span>OptiCore 360</span>
+          <BrandLogo variant="horizontal" className="brand-logo-img brand-logo-full" />
+          <BrandLogo variant="mark" className="brand-logo-img brand-logo-collapsed" />
         </Link>
         <div className="tenant">
           <div className="tenant-logo">{initials(tenantName || 'OC')}</div>
@@ -271,7 +273,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={pathname === item.href || pathname.startsWith(`${item.href}/`) ? 'active' : ''}
                 >
-                  <span className="nav-icon">{section.icon}</span>
+                  <OptiCoreIcon name={section.icon} size={20} className="nav-icon" aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               ))}
@@ -299,19 +301,20 @@ function Shell({ children }: { children: React.ReactNode }) {
       <main className="main">
         <header className="topbar">
           <button className="menu-btn" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}>
-            ☰
+            <OptiCoreIcon name="menu" size={20} />
           </button>
           <div className="crumb">
             {tenantName} <span>›</span> {crumb.section} <span>›</span> <b>{crumb.label}</b>
           </div>
           <div className="top-spacer" />
           <button className="search-btn" onClick={() => setCommandOpen(true)}>
-            ⌕ <span>Buscar clientes, OS, produtos ou executar uma ação...</span>
+            <OptiCoreIcon name="search" size={16} aria-hidden="true" />
+            <span>Buscar clientes, OS, produtos ou executar uma ação...</span>
             <span className="key">⌘ K</span>
           </button>
           <NotificationBell />
           <button className="icon-btn" title="Ajuda">
-            ?
+            <OptiCoreIcon name="help" size={20} />
           </button>
           <div className="avatar" title={me.user.name}>
             {initials(me.user.name)}

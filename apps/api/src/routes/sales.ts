@@ -82,6 +82,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
           tenantId: user.tenantId,
           unitId: customer.unitId,
           customerId,
+          soldByUserId: user.id,
           status,
           items: {
             create: items.map((item) => ({
@@ -191,6 +192,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
           unitId: budget.unitId,
           customerId: budget.customerId,
           budgetId: budget.id,
+          soldByUserId: user.id,
           status,
           items: {
             create: budget.items.map((item) => ({

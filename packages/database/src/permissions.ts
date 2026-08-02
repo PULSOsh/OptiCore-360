@@ -32,6 +32,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'financial.view', description: 'Consultar contas a pagar, a receber e resumo financeiro' },
   { code: 'goal.manage', description: 'Definir metas comerciais por unidade' },
   { code: 'goal.view', description: 'Consultar metas comerciais e progresso' },
+  { code: 'commission.manage', description: 'Definir percentuais de comissao por papel' },
+  { code: 'commission.view', description: 'Consultar comissoes (proprias ou de toda a equipe)' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -53,6 +55,7 @@ const ATENDIMENTO_PERMISSIONS = [
   'serviceorder.manage',
   'serviceorder.view',
   'goal.view',
+  'commission.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];
@@ -75,6 +78,7 @@ export const SYSTEM_ROLES = [
       'financial.manage',
       'financial.view',
       'goal.manage',
+      'commission.manage',
       ...ATENDIMENTO_PERMISSIONS,
       ...CATALOGO_PERMISSIONS,
     ],

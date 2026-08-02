@@ -20,6 +20,7 @@ import { serviceOrderRoutes } from './routes/service-orders';
 import { purchaseRoutes } from './routes/purchases';
 import { financeRoutes } from './routes/finance';
 import { goalRoutes } from './routes/goals';
+import { commissionRoutes } from './routes/commissions';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -48,6 +49,7 @@ async function main() {
   await app.register(purchaseRoutes);
   await app.register(financeRoutes);
   await app.register(goalRoutes);
+  await app.register(commissionRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

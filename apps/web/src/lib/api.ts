@@ -373,6 +373,19 @@ export interface CreateServiceOrderInput {
   notes?: string;
 }
 
+export interface CommissionRule {
+  roleId: string;
+  roleName: string;
+  percentage: string | null;
+}
+
+export interface CommissionEntry {
+  userId: string;
+  userName: string;
+  salesTotal: number;
+  commission: number;
+}
+
 export interface SalesGoalProgress {
   unitId: string;
   unitName: string;
@@ -587,6 +600,14 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+
+  listCommissionRules: () => request<{ rules: CommissionRule[] }>('/commission-rules'),
+  upsertCommissionRule: (roleId: string, percentage: number) =>
+    request<{ rule: unknown }>('/commission-rules', { method: 'PUT', body: JSON.stringify({ roleId, percentage }) }),
+  listCommissions: (year?: number, month?: number) =>
+    request<{ commissions: CommissionEntry[] }>(
+      `/commissions${year && month ? `?year=${year}&month=${month}` : ''}`,
+    ),
 
   listSalesGoals: (year?: number, month?: number) =>
     request<{ goals: SalesGoalProgress[] }>(

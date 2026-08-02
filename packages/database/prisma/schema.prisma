@@ -154,6 +154,7 @@ model Tenant {
   purchaseOrders PurchaseOrder[]
   expenses       Expense[]
   salesGoals     SalesGoal[]
+  commissionRules CommissionRule[]
 
   @@map("tenants")
 }
@@ -203,6 +204,7 @@ model User {
   memberships    Membership[]
   auditLogs      AuditLog[]
   stockMovements StockMovement[]
+  sales          Sale[]
 
   @@index([tenantId])
   @@map("users")
@@ -216,9 +218,10 @@ model Role {
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  permissions RolePermission[]
-  memberships Membership[]
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permissions     RolePermission[]
+  memberships     Membership[]
+  commissionRule  CommissionRule?
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -521,20 +524,22 @@ model BudgetItem {
 }
 
 model Sale {
-  id         String     @id @default(uuid()) @db.Uuid
-  tenantId   String     @db.Uuid
-  unitId     String     @db.Uuid
-  customerId String     @db.Uuid
-  budgetId   String?    @unique @db.Uuid
-  status     SaleStatus @default(ABERTA)
-  notes      String?
+  id            String     @id @default(uuid()) @db.Uuid
+  tenantId      String     @db.Uuid
+  unitId        String     @db.Uuid
+  customerId    String     @db.Uuid
+  budgetId      String?    @unique @db.Uuid
+  soldByUserId  String?    @db.Uuid
+  status        SaleStatus @default(ABERTA)
+  notes         String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  unit     Unit          @relation(fields: [unitId], references: [id])
-  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit         Unit          @relation(fields: [unitId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  soldBy       User?         @relation(fields: [soldByUserId], references: [id], onDelete: SetNull)
   budget       Budget?       @relation(fields: [budgetId], references: [id])
   items        SaleItem[]
   payments     SalePayment[]
@@ -682,6 +687,22 @@ model SalesGoal {
   @@unique([unitId, year, month])
   @@index([tenantId, unitId])
   @@map("sales_goals")
+}
+
+model CommissionRule {
+  id         String  @id @default(uuid()) @db.Uuid
+  tenantId   String  @db.Uuid
+  roleId     String  @unique @db.Uuid
+  percentage Decimal @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("commission_rules")
 }
 
 model Expense {

@@ -373,6 +373,19 @@ export interface CreateServiceOrderInput {
   notes?: string;
 }
 
+export interface LoyaltyTransaction {
+  id: string;
+  type: string;
+  points: number;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface LoyaltyInfo {
+  pointsBalance: number;
+  transactions: LoyaltyTransaction[];
+}
+
 export interface CommissionRule {
   roleId: string;
   roleName: string;
@@ -599,6 +612,13 @@ export const api = {
     request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }),
+
+  getLoyalty: (customerId: string) => request<LoyaltyInfo>(`/customers/${customerId}/loyalty`),
+  redeemLoyaltyPoints: (customerId: string, points: number, reason?: string) =>
+    request<{ pointsBalance: number }>(`/customers/${customerId}/loyalty/redeem`, {
+      method: 'POST',
+      body: JSON.stringify({ points, reason }),
     }),
 
   listCommissionRules: () => request<{ rules: CommissionRule[] }>('/commission-rules'),

@@ -34,6 +34,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'goal.view', description: 'Consultar metas comerciais e progresso' },
   { code: 'commission.manage', description: 'Definir percentuais de comissao por papel' },
   { code: 'commission.view', description: 'Consultar comissoes (proprias ou de toda a equipe)' },
+  { code: 'loyalty.manage', description: 'Resgatar e ajustar pontos de fidelidade' },
+  { code: 'loyalty.view', description: 'Consultar saldo e historico de fidelidade' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -56,6 +58,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'serviceorder.view',
   'goal.view',
   'commission.view',
+  'loyalty.manage',
+  'loyalty.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];

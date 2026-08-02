@@ -117,6 +117,12 @@ enum ExpenseStatus {
   CANCELADO
 }
 
+enum LoyaltyTransactionType {
+  GANHO
+  RESGATE
+  AJUSTE
+}
+
 enum ServiceOrderStatus {
   AGUARDANDO_LABORATORIO
   EM_MONTAGEM
@@ -155,6 +161,8 @@ model Tenant {
   expenses       Expense[]
   salesGoals     SalesGoal[]
   commissionRules CommissionRule[]
+  loyaltyAccounts LoyaltyAccount[]
+  loyaltyTransactions LoyaltyTransaction[]
 
   @@map("tenants")
 }
@@ -294,6 +302,7 @@ model Customer {
   sales         Sale[]
   leads         Lead[]
   serviceOrders ServiceOrder[]
+  loyaltyAccount LoyaltyAccount?
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -544,6 +553,7 @@ model Sale {
   items        SaleItem[]
   payments     SalePayment[]
   serviceOrder ServiceOrder?
+  loyaltyTransactions LoyaltyTransaction[]
 
   @@index([tenantId, customerId])
   @@index([tenantId, unitId])
@@ -687,6 +697,42 @@ model SalesGoal {
   @@unique([unitId, year, month])
   @@index([tenantId, unitId])
   @@map("sales_goals")
+}
+
+model LoyaltyAccount {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @db.Uuid
+  customerId    String   @unique @db.Uuid
+  pointsBalance Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer     Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  transactions LoyaltyTransaction[]
+
+  @@index([tenantId])
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyTransaction {
+  id               String                 @id @default(uuid()) @db.Uuid
+  tenantId         String                 @db.Uuid
+  loyaltyAccountId String                 @db.Uuid
+  type             LoyaltyTransactionType
+  points           Int
+  reason           String?
+  saleId           String?                @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+  sale    Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, loyaltyAccountId])
+  @@map("loyalty_transactions")
 }
 
 model CommissionRule {

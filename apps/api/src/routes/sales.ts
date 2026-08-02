@@ -5,6 +5,7 @@ import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement } from '../lib/stock';
 import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-totals';
+import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 
 const paymentSchema = z.object({
   method: z.nativeEnum(PaymentMethod),
@@ -120,6 +121,13 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         }
       }
 
+      await awardLoyaltyPointsForSale(tx, {
+        tenantId: user.tenantId,
+        customerId,
+        saleId: created.id,
+        saleTotal: computeItemsTotal(created.items),
+      });
+
       return created;
     });
 
@@ -232,6 +240,13 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         }
       }
 
+      await awardLoyaltyPointsForSale(tx, {
+        tenantId: user.tenantId,
+        customerId: budget.customerId,
+        saleId: created.id,
+        saleTotal: computeItemsTotal(created.items),
+      });
+
       return created;
     });
 
@@ -330,6 +345,8 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
           });
         }
       }
+
+      await reverseLoyaltyPointsForSale(tx, { tenantId: user.tenantId, saleId: sale.id });
 
       return tx.sale.update({ where: { id }, data: { status: SaleStatus.CANCELADA } });
     });

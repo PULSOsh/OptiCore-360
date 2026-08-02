@@ -13,6 +13,7 @@ import {
   type Budget,
   type Sale,
   type ServiceOrder,
+  type LoyaltyInfo,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
@@ -103,6 +104,10 @@ export default function ClienteDetailPage() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [serviceOrders, setServiceOrders] = useState<ServiceOrder[]>([]);
   const [osError, setOsError] = useState<string | null>(null);
+  const [loyalty, setLoyalty] = useState<LoyaltyInfo | null>(null);
+  const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
+  const [redeemPoints, setRedeemPoints] = useState('');
+  const [showRedeem, setShowRedeem] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
@@ -132,6 +137,10 @@ export default function ClienteDetailPage() {
       setSales(sales);
       const { serviceOrders } = await api.listServiceOrders(params.id);
       setServiceOrders(serviceOrders);
+      api
+        .getLoyalty(params.id)
+        .then(setLoyalty)
+        .catch(() => setLoyalty(null));
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError('Cliente não encontrado.');
@@ -225,6 +234,24 @@ export default function ClienteDetailPage() {
       reload();
     } catch {
       setOsError('Não foi possível abrir a ordem de serviço.');
+    }
+  }
+
+  async function handleRedeemPoints() {
+    setLoyaltyError(null);
+    const points = Number(redeemPoints);
+    if (!points || points <= 0) {
+      setLoyaltyError('Informe uma quantidade de pontos válida.');
+      return;
+    }
+    try {
+      await api.redeemLoyaltyPoints(customer!.id, points);
+      setShowRedeem(false);
+      setRedeemPoints('');
+      const info = await api.getLoyalty(customer!.id);
+      setLoyalty(info);
+    } catch {
+      setLoyaltyError('Não foi possível resgatar os pontos. Verifique o saldo disponível.');
     }
   }
 
@@ -377,6 +404,44 @@ export default function ClienteDetailPage() {
               </div>
               <p style={{ fontSize: 12 }}>{customer.address ?? 'Não informado'}</p>
             </div>
+
+            {loyalty && (
+              <div className="card" style={{ marginTop: 16 }}>
+                <div className="card-title">
+                  <h3>Fidelidade</h3>
+                  <span className="status ok">{loyalty.pointsBalance} pts</span>
+                </div>
+                {loyaltyError && <div className="auth-error" style={{ fontSize: 11 }}>{loyaltyError}</div>}
+                {showRedeem ? (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+                    <div className="field" style={{ flex: 1 }}>
+                      <label>Pontos a resgatar</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={redeemPoints}
+                        onChange={(e) => setRedeemPoints(e.target.value)}
+                      />
+                    </div>
+                    <button className="btn btn-primary" style={{ width: 'auto', height: 40 }} onClick={handleRedeemPoints}>
+                      Confirmar
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      style={{ width: 'auto', height: 40 }}
+                      onClick={() => setShowRedeem(false)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button className="btn-link" onClick={() => setShowRedeem(true)}>
+                    resgatar pontos
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="card" style={{ marginTop: 16 }}>
               <div className="card-title">
                 <h3>Consentimentos</h3>

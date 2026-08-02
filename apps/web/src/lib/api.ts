@@ -356,6 +356,33 @@ export interface CreateLeadInput {
   notes?: string;
 }
 
+export interface LensStock {
+  id: string;
+  unitId: string;
+  lensId: string;
+  quantity: number;
+  updatedAt: string;
+  unit?: { id: string; name: string };
+}
+
+export interface StockMovementRecord {
+  id: string;
+  unitId: string;
+  lensId: string;
+  type: string;
+  quantity: number;
+  reason: string | null;
+  createdAt: string;
+  unit?: { id: string; name: string };
+}
+
+export interface CreateStockMovementInput {
+  unitId: string;
+  type: string;
+  quantity: number;
+  reason?: string;
+}
+
 export interface UpdateLeadInput {
   stage?: string;
   name?: string;
@@ -403,6 +430,7 @@ export const api = {
     request<{ lenses: Lens[] }>(`/lenses${search ? `?search=${encodeURIComponent(search)}` : ''}`),
   createLens: (input: CreateLensInput) =>
     request<{ lens: Lens }>('/lenses', { method: 'POST', body: JSON.stringify(input) }),
+  getLens: (id: string) => request<{ lens: Lens }>(`/lenses/${id}`),
 
   checkCompatibility: (input: { prescriptionId: string; lensId?: string; frameId?: string; measurementId?: string }) =>
     request<{ result: CompatibilityResult }>('/compatibility/check', {
@@ -447,4 +475,12 @@ export const api = {
     request<{ lead: Lead }>('/leads', { method: 'POST', body: JSON.stringify(input) }),
   updateLead: (id: string, input: UpdateLeadInput) =>
     request<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+
+  getLensStock: (lensId: string) =>
+    request<{ stocks: LensStock[]; movements: StockMovementRecord[] }>(`/lenses/${lensId}/stock`),
+  addStockMovement: (lensId: string, input: CreateStockMovementInput) =>
+    request<{ stock: LensStock }>(`/lenses/${lensId}/stock/movements`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 };

@@ -97,6 +97,12 @@ enum LeadSource {
   OUTRO
 }
 
+enum StockMovementType {
+  ENTRADA
+  SAIDA
+  AJUSTE
+}
+
 model Tenant {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
@@ -118,6 +124,8 @@ model Tenant {
   budgets       Budget[]
   sales         Sale[]
   leads         Lead[]
+  lensStocks    LensStock[]
+  stockMovements StockMovement[]
 
   @@map("tenants")
 }
@@ -139,6 +147,8 @@ model Unit {
   budgets     Budget[]
   sales       Sale[]
   leads       Lead[]
+  lensStocks     LensStock[]
+  stockMovements StockMovement[]
 
   @@index([tenantId])
   @@map("units")
@@ -157,9 +167,10 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  memberships Membership[]
-  auditLogs   AuditLog[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships    Membership[]
+  auditLogs      AuditLog[]
+  stockMovements StockMovement[]
 
   @@index([tenantId])
   @@map("users")
@@ -381,12 +392,52 @@ model Lens {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  budgetItems BudgetItem[]
-  saleItems   SaleItem[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  budgetItems    BudgetItem[]
+  saleItems      SaleItem[]
+  stocks         LensStock[]
+  stockMovements StockMovement[]
 
   @@index([tenantId])
   @@map("lenses")
+}
+
+model LensStock {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  unitId    String   @db.Uuid
+  lensId    String   @db.Uuid
+  quantity  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit   Unit   @relation(fields: [unitId], references: [id])
+  lens   Lens   @relation(fields: [lensId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, lensId])
+  @@index([tenantId, unitId])
+  @@map("lens_stocks")
+}
+
+model StockMovement {
+  id       String            @id @default(uuid()) @db.Uuid
+  tenantId String            @db.Uuid
+  unitId   String            @db.Uuid
+  lensId   String            @db.Uuid
+  type     StockMovementType
+  quantity Int
+  reason   String?
+  userId   String?           @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit   Unit   @relation(fields: [unitId], references: [id])
+  lens   Lens   @relation(fields: [lensId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, unitId, lensId])
+  @@map("stock_movements")
 }
 
 model Budget {

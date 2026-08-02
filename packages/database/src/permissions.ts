@@ -22,6 +22,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'sale.cancel', description: 'Cancelar vendas' },
   { code: 'lead.manage', description: 'Cadastrar e mover leads no funil comercial' },
   { code: 'lead.view', description: 'Consultar leads do funil comercial' },
+  { code: 'stock.manage', description: 'Registrar entradas, saídas e ajustes de estoque' },
+  { code: 'stock.view', description: 'Consultar estoque de lentes' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -39,9 +41,10 @@ const ATENDIMENTO_PERMISSIONS = [
   'sale.view',
   'lead.manage',
   'lead.view',
+  'stock.view',
 ];
 
-const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage'];
+const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage'];
 
 export const SYSTEM_ROLES = [
   {

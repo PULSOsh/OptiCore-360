@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, BudgetStatus, SaleStatus, PaymentMethod } from '@opticore/database';
+import { prisma, BudgetStatus, SaleStatus, PaymentMethod, StockMovementType } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+import { applyLensStockMovement } from '../lib/stock';
 
 const paymentSchema = z.object({
   method: z.nativeEnum(PaymentMethod),
@@ -93,32 +94,50 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
     const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
-    const sale = await prisma.sale.create({
-      data: {
-        tenantId: user.tenantId,
-        unitId: customer.unitId,
-        customerId,
-        status,
-        items: {
-          create: items.map((item) => ({
-            description: item.description,
-            frameId: item.frameId,
+    const sale = await prisma.$transaction(async (tx) => {
+      const created = await tx.sale.create({
+        data: {
+          tenantId: user.tenantId,
+          unitId: customer.unitId,
+          customerId,
+          status,
+          items: {
+            create: items.map((item) => ({
+              description: item.description,
+              frameId: item.frameId,
+              lensId: item.lensId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              discount: item.discount,
+            })),
+          },
+          payments: {
+            create: payments.map((p) => ({
+              method: p.method,
+              amount: p.amount,
+              installments: p.installments,
+              notes: p.notes,
+            })),
+          },
+        },
+        include: { items: true, payments: true },
+      });
+
+      for (const item of created.items) {
+        if (item.lensId) {
+          await applyLensStockMovement(tx, {
+            tenantId: user.tenantId,
+            unitId: customer.unitId,
             lensId: item.lensId,
+            type: StockMovementType.SAIDA,
             quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            discount: item.discount,
-          })),
-        },
-        payments: {
-          create: payments.map((p) => ({
-            method: p.method,
-            amount: p.amount,
-            installments: p.installments,
-            notes: p.notes,
-          })),
-        },
-      },
-      include: { items: true, payments: true },
+            reason: `Venda #${created.id.slice(0, 8)}`,
+            userId: user.id,
+          });
+        }
+      }
+
+      return created;
     });
 
     await writeAudit({
@@ -215,6 +234,20 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
       await tx.budget.update({ where: { id: budget.id }, data: { status: BudgetStatus.CONVERTIDO } });
 
+      for (const item of created.items) {
+        if (item.lensId) {
+          await applyLensStockMovement(tx, {
+            tenantId: user.tenantId,
+            unitId: budget.unitId,
+            lensId: item.lensId,
+            type: StockMovementType.SAIDA,
+            quantity: item.quantity,
+            reason: `Venda #${created.id.slice(0, 8)}`,
+            userId: user.id,
+          });
+        }
+      }
+
       return created;
     });
 
@@ -288,15 +321,34 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const user = request.currentUser!;
     const { id } = request.params as { id: string };
 
-    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId } });
+    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId }, include: { items: true } });
     if (!sale) {
       return reply.code(404).send({ error: 'nao_encontrado' });
     }
     if (!hasPermission(user, sale.unitId, 'sale.cancel')) {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
+    if (sale.status === SaleStatus.CANCELADA) {
+      return reply.code(409).send({ error: 'venda_ja_cancelada' });
+    }
 
-    const updated = await prisma.sale.update({ where: { id }, data: { status: SaleStatus.CANCELADA } });
+    const updated = await prisma.$transaction(async (tx) => {
+      for (const item of sale.items) {
+        if (item.lensId) {
+          await applyLensStockMovement(tx, {
+            tenantId: user.tenantId,
+            unitId: sale.unitId,
+            lensId: item.lensId,
+            type: StockMovementType.ENTRADA,
+            quantity: item.quantity,
+            reason: `Estorno da venda #${sale.id.slice(0, 8)} (cancelada)`,
+            userId: user.id,
+          });
+        }
+      }
+
+      return tx.sale.update({ where: { id }, data: { status: SaleStatus.CANCELADA } });
+    });
 
     await writeAudit({
       tenantId: user.tenantId,

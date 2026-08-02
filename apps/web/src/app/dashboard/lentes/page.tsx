@@ -73,7 +73,11 @@ export default function LentesPage() {
               </thead>
               <tbody>
                 {lenses.map((l) => (
-                  <tr key={l.id}>
+                  <tr
+                    key={l.id}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => router.push(`/dashboard/lentes/${l.id}`)}
+                  >
                     <td>{l.manufacturer}</td>
                     <td>{l.line}</td>
                     <td>{l.design}</td>

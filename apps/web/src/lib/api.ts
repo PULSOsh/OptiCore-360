@@ -115,6 +115,28 @@ export interface CashSession {
   divergenceNotes?: string | null;
 }
 
+export interface Task {
+  id: string;
+  unitId: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  dueDate?: string | null;
+  assignedTo?: { id: string; name: string } | null;
+  createdBy: { id: string; name: string };
+  customer?: { id: string; name: string } | null;
+  createdAt: string;
+}
+
+export interface CreateTaskInput {
+  unitId: string;
+  title: string;
+  description?: string;
+  dueDate?: string;
+  assignedToUserId?: string;
+  customerId?: string;
+}
+
 export interface RegisterInput {
   companyName: string;
   unitName: string;
@@ -889,4 +911,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ counted, notes }),
     }),
+
+  listTasks: () => request<{ tasks: Task[] }>('/tasks'),
+  createTask: (input: CreateTaskInput) =>
+    request<{ task: Task }>('/tasks', { method: 'POST', body: JSON.stringify(input) }),
+  updateTaskStatus: (id: string, status: string) =>
+    request<{ task: Task }>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };

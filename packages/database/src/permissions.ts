@@ -42,6 +42,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'marketing.view', description: 'Consultar campanhas, cupons e resultados de marketing' },
   { code: 'cash.manage', description: 'Abrir, movimentar e fechar caixa' },
   { code: 'cash.view', description: 'Consultar sessoes de caixa e historico' },
+  { code: 'task.manage', description: 'Criar e movimentar tarefas' },
+  { code: 'task.view', description: 'Consultar tarefas' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -71,6 +73,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'marketing.view',
   'cash.manage',
   'cash.view',
+  'task.manage',
+  'task.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];

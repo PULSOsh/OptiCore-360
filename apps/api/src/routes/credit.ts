@@ -100,7 +100,7 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
         overdue: !!s.dueDate && new Date(s.dueDate) < now,
       }));
 
-    const exposure = openSales.reduce((sum, s) => sum + s.balance, 0);
+    const exposure = await getCrediarioExposure(prisma, user.tenantId, id);
     const creditLimit = customer.creditLimit != null ? Number(customer.creditLimit) : null;
     const hasOverdue = openSales.some((s) => s.overdue);
 

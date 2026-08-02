@@ -100,7 +100,9 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const { items, payments, couponCode, dueDate } = parsed.data;
     const total = computeItemsTotal(items);
     const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
-    const hasCrediario = payments.some((p) => p.method === PaymentMethod.CREDIARIO);
+    const crediarioAmount = payments
+      .filter((p) => p.method === PaymentMethod.CREDIARIO)
+      .reduce((sum, p) => sum + p.amount, 0);
 
     let sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
     let lowStockLensIds: string[];
@@ -122,8 +124,8 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       const status =
         paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= discountedTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
-      if (hasCrediario) {
-        await assertCreditAvailable(tx, user.tenantId, customerId, discountedTotal - paidTotal);
+      if (crediarioAmount > 0) {
+        await assertCreditAvailable(tx, user.tenantId, customerId, crediarioAmount);
       }
 
       const created = await tx.sale.create({

@@ -442,6 +442,8 @@ export const api = {
   createFrame: (input: CreateFrameInput) =>
     request<{ frame: Frame }>('/frames', { method: 'POST', body: JSON.stringify(input) }),
   getFrame: (id: string) => request<{ frame: Frame }>(`/frames/${id}`),
+  updateFrameStatus: (id: string, status: string) =>
+    request<{ frame: Frame }>(`/frames/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
   listLenses: (search?: string) =>
     request<{ lenses: Lens[] }>(`/lenses${search ? `?search=${encodeURIComponent(search)}` : ''}`),

@@ -19,6 +19,10 @@ const createFrameSchema = z.object({
   notes: z.string().optional(),
 });
 
+const updateStatusSchema = z.object({
+  status: z.nativeEnum(FrameStatus),
+});
+
 export async function frameRoutes(app: FastifyInstance): Promise<void> {
   app.get('/frames', { preHandler: requireAuth }, async (request, reply) => {
     const user = request.currentUser!;
@@ -91,5 +95,37 @@ export async function frameRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
     return reply.send({ frame });
+  });
+
+  app.patch('/frames/:id/status', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = updateStatusSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos' });
+    }
+
+    const frame = await prisma.frame.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!frame) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, frame.unitId, 'frame.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const { status } = parsed.data;
+    const updated = await prisma.frame.update({ where: { id }, data: { status } });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: frame.unitId,
+      action: 'frame.status_changed',
+      entity: 'Frame',
+      entityId: id,
+      metadata: { from: frame.status, to: status },
+    });
+
+    return reply.send({ frame: updated });
   });
 }

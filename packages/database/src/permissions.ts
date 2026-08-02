@@ -28,6 +28,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'serviceorder.view', description: 'Consultar ordens de serviço' },
   { code: 'purchase.manage', description: 'Criar e receber pedidos de compra a fornecedores' },
   { code: 'purchase.view', description: 'Consultar pedidos de compra' },
+  { code: 'financial.manage', description: 'Registrar despesas e baixas financeiras' },
+  { code: 'financial.view', description: 'Consultar contas a pagar, a receber e resumo financeiro' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -67,6 +69,8 @@ export const SYSTEM_ROLES = [
       'audit.view',
       'budget.approve',
       'sale.cancel',
+      'financial.manage',
+      'financial.view',
       ...ATENDIMENTO_PERMISSIONS,
       ...CATALOGO_PERMISSIONS,
     ],

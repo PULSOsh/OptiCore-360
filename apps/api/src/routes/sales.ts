@@ -4,6 +4,7 @@ import { prisma, BudgetStatus, SaleStatus, PaymentMethod, StockMovementType } fr
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement } from '../lib/stock';
+import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-totals';
 
 const paymentSchema = z.object({
   method: z.nativeEnum(PaymentMethod),
@@ -29,25 +30,6 @@ const createDirectSaleSchema = z.object({
   items: z.array(directSaleItemSchema).min(1),
   payments: z.array(paymentSchema).default([]),
 });
-
-function toNumber(value: unknown): number {
-  return Number(value as number | string);
-}
-
-function computeItemsTotal(items: { quantity: number; unitPrice: unknown; discount: unknown }[]) {
-  return items.reduce((sum, item) => {
-    return sum + item.quantity * toNumber(item.unitPrice) - toNumber(item.discount);
-  }, 0);
-}
-
-function computeSaleTotals(sale: {
-  items: { quantity: number; unitPrice: unknown; discount: unknown }[];
-  payments: { amount: unknown }[];
-}) {
-  const total = computeItemsTotal(sale.items);
-  const paid = sale.payments.reduce((sum, p) => sum + toNumber(p.amount), 0);
-  return { total, paid, balance: total - paid };
-}
 
 export async function saleRoutes(app: FastifyInstance): Promise<void> {
   app.get('/customers/:customerId/sales', { preHandler: requireAuth }, async (request, reply) => {

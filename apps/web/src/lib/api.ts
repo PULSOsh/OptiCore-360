@@ -373,6 +373,35 @@ export interface CreateServiceOrderInput {
   notes?: string;
 }
 
+export interface Expense {
+  id: string;
+  unitId: string;
+  description: string;
+  category: string | null;
+  amount: string;
+  dueDate: string | null;
+  paidAt: string | null;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreateExpenseInput {
+  unitId: string;
+  description: string;
+  category?: string;
+  amount: number;
+  dueDate?: string;
+  notes?: string;
+}
+
+export interface FinanceSummary {
+  revenueThisMonth: number;
+  receivableOutstanding: number;
+  payablePending: number;
+  salesCountThisMonth: number;
+}
+
 export interface PurchaseOrderItem {
   id: string;
   lensId: string;
@@ -540,6 +569,14 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+
+  listExpenses: () => request<{ expenses: Expense[] }>('/expenses'),
+  createExpense: (input: CreateExpenseInput) =>
+    request<{ expense: Expense }>('/expenses', { method: 'POST', body: JSON.stringify(input) }),
+  updateExpenseStatus: (id: string, status: string) =>
+    request<{ expense: Expense }>(`/expenses/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  listReceivables: () => request<{ receivables: Sale[] }>('/finance/receivables'),
+  getFinanceSummary: () => request<FinanceSummary>('/finance/summary'),
 
   listPurchaseOrders: () => request<{ purchaseOrders: PurchaseOrder[] }>('/purchase-orders'),
   createPurchaseOrder: (input: CreatePurchaseOrderInput) =>

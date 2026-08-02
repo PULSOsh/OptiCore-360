@@ -3,7 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMe } from '@/lib/me-context';
-import { api, type Lead } from '@/lib/api';
+import { api, type Lead, type FinanceSummary } from '@/lib/api';
+
+function currency(value: number) {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
 
 const FUNNEL_STAGES: { value: string; label: string }[] = [
   { value: 'NOVO_CONTATO', label: 'Novo contato' },
@@ -17,6 +21,8 @@ export default function DashboardPage() {
   const me = useMe();
   const [customerCount, setCustomerCount] = useState<number | null>(null);
   const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [finance, setFinance] = useState<FinanceSummary | null>(null);
+  const [financeAllowed, setFinanceAllowed] = useState(true);
   const primaryRole = me.memberships[0]?.role;
 
   useEffect(() => {
@@ -28,6 +34,10 @@ export default function DashboardPage() {
       .listLeads()
       .then((r) => setLeads(r.leads))
       .catch(() => setLeads(null));
+    api
+      .getFinanceSummary()
+      .then(setFinance)
+      .catch(() => setFinanceAllowed(false));
   }, []);
 
   return (
@@ -67,15 +77,19 @@ export default function DashboardPage() {
         </div>
 
         <div className="card kpi neu">
-          <span className="kpi-label">Faturamento do período</span>
-          <div className="kpi-value">—</div>
-          <span className="trend warn">Disponível quando o módulo de Vendas for lançado</span>
+          <span className="kpi-label">Faturamento do mês</span>
+          <div className="kpi-value">{finance ? currency(finance.revenueThisMonth) : '—'}</div>
+          <span className="trend">
+            {finance ? `${finance.salesCountThisMonth} venda(s)` : !financeAllowed ? 'Sem acesso' : 'Carregando...'}
+          </span>
         </div>
 
         <div className="card kpi neu">
-          <span className="kpi-label">Pendências críticas</span>
-          <div className="kpi-value">—</div>
-          <span className="trend warn">Disponível quando Agenda e OS forem lançados</span>
+          <span className="kpi-label">A receber em aberto</span>
+          <div className="kpi-value">{finance ? currency(finance.receivableOutstanding) : '—'}</div>
+          <span className="trend warn">
+            {finance ? '' : !financeAllowed ? 'Sem acesso' : 'Carregando...'}
+          </span>
         </div>
       </div>
 
@@ -150,7 +164,40 @@ export default function DashboardPage() {
           <div className="card-title">
             <h3>Resumo financeiro</h3>
           </div>
-          <div className="empty-state">Disponível com o módulo Financeiro.</div>
+          {!financeAllowed ? (
+            <div className="empty-state">Sem permissão para consultar dados financeiros.</div>
+          ) : !finance ? (
+            <div className="empty-state">Carregando...</div>
+          ) : (
+            <>
+              <div className="list-row">
+                <span className="rank-num">R$</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>Faturamento do mês</b>
+                </div>
+                <span style={{ fontSize: 11 }}>{currency(finance.revenueThisMonth)}</span>
+              </div>
+              <div className="list-row">
+                <span className="rank-num">R$</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>A receber</b>
+                </div>
+                <span style={{ fontSize: 11 }}>{currency(finance.receivableOutstanding)}</span>
+              </div>
+              <div className="list-row">
+                <span className="rank-num">R$</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>A pagar</b>
+                </div>
+                <span style={{ fontSize: 11 }}>{currency(finance.payablePending)}</span>
+              </div>
+              <span className="trend" style={{ display: 'block', marginTop: 8 }}>
+                <Link href="/dashboard/financeiro" style={{ color: 'inherit' }}>
+                  Ver financeiro completo →
+                </Link>
+              </span>
+            </>
+          )}
         </div>
       </div>
     </>

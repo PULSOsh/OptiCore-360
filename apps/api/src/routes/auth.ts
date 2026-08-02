@@ -71,7 +71,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
         roleIdByName.set(systemRole.name, role.id);
 
-        for (const permissionCode of systemRole.permissions) {
+        for (const permissionCode of new Set(systemRole.permissions)) {
           const permission = await tx.permission.findUnique({ where: { code: permissionCode } });
           if (permission) {
             await tx.rolePermission.create({

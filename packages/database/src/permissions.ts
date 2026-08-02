@@ -91,7 +91,6 @@ export const SYSTEM_ROLES = [
       'goal.manage',
       'commission.manage',
       'marketing.manage',
-      'marketing.view',
       ...ATENDIMENTO_PERMISSIONS,
       ...CATALOGO_PERMISSIONS,
     ],

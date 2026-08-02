@@ -468,7 +468,7 @@ export const api = {
       body: JSON.stringify(input),
     }),
   cancelSale: (saleId: string) =>
-    request<{ sale: Sale }>(`/sales/${saleId}/cancel`, { method: 'PATCH' }),
+    request<{ sale: Sale }>(`/sales/${saleId}/cancel`, { method: 'PATCH', body: '{}' }),
 
   listLeads: () => request<{ leads: Lead[] }>('/leads'),
   createLead: (input: CreateLeadInput) =>

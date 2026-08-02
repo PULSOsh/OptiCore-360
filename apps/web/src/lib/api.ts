@@ -38,6 +38,58 @@ export interface Notification {
   createdAt: string;
 }
 
+export interface Campaign {
+  id: string;
+  unitId: string;
+  name: string;
+  channel: string;
+  status: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  budget?: string | null;
+  notes?: string | null;
+  totalLeads: number;
+  wonLeads: number;
+  wonValue: number;
+  createdAt: string;
+}
+
+export interface CreateCampaignInput {
+  unitId: string;
+  name: string;
+  channel: string;
+  startDate?: string;
+  endDate?: string;
+  budget?: number;
+  notes?: string;
+}
+
+export interface Coupon {
+  id: string;
+  unitId: string;
+  code: string;
+  description?: string | null;
+  discountType: string;
+  discountValue: string;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  maxUses?: number | null;
+  usedCount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CreateCouponInput {
+  unitId: string;
+  code: string;
+  description?: string;
+  discountType: string;
+  discountValue: number;
+  validFrom?: string;
+  validUntil?: string;
+  maxUses?: number;
+}
+
 export interface RegisterInput {
   companyName: string;
   unitName: string;
@@ -376,6 +428,7 @@ export interface CreateSaleItemInput {
 export interface CreateDirectSaleInput {
   items: CreateSaleItemInput[];
   payments?: CreatePaymentInput[];
+  couponCode?: string;
 }
 
 export interface Lead {
@@ -772,4 +825,22 @@ export const api = {
     request<{ ok: boolean }>(`/notifications/${id}/read`, { method: 'PATCH', body: '{}' }),
   markAllNotificationsRead: () =>
     request<{ ok: boolean }>('/notifications/read-all', { method: 'PATCH', body: '{}' }),
+
+  listCampaigns: () => request<{ campaigns: Campaign[] }>('/campaigns'),
+  createCampaign: (input: CreateCampaignInput) =>
+    request<{ campaign: Campaign }>('/campaigns', { method: 'POST', body: JSON.stringify(input) }),
+  updateCampaignStatus: (id: string, status: string) =>
+    request<{ campaign: Campaign }>(`/campaigns/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  listCoupons: () => request<{ coupons: Coupon[] }>('/coupons'),
+  createCoupon: (input: CreateCouponInput) =>
+    request<{ coupon: Coupon }>('/coupons', { method: 'POST', body: JSON.stringify(input) }),
+  updateCouponStatus: (id: string, isActive: boolean) =>
+    request<{ coupon: Coupon }>(`/coupons/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isActive }),
+    }),
 };

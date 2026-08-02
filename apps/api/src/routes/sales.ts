@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, BudgetStatus, SaleStatus, PaymentMethod, StockMovementType } from '@opticore/database';
+import { prisma, BudgetStatus, SaleStatus, PaymentMethod, StockMovementType, type Prisma } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
@@ -8,6 +8,7 @@ import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-tota
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 import { sendEmail, saleReceiptEmailTemplate } from '../lib/email';
 import { createNotification } from '../lib/notifications';
+import { applyCoupon, CouponError } from '../lib/coupons';
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -51,6 +52,7 @@ const directSaleItemSchema = z.object({
 const createDirectSaleSchema = z.object({
   items: z.array(directSaleItemSchema).min(1),
   payments: z.array(paymentSchema).default([]),
+  couponCode: z.string().optional(),
 });
 
 export async function saleRoutes(app: FastifyInstance): Promise<void> {
@@ -93,18 +95,38 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
-    const { items, payments } = parsed.data;
+    const { items, payments, couponCode } = parsed.data;
     const total = computeItemsTotal(items);
     const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
-    const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
-    const { created: sale, lowStockLensIds } = await prisma.$transaction(async (tx) => {
+    let sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
+    let lowStockLensIds: string[];
+    try {
+      ({ created: sale, lowStockLensIds } = await prisma.$transaction(async (tx) => {
+      let couponId: string | undefined;
+      let couponDiscount = 0;
+      if (couponCode) {
+        const applied = await applyCoupon(tx, {
+          tenantId: user.tenantId,
+          unitId: customer.unitId,
+          code: couponCode,
+          subtotal: total,
+        });
+        couponId = applied.couponId;
+        couponDiscount = applied.discount;
+      }
+      const discountedTotal = total - couponDiscount;
+      const status =
+        paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= discountedTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+
       const created = await tx.sale.create({
         data: {
           tenantId: user.tenantId,
           unitId: customer.unitId,
           customerId,
           soldByUserId: user.id,
+          couponId,
+          couponDiscount,
           status,
           items: {
             create: items.map((item) => ({
@@ -150,11 +172,17 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         tenantId: user.tenantId,
         customerId,
         saleId: created.id,
-        saleTotal: computeItemsTotal(created.items),
+        saleTotal: discountedTotal,
       });
 
       return { created, lowStockLensIds };
-    });
+      }));
+    } catch (err) {
+      if (err instanceof CouponError) {
+        return reply.code(400).send({ error: err.code });
+      }
+      throw err;
+    }
 
     await writeAudit({
       tenantId: user.tenantId,
@@ -167,16 +195,17 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     await notifyLowStockLenses(user.tenantId, customer.unitId, lowStockLensIds);
 
+    const saleTotals = computeSaleTotals(sale);
     if (sale.status === SaleStatus.PAGA && customer.email) {
       const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
       await sendEmail({
         to: customer.email,
         subject: 'Pagamento confirmado',
-        html: saleReceiptEmailTemplate(customer.name, tenant?.name ?? '', computeItemsTotal(sale.items), sale.id),
+        html: saleReceiptEmailTemplate(customer.name, tenant?.name ?? '', saleTotals.total, sale.id),
       });
     }
 
-    return reply.code(201).send({ sale: { ...sale, ...computeSaleTotals(sale) } });
+    return reply.code(201).send({ sale: { ...sale, ...saleTotals } });
   });
 
   app.get('/sales/:id', { preHandler: requireAuth }, async (request, reply) => {
@@ -309,7 +338,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         await sendEmail({
           to: customer.email,
           subject: 'Pagamento confirmado',
-          html: saleReceiptEmailTemplate(customer.name, tenant?.name ?? '', computeItemsTotal(sale.items), sale.id),
+          html: saleReceiptEmailTemplate(customer.name, tenant?.name ?? '', computeSaleTotals(sale).total, sale.id),
         });
       }
     }
@@ -346,7 +375,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         data: { saleId: sale.id, method, amount, installments, notes },
       });
 
-      const total = computeItemsTotal(sale.items);
+      const total = computeSaleTotals(sale).total;
       const paidSoFar = sale.payments.reduce((sum, p) => sum + toNumber(p.amount), 0) + amount;
       const nextStatus = paidSoFar >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
@@ -372,7 +401,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       await sendEmail({
         to: sale.customer.email,
         subject: 'Pagamento confirmado',
-        html: saleReceiptEmailTemplate(sale.customer.name, tenant?.name ?? '', computeItemsTotal(updated.items), sale.id),
+        html: saleReceiptEmailTemplate(sale.customer.name, tenant?.name ?? '', computeSaleTotals(updated).total, sale.id),
       });
     }
 

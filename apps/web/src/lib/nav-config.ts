@@ -47,6 +47,11 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    section: 'Crescimento',
+    icon: '★',
+    items: [{ label: 'Marketing', href: '/dashboard/marketing' }],
+  },
+  {
     section: 'Gestão financeira',
     icon: '◆',
     items: [

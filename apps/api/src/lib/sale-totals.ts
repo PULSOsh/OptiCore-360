@@ -11,8 +11,9 @@ export function computeItemsTotal(items: { quantity: number; unitPrice: unknown;
 export function computeSaleTotals(sale: {
   items: { quantity: number; unitPrice: unknown; discount: unknown }[];
   payments: { amount: unknown }[];
+  couponDiscount?: unknown;
 }) {
-  const total = computeItemsTotal(sale.items);
+  const total = computeItemsTotal(sale.items) - toNumber(sale.couponDiscount ?? 0);
   const paid = sale.payments.reduce((sum, p) => sum + toNumber(p.amount), 0);
   return { total, paid, balance: total - paid };
 }

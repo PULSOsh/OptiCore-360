@@ -27,6 +27,8 @@ import { tenantRoutes } from './routes/tenant';
 import { adminRoutes } from './routes/admin';
 import { frameTransferRoutes } from './routes/frame-transfers';
 import { notificationRoutes } from './routes/notifications';
+import { campaignRoutes } from './routes/campaigns';
+import { couponRoutes } from './routes/coupons';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -62,6 +64,8 @@ async function main() {
   await app.register(adminRoutes);
   await app.register(frameTransferRoutes);
   await app.register(notificationRoutes);
+  await app.register(campaignRoutes);
+  await app.register(couponRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

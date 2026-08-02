@@ -38,6 +38,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'loyalty.view', description: 'Consultar saldo e historico de fidelidade' },
   { code: 'warranty.manage', description: 'Abrir e movimentar chamados de garantia/pos-venda' },
   { code: 'warranty.view', description: 'Consultar chamados de garantia/pos-venda' },
+  { code: 'marketing.manage', description: 'Criar e gerenciar campanhas e cupons de marketing' },
+  { code: 'marketing.view', description: 'Consultar campanhas, cupons e resultados de marketing' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -64,6 +66,7 @@ const ATENDIMENTO_PERMISSIONS = [
   'loyalty.view',
   'warranty.manage',
   'warranty.view',
+  'marketing.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];
@@ -87,6 +90,8 @@ export const SYSTEM_ROLES = [
       'financial.view',
       'goal.manage',
       'commission.manage',
+      'marketing.manage',
+      'marketing.view',
       ...ATENDIMENTO_PERMISSIONS,
       ...CATALOGO_PERMISSIONS,
     ],

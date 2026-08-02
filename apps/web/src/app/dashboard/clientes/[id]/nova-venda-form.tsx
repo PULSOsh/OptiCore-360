@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type Frame, type Lens, type CreateSaleItemInput } from '@/lib/api';
+import { api, ApiError, type Frame, type Lens, type CreateSaleItemInput } from '@/lib/api';
 
 interface ItemRow {
   description: string;
@@ -29,6 +29,7 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
   const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
   const [paymentAmount, setPaymentAmount] = useState('');
+  const [couponCode, setCouponCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -74,10 +75,24 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
       const payments =
         amount > 0 ? [{ method: paymentMethod, amount }] : [];
 
-      await api.createDirectSale(customerId, { items: payloadItems, payments });
+      await api.createDirectSale(customerId, {
+        items: payloadItems,
+        payments,
+        couponCode: couponCode.trim() || undefined,
+      });
       onCreated();
-    } catch {
-      setError('Não foi possível registrar a venda. Verifique os itens informados.');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'cupom_invalido') {
+        setError('Cupom inválido para esta unidade.');
+      } else if (err instanceof ApiError && err.code === 'cupom_expirado') {
+        setError('Cupom expirado.');
+      } else if (err instanceof ApiError && err.code === 'cupom_esgotado') {
+        setError('Cupom já atingiu o limite de usos.');
+      } else if (err instanceof ApiError && err.code === 'cupom_ainda_nao_valido') {
+        setError('Cupom ainda não está válido.');
+      } else {
+        setError('Não foi possível registrar a venda. Verifique os itens informados.');
+      }
     } finally {
       setLoading(false);
     }
@@ -198,6 +213,15 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
             step="0.01"
             value={paymentAmount}
             onChange={(e) => setPaymentAmount(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="coupon">Cupom (opcional)</label>
+          <input
+            id="coupon"
+            value={couponCode}
+            onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+            placeholder="BEMVINDO10"
           />
         </div>
       </div>

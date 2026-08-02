@@ -8,6 +8,7 @@ import { createNotification } from '../lib/notifications';
 const createLeadSchema = z.object({
   unitId: z.string().uuid(),
   customerId: z.string().uuid().optional(),
+  campaignId: z.string().uuid().optional(),
   name: z.string().min(1),
   phone: z.string().optional(),
   email: z.string().email().optional(),

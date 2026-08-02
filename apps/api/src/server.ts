@@ -29,6 +29,7 @@ import { frameTransferRoutes } from './routes/frame-transfers';
 import { notificationRoutes } from './routes/notifications';
 import { campaignRoutes } from './routes/campaigns';
 import { couponRoutes } from './routes/coupons';
+import { cashRoutes } from './routes/cash';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -66,6 +67,7 @@ async function main() {
   await app.register(notificationRoutes);
   await app.register(campaignRoutes);
   await app.register(couponRoutes);
+  await app.register(cashRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

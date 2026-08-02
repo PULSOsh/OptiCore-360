@@ -40,6 +40,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'warranty.view', description: 'Consultar chamados de garantia/pos-venda' },
   { code: 'marketing.manage', description: 'Criar e gerenciar campanhas e cupons de marketing' },
   { code: 'marketing.view', description: 'Consultar campanhas, cupons e resultados de marketing' },
+  { code: 'cash.manage', description: 'Abrir, movimentar e fechar caixa' },
+  { code: 'cash.view', description: 'Consultar sessoes de caixa e historico' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -67,6 +69,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'warranty.manage',
   'warranty.view',
   'marketing.view',
+  'cash.manage',
+  'cash.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];

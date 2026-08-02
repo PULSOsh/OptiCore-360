@@ -90,6 +90,31 @@ export interface CreateCouponInput {
   maxUses?: number;
 }
 
+export interface CashMovement {
+  id: string;
+  sessionId: string;
+  type: string;
+  amount: string;
+  reason?: string | null;
+  createdAt: string;
+}
+
+export interface CashSession {
+  id: string;
+  unitId: string;
+  status: string;
+  openingAmount: string;
+  openedAt: string;
+  closedAt?: string | null;
+  openedBy?: { name: string };
+  closedBy?: { name: string } | null;
+  movements?: CashMovement[];
+  expectedByMethod?: Record<string, number> | null;
+  countedByMethod?: Record<string, number> | null;
+  divergenceTotal?: string | null;
+  divergenceNotes?: string | null;
+}
+
 export interface RegisterInput {
   companyName: string;
   unitName: string;
@@ -842,5 +867,26 @@ export const api = {
     request<{ coupon: Coupon }>(`/coupons/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ isActive }),
+    }),
+
+  listCashSessions: () => request<{ sessions: CashSession[] }>('/cash-sessions'),
+  getCurrentCashSession: (unitId: string) =>
+    request<{ session: CashSession | null; expectedByMethod?: Record<string, number> }>(
+      `/cash-sessions/current?unitId=${unitId}`,
+    ),
+  openCashSession: (unitId: string, openingAmount: number) =>
+    request<{ session: CashSession }>('/cash-sessions/open', {
+      method: 'POST',
+      body: JSON.stringify({ unitId, openingAmount }),
+    }),
+  addCashMovement: (sessionId: string, type: string, amount: number, reason?: string) =>
+    request<{ movement: CashMovement }>(`/cash-sessions/${sessionId}/movements`, {
+      method: 'POST',
+      body: JSON.stringify({ type, amount, reason }),
+    }),
+  closeCashSession: (sessionId: string, counted: { method: string; amount: number }[], notes?: string) =>
+    request<{ session: CashSession }>(`/cash-sessions/${sessionId}/close`, {
+      method: 'PATCH',
+      body: JSON.stringify({ counted, notes }),
     }),
 };

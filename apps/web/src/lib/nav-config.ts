@@ -56,6 +56,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: '◆',
     items: [
       { label: 'Financeiro', href: '/dashboard/financeiro' },
+      { label: 'Caixa', href: '/dashboard/caixa' },
       { label: 'Metas', href: '/dashboard/metas' },
       { label: 'Comissões', href: '/dashboard/comissoes' },
     ],

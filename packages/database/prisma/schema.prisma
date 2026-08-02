@@ -190,6 +190,8 @@ model Tenant {
   notifications   Notification[]
   campaigns       Campaign[]
   coupons         Coupon[]
+  cashSessions    CashSession[]
+  cashMovements   CashMovement[]
 
   @@map("tenants")
 }
@@ -223,6 +225,7 @@ model Unit {
   notifications      Notification[]
   campaigns           Campaign[]
   coupons             Coupon[]
+  cashSessions        CashSession[]
 
   @@index([tenantId])
   @@map("units")
@@ -249,6 +252,9 @@ model User {
   sales          Sale[]
   frameTransfersRequested FrameTransfer[] @relation("FrameTransferRequestedBy")
   frameTransfersReceived  FrameTransfer[] @relation("FrameTransferReceivedBy")
+  cashSessionsOpened      CashSession[]   @relation("CashSessionOpenedBy")
+  cashSessionsClosed      CashSession[]   @relation("CashSessionClosedBy")
+  cashMovements           CashMovement[]
 
   @@index([tenantId])
   @@map("users")
@@ -1004,4 +1010,57 @@ model Notification {
 
   @@index([tenantId, createdAt])
   @@map("notifications")
+}
+
+enum CashSessionStatus {
+  ABERTO
+  FECHADO
+}
+
+enum CashMovementType {
+  SUPRIMENTO
+  SANGRIA
+}
+
+model CashSession {
+  id             String            @id @default(uuid()) @db.Uuid
+  tenantId       String            @db.Uuid
+  unitId         String            @db.Uuid
+  status         CashSessionStatus @default(ABERTO)
+  openingAmount  Decimal           @db.Decimal(10, 2)
+  openedByUserId String            @db.Uuid
+  openedAt       DateTime          @default(now())
+  closedByUserId String?           @db.Uuid
+  closedAt       DateTime?
+  expectedByMethod Json?
+  countedByMethod  Json?
+  divergenceTotal  Decimal?        @db.Decimal(10, 2)
+  divergenceNotes  String?
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit       Unit           @relation(fields: [unitId], references: [id])
+  openedBy   User           @relation("CashSessionOpenedBy", fields: [openedByUserId], references: [id])
+  closedBy   User?          @relation("CashSessionClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  movements  CashMovement[]
+
+  @@index([tenantId, unitId])
+  @@map("cash_sessions")
+}
+
+model CashMovement {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenantId  String           @db.Uuid
+  sessionId String           @db.Uuid
+  type      CashMovementType
+  amount    Decimal          @db.Decimal(10, 2)
+  reason    String?
+  userId    String           @db.Uuid
+  createdAt DateTime         @default(now())
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, sessionId])
+  @@map("cash_movements")
 }

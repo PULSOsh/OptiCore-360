@@ -373,6 +373,39 @@ export interface CreateServiceOrderInput {
   notes?: string;
 }
 
+export interface PurchaseOrderItem {
+  id: string;
+  lensId: string;
+  quantity: number;
+  unitCost: string;
+  lens?: Lens;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  unitId: string;
+  supplierId: string;
+  status: string;
+  notes: string | null;
+  receivedAt: string | null;
+  createdAt: string;
+  supplier?: { id: string; name: string };
+  items: PurchaseOrderItem[];
+}
+
+export interface CreatePurchaseOrderItemInput {
+  lensId: string;
+  quantity: number;
+  unitCost: number;
+}
+
+export interface CreatePurchaseOrderInput {
+  unitId: string;
+  supplierName: string;
+  notes?: string;
+  items: CreatePurchaseOrderItemInput[];
+}
+
 export interface LensStock {
   id: string;
   unitId: string;
@@ -504,6 +537,18 @@ export const api = {
     }),
   updateServiceOrderStatus: (id: string, status: string) =>
     request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
+  listPurchaseOrders: () => request<{ purchaseOrders: PurchaseOrder[] }>('/purchase-orders'),
+  createPurchaseOrder: (input: CreatePurchaseOrderInput) =>
+    request<{ purchaseOrder: PurchaseOrder }>('/purchase-orders', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updatePurchaseOrderStatus: (id: string, status: string) =>
+    request<{ purchaseOrder: PurchaseOrder }>(`/purchase-orders/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),

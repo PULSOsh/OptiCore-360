@@ -33,4 +33,9 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Lentes', href: '/dashboard/lentes' },
     ],
   },
+  {
+    section: 'Estoque',
+    icon: '▤',
+    items: [{ label: 'Compras', href: '/dashboard/compras' }],
+  },
 ];

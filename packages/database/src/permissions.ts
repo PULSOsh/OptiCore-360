@@ -26,6 +26,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'stock.view', description: 'Consultar estoque de lentes' },
   { code: 'serviceorder.manage', description: 'Criar e movimentar ordens de serviço' },
   { code: 'serviceorder.view', description: 'Consultar ordens de serviço' },
+  { code: 'purchase.manage', description: 'Criar e receber pedidos de compra a fornecedores' },
+  { code: 'purchase.view', description: 'Consultar pedidos de compra' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -48,7 +50,7 @@ const ATENDIMENTO_PERMISSIONS = [
   'serviceorder.view',
 ];
 
-const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage'];
+const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];
 
 export const SYSTEM_ROLES = [
   {

@@ -20,6 +20,8 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'sale.manage', description: 'Registrar vendas e pagamentos' },
   { code: 'sale.view', description: 'Consultar vendas' },
   { code: 'sale.cancel', description: 'Cancelar vendas' },
+  { code: 'lead.manage', description: 'Cadastrar e mover leads no funil comercial' },
+  { code: 'lead.view', description: 'Consultar leads do funil comercial' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -35,6 +37,8 @@ const ATENDIMENTO_PERMISSIONS = [
   'budget.view',
   'sale.manage',
   'sale.view',
+  'lead.manage',
+  'lead.view',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage'];

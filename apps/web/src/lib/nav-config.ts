@@ -21,6 +21,11 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [{ label: 'Clientes', href: '/dashboard/clientes' }],
   },
   {
+    section: 'Comercial',
+    icon: '◈',
+    items: [{ label: 'Funil', href: '/dashboard/crm' }],
+  },
+  {
     section: 'Óptico',
     icon: '◉',
     items: [

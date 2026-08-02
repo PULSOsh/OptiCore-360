@@ -314,6 +314,43 @@ export interface ConvertBudgetInput {
   payments?: CreatePaymentInput[];
 }
 
+export interface Lead {
+  id: string;
+  unitId: string;
+  customerId: string | null;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  source: string;
+  stage: string;
+  estimatedValue: string | null;
+  notes: string | null;
+  lostReason: string | null;
+  createdAt: string;
+  customer?: { id: string; name: string } | null;
+}
+
+export interface CreateLeadInput {
+  unitId: string;
+  customerId?: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  source?: string;
+  estimatedValue?: number;
+  notes?: string;
+}
+
+export interface UpdateLeadInput {
+  stage?: string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  estimatedValue?: number;
+  notes?: string;
+  lostReason?: string;
+}
+
 export const api = {
   register: (input: RegisterInput) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
@@ -383,4 +420,10 @@ export const api = {
     }),
   cancelSale: (saleId: string) =>
     request<{ sale: Sale }>(`/sales/${saleId}/cancel`, { method: 'PATCH' }),
+
+  listLeads: () => request<{ leads: Lead[] }>('/leads'),
+  createLead: (input: CreateLeadInput) =>
+    request<{ lead: Lead }>('/leads', { method: 'POST', body: JSON.stringify(input) }),
+  updateLead: (id: string, input: UpdateLeadInput) =>
+    request<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
 };

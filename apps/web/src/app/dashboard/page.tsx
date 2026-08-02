@@ -3,11 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMe } from '@/lib/me-context';
-import { api } from '@/lib/api';
+import { api, type Lead } from '@/lib/api';
+
+const FUNNEL_STAGES: { value: string; label: string }[] = [
+  { value: 'NOVO_CONTATO', label: 'Novo contato' },
+  { value: 'QUALIFICADO', label: 'Qualificado' },
+  { value: 'ORCAMENTO_ENVIADO', label: 'Orçamento enviado' },
+  { value: 'NEGOCIACAO', label: 'Negociação' },
+  { value: 'GANHO', label: 'Ganho' },
+];
 
 export default function DashboardPage() {
   const me = useMe();
   const [customerCount, setCustomerCount] = useState<number | null>(null);
+  const [leads, setLeads] = useState<Lead[] | null>(null);
   const primaryRole = me.memberships[0]?.role;
 
   useEffect(() => {
@@ -15,6 +24,10 @@ export default function DashboardPage() {
       .listCustomers()
       .then((r) => setCustomerCount(r.customers.length))
       .catch(() => setCustomerCount(null));
+    api
+      .listLeads()
+      .then((r) => setLeads(r.leads))
+      .catch(() => setLeads(null));
   }, []);
 
   return (
@@ -105,7 +118,33 @@ export default function DashboardPage() {
           <div className="card-title">
             <h3>Funil comercial</h3>
           </div>
-          <div className="empty-state">Disponível com o módulo de CRM.</div>
+          {!leads ? (
+            <div className="empty-state">Carregando...</div>
+          ) : leads.length === 0 ? (
+            <div className="empty-state">
+              Nenhum lead cadastrado ainda.{' '}
+              <Link href="/dashboard/crm" style={{ color: 'inherit', textDecoration: 'underline' }}>
+                Abrir funil
+              </Link>
+            </div>
+          ) : (
+            <>
+              {FUNNEL_STAGES.map((stage) => (
+                <div className="list-row" key={stage.value}>
+                  <span className="rank-num">{leads.filter((l) => l.stage === stage.value).length}</span>
+                  <div>
+                    <b style={{ fontSize: 11 }}>{stage.label}</b>
+                  </div>
+                  <span />
+                </div>
+              ))}
+              <span className="trend" style={{ display: 'block', marginTop: 8 }}>
+                <Link href="/dashboard/crm" style={{ color: 'inherit' }}>
+                  Ver funil completo →
+                </Link>
+              </span>
+            </>
+          )}
         </div>
         <div className="card">
           <div className="card-title">

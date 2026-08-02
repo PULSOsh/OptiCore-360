@@ -80,6 +80,23 @@ enum PaymentMethod {
   BOLETO
 }
 
+enum LeadStage {
+  NOVO_CONTATO
+  QUALIFICADO
+  ORCAMENTO_ENVIADO
+  NEGOCIACAO
+  GANHO
+  PERDIDO
+}
+
+enum LeadSource {
+  INDICACAO
+  REDES_SOCIAIS
+  SITE
+  PASSANTE
+  OUTRO
+}
+
 model Tenant {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
@@ -100,6 +117,7 @@ model Tenant {
   lenses        Lens[]
   budgets       Budget[]
   sales         Sale[]
+  leads         Lead[]
 
   @@map("tenants")
 }
@@ -120,6 +138,7 @@ model Unit {
   frames      Frame[]
   budgets     Budget[]
   sales       Sale[]
+  leads       Lead[]
 
   @@index([tenantId])
   @@map("units")
@@ -227,6 +246,7 @@ model Customer {
   measurements  Measurement[]
   budgets       Budget[]
   sales         Sale[]
+  leads         Lead[]
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -473,6 +493,32 @@ model SalePayment {
 
   @@index([saleId])
   @@map("sale_payments")
+}
+
+model Lead {
+  id             String     @id @default(uuid()) @db.Uuid
+  tenantId       String     @db.Uuid
+  unitId         String     @db.Uuid
+  customerId     String?    @db.Uuid
+  name           String
+  phone          String?
+  email          String?
+  source         LeadSource @default(OUTRO)
+  stage          LeadStage  @default(NOVO_CONTATO)
+  estimatedValue Decimal?   @db.Decimal(10, 2)
+  notes          String?
+  lostReason     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit     Unit      @relation(fields: [unitId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, unitId])
+  @@index([tenantId, stage])
+  @@map("leads")
 }
 
 model AuditLog {

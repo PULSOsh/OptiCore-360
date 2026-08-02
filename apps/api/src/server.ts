@@ -14,6 +14,7 @@ import { lensRoutes } from './routes/lenses';
 import { compatibilityRoutes } from './routes/compatibility';
 import { budgetRoutes } from './routes/budgets';
 import { saleRoutes } from './routes/sales';
+import { leadRoutes } from './routes/leads';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -36,6 +37,7 @@ async function main() {
   await app.register(compatibilityRoutes);
   await app.register(budgetRoutes);
   await app.register(saleRoutes);
+  await app.register(leadRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

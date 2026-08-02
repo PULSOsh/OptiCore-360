@@ -16,6 +16,7 @@ import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
 import { NovaMedidaForm } from './nova-medida-form';
 import { NovoOrcamentoForm } from './novo-orcamento-form';
+import { NovaVendaForm } from './nova-venda-form';
 
 const BUDGET_STATUS: Record<string, { label: string; className: string }> = {
   RASCUNHO: { label: 'Rascunho', className: 'info' },
@@ -86,6 +87,7 @@ export default function ClienteDetailPage() {
   const [showNewPrescription, setShowNewPrescription] = useState(false);
   const [showNewMeasurement, setShowNewMeasurement] = useState(false);
   const [showNewBudget, setShowNewBudget] = useState(false);
+  const [showNewSale, setShowNewSale] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const [saleError, setSaleError] = useState<string | null>(null);
   const [addingPaymentFor, setAddingPaymentFor] = useState<string | null>(null);
@@ -622,12 +624,32 @@ export default function ClienteDetailPage() {
 
       {tab === 'Compras' && (
         <>
+          <div className="page-head" style={{ margin: '0 0 16px' }}>
+            <div />
+            <div className="actions">
+              <button className="btn btn-secondary" onClick={() => setShowNewSale((v) => !v)}>
+                {showNewSale ? 'Cancelar' : '＋ Nova venda (PDV)'}
+              </button>
+            </div>
+          </div>
+
           {saleError && <div className="auth-error">{saleError}</div>}
+
+          {showNewSale && (
+            <NovaVendaForm
+              customerId={customer.id}
+              onCreated={() => {
+                setShowNewSale(false);
+                reload();
+              }}
+            />
+          )}
 
           {sales.length === 0 ? (
             <div className="card">
               <div className="empty-state">
-                Nenhuma compra registrada ainda. Aprove um orçamento e converta-o em venda.
+                Nenhuma compra registrada ainda. Aprove um orçamento e converta-o em venda, ou registre uma venda
+                direta.
               </div>
             </div>
           ) : (

@@ -314,6 +314,20 @@ export interface ConvertBudgetInput {
   payments?: CreatePaymentInput[];
 }
 
+export interface CreateSaleItemInput {
+  description: string;
+  frameId?: string;
+  lensId?: string;
+  quantity?: number;
+  unitPrice: number;
+  discount?: number;
+}
+
+export interface CreateDirectSaleInput {
+  items: CreateSaleItemInput[];
+  payments?: CreatePaymentInput[];
+}
+
 export interface Lead {
   id: string;
   unitId: string;
@@ -408,6 +422,11 @@ export const api = {
     }),
 
   listSales: (customerId: string) => request<{ sales: Sale[] }>(`/customers/${customerId}/sales`),
+  createDirectSale: (customerId: string, input: CreateDirectSaleInput) =>
+    request<{ sale: Sale }>(`/customers/${customerId}/sales`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   convertBudgetToSale: (budgetId: string, input: ConvertBudgetInput = {}) =>
     request<{ sale: Sale }>(`/budgets/${budgetId}/convert`, {
       method: 'POST',

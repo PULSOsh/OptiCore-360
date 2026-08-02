@@ -15,6 +15,20 @@ const convertBudgetSchema = z.object({
   payments: z.array(paymentSchema).default([]),
 });
 
+const directSaleItemSchema = z.object({
+  description: z.string().min(1),
+  frameId: z.string().uuid().optional(),
+  lensId: z.string().uuid().optional(),
+  quantity: z.number().int().min(1).default(1),
+  unitPrice: z.number().min(0),
+  discount: z.number().min(0).default(0),
+});
+
+const createDirectSaleSchema = z.object({
+  items: z.array(directSaleItemSchema).min(1),
+  payments: z.array(paymentSchema).default([]),
+});
+
 function toNumber(value: unknown): number {
   return Number(value as number | string);
 }
@@ -56,6 +70,67 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({
       sales: sales.map((s) => ({ ...s, ...computeSaleTotals(s) })),
     });
+  });
+
+  app.post('/customers/:customerId/sales', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { customerId } = request.params as { customerId: string };
+    const parsed = createDirectSaleSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const customer = await prisma.customer.findFirst({ where: { id: customerId, tenantId: user.tenantId } });
+    if (!customer) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, customer.unitId, 'sale.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const { items, payments } = parsed.data;
+    const total = computeItemsTotal(items);
+    const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+    const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+
+    const sale = await prisma.sale.create({
+      data: {
+        tenantId: user.tenantId,
+        unitId: customer.unitId,
+        customerId,
+        status,
+        items: {
+          create: items.map((item) => ({
+            description: item.description,
+            frameId: item.frameId,
+            lensId: item.lensId,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            discount: item.discount,
+          })),
+        },
+        payments: {
+          create: payments.map((p) => ({
+            method: p.method,
+            amount: p.amount,
+            installments: p.installments,
+            notes: p.notes,
+          })),
+        },
+      },
+      include: { items: true, payments: true },
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: customer.unitId,
+      action: 'sale.created_direct',
+      entity: 'Sale',
+      entityId: sale.id,
+    });
+
+    return reply.code(201).send({ sale: { ...sale, ...computeSaleTotals(sale) } });
   });
 
   app.get('/sales/:id', { preHandler: requireAuth }, async (request, reply) => {

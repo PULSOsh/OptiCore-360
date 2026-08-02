@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { api, ApiError, type CustomerDetail } from '@/lib/api';
+import { api, ApiError, type CustomerDetail, type Measurement, type Lens, type CompatibilityResult } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { NovaReceitaForm } from './nova-receita-form';
+import { NovaMedidaForm } from './nova-medida-form';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -32,9 +33,15 @@ type Tab = (typeof TABS)[number];
 export default function ClienteDetailPage() {
   const params = useParams<{ id: string }>();
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [lenses, setLenses] = useState<Lens[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
+  const [showNewMeasurement, setShowNewMeasurement] = useState(false);
+  const [selectedLensId, setSelectedLensId] = useState('');
+  const [compatResult, setCompatResult] = useState<CompatibilityResult | null>(null);
+  const [checkingCompat, setCheckingCompat] = useState(false);
 
   useSetCrumb(customer?.name);
 
@@ -42,6 +49,8 @@ export default function ClienteDetailPage() {
     try {
       const { customer } = await api.getCustomer(params.id);
       setCustomer(customer);
+      const { measurements } = await api.listMeasurements(params.id);
+      setMeasurements(measurements);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setError('Cliente não encontrado.');
@@ -53,8 +62,32 @@ export default function ClienteDetailPage() {
 
   useEffect(() => {
     reload();
+    api
+      .listLenses()
+      .then((r) => setLenses(r.lenses))
+      .catch(() => setLenses([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
+
+  async function handleCheckCompatibility() {
+    if (!customer || customer.prescriptions.length === 0) return;
+    setCheckingCompat(true);
+    setCompatResult(null);
+    try {
+      const latestMeasurement = measurements[0];
+      const result = await api.checkCompatibility({
+        prescriptionId: customer.prescriptions[0].id,
+        lensId: selectedLensId || undefined,
+        frameId: latestMeasurement?.frameId ?? undefined,
+        measurementId: latestMeasurement?.id,
+      });
+      setCompatResult(result.result);
+    } catch {
+      setCompatResult(null);
+    } finally {
+      setCheckingCompat(false);
+    }
+  }
 
   const timeline = useMemo(() => {
     if (!customer) return [];
@@ -277,7 +310,117 @@ export default function ClienteDetailPage() {
         </>
       )}
 
-      {tab !== 'Visão geral' && tab !== 'Receitas' && (
+      {tab === 'Medidas' && (
+        <>
+          <div className="page-head" style={{ margin: '0 0 16px' }}>
+            <div />
+            <div className="actions">
+              <button className="btn btn-secondary" onClick={() => setShowNewMeasurement((v) => !v)}>
+                {showNewMeasurement ? 'Cancelar' : '＋ Nova medida'}
+              </button>
+            </div>
+          </div>
+
+          {showNewMeasurement && (
+            <NovaMedidaForm
+              customerId={customer.id}
+              onCreated={() => {
+                setShowNewMeasurement(false);
+                reload();
+              }}
+            />
+          )}
+
+          {measurements.length === 0 ? (
+            <div className="card">
+              <div className="empty-state">Nenhuma medida cadastrada ainda.</div>
+            </div>
+          ) : (
+            <>
+              <div className="card table-card" style={{ marginBottom: 16 }}>
+                <div className="table-scroll">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Data</th>
+                        <th>Armação</th>
+                        <th>DNP OD/OE</th>
+                        <th>Altura OD/OE</th>
+                        <th>Aro/Ponte</th>
+                        <th>Dist. vértice</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {measurements.map((m) => (
+                        <tr key={m.id}>
+                          <td>{new Date(m.createdAt).toLocaleDateString('pt-BR')}</td>
+                          <td>{m.frame ? `${m.frame.brand} ${m.frame.code}` : '—'}</td>
+                          <td>
+                            {m.dnpOd ? Number(m.dnpOd) : '—'} / {m.dnpOe ? Number(m.dnpOe) : '—'}
+                          </td>
+                          <td>
+                            {m.alturaOd ? Number(m.alturaOd) : '—'} / {m.alturaOe ? Number(m.alturaOe) : '—'}
+                          </td>
+                          <td>
+                            {m.aro ? Number(m.aro) : '—'} / {m.ponte ? Number(m.ponte) : '—'}
+                          </td>
+                          <td>{m.distanciaVertice ? Number(m.distanciaVertice) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {customer.prescriptions.length > 0 && (
+                <div className="card">
+                  <div className="card-title">
+                    <h3>Validação de compatibilidade</h3>
+                  </div>
+                  <div className="form-grid" style={{ marginBottom: 12 }}>
+                    <div className="field">
+                      <label htmlFor="lens">Lente para validar (opcional)</label>
+                      <select id="lens" value={selectedLensId} onChange={(e) => setSelectedLensId(e.target.value)}>
+                        <option value="">Nenhuma lente selecionada</option>
+                        {lenses.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.manufacturer} {l.line}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <button className="btn btn-secondary" onClick={handleCheckCompatibility} disabled={checkingCompat}>
+                    {checkingCompat ? 'Validando...' : 'Validar compatibilidade'}
+                  </button>
+
+                  {compatResult && (
+                    <div className="compat" style={{ marginTop: 16 }}>
+                      <div className="compat-score">{compatResult.score}</div>
+                      <div>
+                        <b>
+                          {compatResult.score >= 80
+                            ? 'Combinação recomendada'
+                            : compatResult.score >= 50
+                              ? 'Atenção a alguns pontos'
+                              : 'Combinação não recomendada'}
+                        </b>
+                        {[...compatResult.notes, ...compatResult.warnings].map((n, i) => (
+                          <div key={i} className="muted" style={{ fontSize: 11, marginTop: 3 }}>
+                            {n}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {tab !== 'Visão geral' && tab !== 'Receitas' && tab !== 'Medidas' && (
         <div className="card">
           <div className="empty-state">Este módulo ainda está em construção e chega em uma próxima fase.</div>
         </div>

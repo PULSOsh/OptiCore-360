@@ -8,9 +8,26 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'customer.view', description: 'Consultar clientes e dependentes' },
   { code: 'prescription.manage', description: 'Cadastrar e editar receitas ópticas' },
   { code: 'prescription.view', description: 'Consultar receitas ópticas' },
+  { code: 'measurement.manage', description: 'Cadastrar e editar medidas de centragem' },
+  { code: 'measurement.view', description: 'Consultar medidas de centragem' },
+  { code: 'frame.manage', description: 'Cadastrar e editar armações do catálogo' },
+  { code: 'frame.view', description: 'Consultar armações do catálogo' },
+  { code: 'lens.manage', description: 'Cadastrar e editar lentes do catálogo' },
+  { code: 'lens.view', description: 'Consultar lentes do catálogo' },
 ] as const;
 
-const ATENDIMENTO_PERMISSIONS = ['customer.manage', 'customer.view', 'prescription.manage', 'prescription.view'];
+const ATENDIMENTO_PERMISSIONS = [
+  'customer.manage',
+  'customer.view',
+  'prescription.manage',
+  'prescription.view',
+  'measurement.manage',
+  'measurement.view',
+  'frame.view',
+  'lens.view',
+];
+
+const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage'];
 
 export const SYSTEM_ROLES = [
   {
@@ -23,7 +40,7 @@ export const SYSTEM_ROLES = [
     name: 'Gerente',
     description: 'Gestão operacional da unidade',
     isSystem: true,
-    permissions: ['audit.view', ...ATENDIMENTO_PERMISSIONS],
+    permissions: ['audit.view', ...ATENDIMENTO_PERMISSIONS, ...CATALOGO_PERMISSIONS],
   },
   {
     name: 'Vendedor',

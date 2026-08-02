@@ -126,6 +126,107 @@ export interface CreatePrescriptionInput {
   oe?: EyeInput;
 }
 
+export interface Measurement {
+  id: string;
+  frameId: string | null;
+  dnpOd: string | null;
+  dnpOe: string | null;
+  dnpBinocular: string | null;
+  alturaOd: string | null;
+  alturaOe: string | null;
+  aro: string | null;
+  ponte: string | null;
+  diagonalMaior: string | null;
+  distanciaVertice: string | null;
+  anguloPantoscopico: string | null;
+  notes: string | null;
+  createdAt: string;
+  frame?: Frame | null;
+}
+
+export interface CreateMeasurementInput {
+  frameId?: string;
+  dnpOd?: number;
+  dnpOe?: number;
+  dnpBinocular?: number;
+  alturaOd?: number;
+  alturaOe?: number;
+  aro?: number;
+  ponte?: number;
+  diagonalMaior?: number;
+  distanciaVertice?: number;
+  anguloPantoscopico?: number;
+  notes?: string;
+}
+
+export interface Frame {
+  id: string;
+  unitId: string;
+  code: string;
+  brand: string;
+  model: string | null;
+  material: string;
+  color: string | null;
+  aro: string | null;
+  ponte: string | null;
+  diagonalMaior: string | null;
+  status: string;
+  location: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreateFrameInput {
+  unitId: string;
+  code: string;
+  brand: string;
+  model?: string;
+  material?: string;
+  color?: string;
+  aro?: number;
+  ponte?: number;
+  diagonalMaior?: number;
+  status?: string;
+  location?: string;
+  notes?: string;
+}
+
+export interface Lens {
+  id: string;
+  manufacturer: string;
+  line: string;
+  design: string;
+  material: string | null;
+  refractiveIndex: string | null;
+  treatments: string[];
+  rangeSphericalMin: string | null;
+  rangeSphericalMax: string | null;
+  rangeCylinderMin: string | null;
+  rangeCylinderMax: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreateLensInput {
+  manufacturer: string;
+  line: string;
+  design?: string;
+  material?: string;
+  refractiveIndex?: number;
+  treatments?: string[];
+  rangeSphericalMin?: number;
+  rangeSphericalMax?: number;
+  rangeCylinderMin?: number;
+  rangeCylinderMax?: number;
+  notes?: string;
+}
+
+export interface CompatibilityResult {
+  score: number;
+  notes: string[];
+  warnings: string[];
+}
+
 export const api = {
   register: (input: RegisterInput) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
@@ -141,6 +242,31 @@ export const api = {
 
   createPrescription: (customerId: string, input: CreatePrescriptionInput) =>
     request<{ prescription: Prescription }>(`/customers/${customerId}/prescriptions`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  listMeasurements: (customerId: string) =>
+    request<{ measurements: Measurement[] }>(`/customers/${customerId}/measurements`),
+  createMeasurement: (customerId: string, input: CreateMeasurementInput) =>
+    request<{ measurement: Measurement }>(`/customers/${customerId}/measurements`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  listFrames: (search?: string) =>
+    request<{ frames: Frame[] }>(`/frames${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  createFrame: (input: CreateFrameInput) =>
+    request<{ frame: Frame }>('/frames', { method: 'POST', body: JSON.stringify(input) }),
+  getFrame: (id: string) => request<{ frame: Frame }>(`/frames/${id}`),
+
+  listLenses: (search?: string) =>
+    request<{ lenses: Lens[] }>(`/lenses${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  createLens: (input: CreateLensInput) =>
+    request<{ lens: Lens }>('/lenses', { method: 'POST', body: JSON.stringify(input) }),
+
+  checkCompatibility: (input: { prescriptionId: string; lensId?: string; frameId?: string; measurementId?: string }) =>
+    request<{ result: CompatibilityResult }>('/compatibility/check', {
       method: 'POST',
       body: JSON.stringify(input),
     }),

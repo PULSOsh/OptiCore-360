@@ -8,6 +8,10 @@ import { unitRoutes } from './routes/units';
 import { auditRoutes } from './routes/audit';
 import { customerRoutes } from './routes/customers';
 import { prescriptionRoutes } from './routes/prescriptions';
+import { measurementRoutes } from './routes/measurements';
+import { frameRoutes } from './routes/frames';
+import { lensRoutes } from './routes/lenses';
+import { compatibilityRoutes } from './routes/compatibility';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -24,6 +28,10 @@ async function main() {
   await app.register(auditRoutes);
   await app.register(customerRoutes);
   await app.register(prescriptionRoutes);
+  await app.register(measurementRoutes);
+  await app.register(frameRoutes);
+  await app.register(lensRoutes);
+  await app.register(compatibilityRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

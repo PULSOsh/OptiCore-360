@@ -33,6 +33,28 @@ enum ConsentStatus {
   REVOGADO
 }
 
+enum FrameMaterial {
+  ACETATO
+  METAL
+  TR90
+  OUTRO
+}
+
+enum FrameStatus {
+  DISPONIVEL
+  RESERVADA
+  VENDIDA
+  MANUTENCAO
+  DANIFICADA
+}
+
+enum LensDesign {
+  MONOFOCAL
+  BIFOCAL
+  MULTIFOCAL
+  OCUPACIONAL
+}
+
 model Tenant {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
@@ -48,6 +70,9 @@ model Tenant {
   auditLogs     AuditLog[]
   customers     Customer[]
   prescriptions Prescription[]
+  measurements  Measurement[]
+  frames        Frame[]
+  lenses        Lens[]
 
   @@map("tenants")
 }
@@ -65,6 +90,7 @@ model Unit {
   memberships Membership[]
   auditLogs   AuditLog[]
   customers   Customer[]
+  frames      Frame[]
 
   @@index([tenantId])
   @@map("units")
@@ -169,6 +195,7 @@ model Customer {
   unit          Unit           @relation(fields: [unitId], references: [id])
   dependents    Dependent[]
   prescriptions Prescription[]
+  measurements  Measurement[]
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -222,6 +249,88 @@ model Prescription {
 
   @@index([tenantId, customerId])
   @@map("prescriptions")
+}
+
+model Measurement {
+  id         String  @id @default(uuid()) @db.Uuid
+  tenantId   String  @db.Uuid
+  customerId String  @db.Uuid
+  frameId    String? @db.Uuid
+
+  dnpOd              Decimal? @db.Decimal(4, 1)
+  dnpOe              Decimal? @db.Decimal(4, 1)
+  dnpBinocular        Decimal? @db.Decimal(4, 1)
+  alturaOd           Decimal? @db.Decimal(4, 1)
+  alturaOe           Decimal? @db.Decimal(4, 1)
+  aro                Decimal? @db.Decimal(4, 1)
+  ponte              Decimal? @db.Decimal(4, 1)
+  diagonalMaior      Decimal? @db.Decimal(4, 1)
+  distanciaVertice   Decimal? @db.Decimal(4, 1)
+  anguloPantoscopico Decimal? @db.Decimal(4, 1)
+  notes              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  frame    Frame?   @relation(fields: [frameId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, customerId])
+  @@map("measurements")
+}
+
+model Frame {
+  id       String        @id @default(uuid()) @db.Uuid
+  tenantId String        @db.Uuid
+  unitId   String        @db.Uuid
+  code     String
+  brand    String
+  model    String?
+  material FrameMaterial @default(OUTRO)
+  color    String?
+  aro      Decimal?      @db.Decimal(4, 1)
+  ponte    Decimal?      @db.Decimal(4, 1)
+  diagonalMaior Decimal? @db.Decimal(4, 1)
+  status   FrameStatus   @default(DISPONIVEL)
+  location String?
+  notes    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit         Unit          @relation(fields: [unitId], references: [id])
+  measurements Measurement[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, unitId])
+  @@map("frames")
+}
+
+model Lens {
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String     @db.Uuid
+  manufacturer String
+  line         String
+  design       LensDesign @default(MONOFOCAL)
+  material     String?
+  refractiveIndex Decimal? @db.Decimal(3, 2)
+  treatments   String[]
+  rangeSphericalMin Decimal? @db.Decimal(4, 2)
+  rangeSphericalMax Decimal? @db.Decimal(4, 2)
+  rangeCylinderMin  Decimal? @db.Decimal(4, 2)
+  rangeCylinderMax  Decimal? @db.Decimal(4, 2)
+  notes        String?
+  isActive     Boolean    @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("lenses")
 }
 
 model AuditLog {

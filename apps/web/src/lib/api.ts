@@ -630,6 +630,9 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
 
+  updateTenantPlan: (plan: string) =>
+    request<{ tenant: unknown }>('/tenant/plan', { method: 'PATCH', body: JSON.stringify({ plan }) }),
+
   listWarranties: (customerId: string) => request<{ warranties: Warranty[] }>(`/customers/${customerId}/warranties`),
   createWarranty: (saleId: string, input: CreateWarrantyInput) =>
     request<{ warranty: Warranty }>(`/sales/${saleId}/warranties`, {

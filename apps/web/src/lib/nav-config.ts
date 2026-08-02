@@ -47,4 +47,9 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Comissões', href: '/dashboard/comissoes' },
     ],
   },
+  {
+    section: 'Configurações',
+    icon: '⚙',
+    items: [{ label: 'Plano e assinatura', href: '/dashboard/plano' }],
+  },
 ];

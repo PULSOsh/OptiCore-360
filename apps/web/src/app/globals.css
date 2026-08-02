@@ -1365,6 +1365,11 @@ a:focus-visible,
   .menu-btn {
     display: flex;
   }
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
   .sidebar {
     position: fixed;
     width: min(82vw, 280px);
@@ -1416,6 +1421,15 @@ a:focus-visible,
   }
   .item-row-grid .btn-link {
     justify-self: start;
+  }
+  .btn-link {
+    padding: 6px 2px;
+    display: inline-block;
+  }
+  .menu-btn,
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
   .split .side-panel {
     position: static;

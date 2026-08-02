@@ -36,7 +36,10 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     section: 'Estoque',
     icon: '▤',
-    items: [{ label: 'Compras', href: '/dashboard/compras' }],
+    items: [
+      { label: 'Compras', href: '/dashboard/compras' },
+      { label: 'Transferências', href: '/dashboard/transferencias' },
+    ],
   },
   {
     section: 'Gestão financeira',
@@ -50,6 +53,9 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     section: 'Configurações',
     icon: '⚙',
-    items: [{ label: 'Plano e assinatura', href: '/dashboard/plano' }],
+    items: [
+      { label: 'Unidades', href: '/dashboard/unidades' },
+      { label: 'Plano e assinatura', href: '/dashboard/plano' },
+    ],
   },
 ];

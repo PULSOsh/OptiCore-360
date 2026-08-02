@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { api, ApiError, type Frame } from '@/lib/api';
+import { api, ApiError, type Frame, type FrameTransfer } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
+import { useMe } from '@/lib/me-context';
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   DISPONIVEL: { label: 'Disponível', className: 'ok' },
@@ -11,6 +12,7 @@ const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   VENDIDA: { label: 'Vendida', className: 'info' },
   MANUTENCAO: { label: 'Manutenção', className: 'attention' },
   DANIFICADA: { label: 'Danificada', className: 'critical' },
+  EM_TRANSITO: { label: 'Em trânsito', className: 'attention' },
 };
 
 const STATUS_TRANSITIONS: Record<string, { status: string; label: string }[]> = {
@@ -29,13 +31,19 @@ const STATUS_TRANSITIONS: Record<string, { status: string; label: string }[]> = 
   ],
   DANIFICADA: [{ status: 'MANUTENCAO', label: 'Enviar p/ manutenção' }],
   VENDIDA: [],
+  EM_TRANSITO: [],
 };
 
 export default function ArmacaoDetailPage() {
   const params = useParams<{ id: string }>();
+  const me = useMe();
+  const units = me.memberships.map((m) => m.unit);
   const [frame, setFrame] = useState<Frame | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [pendingTransfer, setPendingTransfer] = useState<FrameTransfer | null>(null);
+  const [showTransferForm, setShowTransferForm] = useState(false);
+  const [targetUnitId, setTargetUnitId] = useState('');
 
   useSetCrumb(frame ? `${frame.brand} ${frame.code}` : undefined);
 
@@ -46,6 +54,10 @@ export default function ArmacaoDetailPage() {
       .catch((err) => {
         setError(err instanceof ApiError && err.status === 404 ? 'Armação não encontrada.' : 'Erro ao carregar.');
       });
+    api
+      .listFrameTransfers()
+      .then((r) => setPendingTransfer(r.transfers.find((t) => t.frameId === params.id) ?? null))
+      .catch(() => setPendingTransfer(null));
   }
 
   useEffect(() => {
@@ -63,11 +75,50 @@ export default function ArmacaoDetailPage() {
     }
   }
 
+  async function handleCreateTransfer() {
+    setStatusError(null);
+    if (!targetUnitId) {
+      setStatusError('Selecione a unidade de destino.');
+      return;
+    }
+    try {
+      await api.createFrameTransfer(params.id, targetUnitId);
+      setShowTransferForm(false);
+      setTargetUnitId('');
+      reload();
+    } catch {
+      setStatusError('Não foi possível iniciar a transferência.');
+    }
+  }
+
+  async function handleReceiveTransfer() {
+    if (!pendingTransfer) return;
+    setStatusError(null);
+    try {
+      await api.receiveFrameTransfer(pendingTransfer.id);
+      reload();
+    } catch {
+      setStatusError('Não foi possível confirmar o recebimento.');
+    }
+  }
+
+  async function handleCancelTransfer() {
+    if (!pendingTransfer) return;
+    setStatusError(null);
+    try {
+      await api.cancelFrameTransfer(pendingTransfer.id);
+      reload();
+    } catch {
+      setStatusError('Não foi possível cancelar a transferência.');
+    }
+  }
+
   if (error) return <div className="auth-error">{error}</div>;
   if (!frame) return null;
 
   const status = STATUS_LABEL[frame.status] ?? { label: frame.status, className: 'info' };
   const transitions = STATUS_TRANSITIONS[frame.status] ?? [];
+  const otherUnits = units.filter((u) => u.id !== frame.unitId);
 
   return (
     <>
@@ -85,10 +136,63 @@ export default function ArmacaoDetailPage() {
               {t.label}
             </button>
           ))}
+          {frame.status === 'DISPONIVEL' && otherUnits.length > 0 && (
+            <button className="btn btn-secondary" onClick={() => setShowTransferForm((v) => !v)}>
+              {showTransferForm ? 'Cancelar' : 'Transferir'}
+            </button>
+          )}
         </div>
       </div>
 
       {statusError && <div className="auth-error" style={{ marginBottom: 16 }}>{statusError}</div>}
+
+      {showTransferForm && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-title">
+            <h3>Transferir para outra unidade</h3>
+          </div>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="targetUnit">Unidade de destino</label>
+              <select id="targetUnit" value={targetUnitId} onChange={(e) => setTargetUnitId(e.target.value)}>
+                <option value="">Selecione...</option>
+                {otherUnits.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="actions" style={{ marginLeft: 0, marginTop: 16 }}>
+            <button className="btn btn-primary" onClick={handleCreateTransfer}>
+              Iniciar transferência
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pendingTransfer && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-title">
+            <h3>Transferência em andamento</h3>
+          </div>
+          <p style={{ fontSize: 13 }}>
+            De <b>{pendingTransfer.fromUnit?.name}</b> para <b>{pendingTransfer.toUnit?.name}</b>, iniciada em{' '}
+            {new Date(pendingTransfer.createdAt).toLocaleDateString('pt-BR')}.
+          </p>
+          <div className="actions" style={{ marginLeft: 0 }}>
+            {units.some((u) => u.id === pendingTransfer.toUnitId) && (
+              <button className="btn btn-primary" onClick={handleReceiveTransfer}>
+                Confirmar recebimento
+              </button>
+            )}
+            <button className="btn btn-secondary" onClick={handleCancelTransfer}>
+              Cancelar transferência
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-2">
         <div className="card">

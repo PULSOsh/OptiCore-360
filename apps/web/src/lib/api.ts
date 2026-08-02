@@ -47,6 +47,33 @@ export interface MeResponse {
   memberships: { unit: { id: string; name: string; type: string }; role: { id: string; name: string } }[];
 }
 
+export interface FrameTransfer {
+  id: string;
+  frameId: string;
+  fromUnitId: string;
+  toUnitId: string;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+  receivedAt: string | null;
+  fromUnit?: { id: string; name: string };
+  toUnit?: { id: string; name: string };
+  frame?: { id: string; brand: string; code: string };
+}
+
+export interface Unit {
+  id: string;
+  name: string;
+  type: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CreateUnitInput {
+  name: string;
+  type: string;
+}
+
 export interface AdminTenant {
   id: string;
   name: string;
@@ -578,6 +605,16 @@ export const api = {
   getFrame: (id: string) => request<{ frame: Frame }>(`/frames/${id}`),
   updateFrameStatus: (id: string, status: string) =>
     request<{ frame: Frame }>(`/frames/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  listFrameTransfers: () => request<{ transfers: FrameTransfer[] }>('/frame-transfers'),
+  createFrameTransfer: (frameId: string, toUnitId: string, notes?: string) =>
+    request<{ transfer: FrameTransfer }>(`/frames/${frameId}/transfers`, {
+      method: 'POST',
+      body: JSON.stringify({ toUnitId, notes }),
+    }),
+  receiveFrameTransfer: (id: string) =>
+    request<{ transfer: FrameTransfer }>(`/frame-transfers/${id}/receive`, { method: 'PATCH', body: '{}' }),
+  cancelFrameTransfer: (id: string) =>
+    request<{ transfer: FrameTransfer }>(`/frame-transfers/${id}/cancel`, { method: 'PATCH', body: '{}' }),
 
   listLenses: (search?: string) =>
     request<{ lenses: Lens[] }>(`/lenses${search ? `?search=${encodeURIComponent(search)}` : ''}`),
@@ -648,6 +685,10 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+
+  listUnits: () => request<{ units: Unit[] }>('/units'),
+  createUnit: (input: CreateUnitInput) =>
+    request<{ unit: Unit }>('/units', { method: 'POST', body: JSON.stringify(input) }),
 
   updateTenantPlan: (plan: string) =>
     request<{ tenant: unknown }>('/tenant/plan', { method: 'PATCH', body: JSON.stringify({ plan }) }),

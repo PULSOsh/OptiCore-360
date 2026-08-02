@@ -25,6 +25,7 @@ import { loyaltyRoutes } from './routes/loyalty';
 import { warrantyRoutes } from './routes/warranties';
 import { tenantRoutes } from './routes/tenant';
 import { adminRoutes } from './routes/admin';
+import { frameTransferRoutes } from './routes/frame-transfers';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -58,6 +59,7 @@ async function main() {
   await app.register(warrantyRoutes);
   await app.register(tenantRoutes);
   await app.register(adminRoutes);
+  await app.register(frameTransferRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

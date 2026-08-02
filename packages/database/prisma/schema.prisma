@@ -46,6 +46,13 @@ enum FrameStatus {
   VENDIDA
   MANUTENCAO
   DANIFICADA
+  EM_TRANSITO
+}
+
+enum FrameTransferStatus {
+  EM_TRANSITO
+  CONCLUIDA
+  CANCELADA
 }
 
 enum LensDesign {
@@ -179,6 +186,7 @@ model Tenant {
   loyaltyAccounts LoyaltyAccount[]
   loyaltyTransactions LoyaltyTransaction[]
   warranties      Warranty[]
+  frameTransfers  FrameTransfer[]
 
   @@map("tenants")
 }
@@ -207,6 +215,8 @@ model Unit {
   expenses       Expense[]
   salesGoals     SalesGoal[]
   warranties     Warranty[]
+  frameTransfersFrom FrameTransfer[] @relation("FrameTransferFromUnit")
+  frameTransfersTo   FrameTransfer[] @relation("FrameTransferToUnit")
 
   @@index([tenantId])
   @@map("units")
@@ -231,6 +241,8 @@ model User {
   auditLogs      AuditLog[]
   stockMovements StockMovement[]
   sales          Sale[]
+  frameTransfersRequested FrameTransfer[] @relation("FrameTransferRequestedBy")
+  frameTransfersReceived  FrameTransfer[] @relation("FrameTransferReceivedBy")
 
   @@index([tenantId])
   @@map("users")
@@ -431,10 +443,38 @@ model Frame {
   measurements Measurement[]
   budgetItems  BudgetItem[]
   saleItems    SaleItem[]
+  transfers    FrameTransfer[]
 
   @@unique([tenantId, code])
   @@index([tenantId, unitId])
   @@map("frames")
+}
+
+model FrameTransfer {
+  id               String              @id @default(uuid()) @db.Uuid
+  tenantId         String              @db.Uuid
+  frameId          String              @db.Uuid
+  fromUnitId       String              @db.Uuid
+  toUnitId         String              @db.Uuid
+  status           FrameTransferStatus @default(EM_TRANSITO)
+  notes            String?
+  requestedByUserId String?            @db.Uuid
+  receivedByUserId  String?            @db.Uuid
+  receivedAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  frame       Frame  @relation(fields: [frameId], references: [id], onDelete: Cascade)
+  fromUnit    Unit   @relation("FrameTransferFromUnit", fields: [fromUnitId], references: [id])
+  toUnit      Unit   @relation("FrameTransferToUnit", fields: [toUnitId], references: [id])
+  requestedBy User?  @relation("FrameTransferRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  receivedBy  User?  @relation("FrameTransferReceivedBy", fields: [receivedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, fromUnitId])
+  @@index([tenantId, toUnitId])
+  @@map("frame_transfers")
 }
 
 model Lens {

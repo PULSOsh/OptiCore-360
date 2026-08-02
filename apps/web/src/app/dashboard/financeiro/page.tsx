@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError, type Expense, type Sale, type FinanceSummary } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const EXPENSE_STATUS: Record<string, { label: string; className: string }> = {
   PENDENTE: { label: 'Pendente', className: 'attention' },
@@ -100,7 +102,13 @@ export default function FinanceiroPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNewExpense((v) => !v)}>
-            {showNewExpense ? 'Cancelar' : '＋ Nova despesa'}
+            {showNewExpense ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova despesa
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -176,7 +184,7 @@ export default function FinanceiroPage() {
             <h3>Contas a receber</h3>
           </div>
           {receivables.length === 0 ? (
-            <div className="empty-state">Nenhuma conta em aberto.</div>
+            <EmptyState illustration="empty-finance" title="Nenhuma conta em aberto" description="Vendas com saldo pendente aparecerão aqui." />
           ) : (
             <div className="table-scroll">
               <table className="table">
@@ -210,7 +218,16 @@ export default function FinanceiroPage() {
             <h3>Contas a pagar</h3>
           </div>
           {expenses.length === 0 ? (
-            <div className="empty-state">Nenhuma despesa registrada.</div>
+            <EmptyState
+              illustration="empty-finance"
+              title="Nenhuma despesa registrada"
+              description="Registre contas a pagar para acompanhar o fluxo de caixa."
+              action={
+                <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewExpense(true)}>
+                  <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova despesa
+                </button>
+              }
+            />
           ) : (
             <div className="table-scroll">
               <table className="table">

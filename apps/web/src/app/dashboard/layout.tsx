@@ -283,10 +283,19 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="sidebar-bottom">
           <button
             className="muted"
-            style={{ background: 'none', border: 0, cursor: 'pointer', font: 'inherit', padding: '9px 11px' }}
+            style={{
+              background: 'none',
+              border: 0,
+              cursor: 'pointer',
+              font: 'inherit',
+              padding: '9px 11px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
             onClick={handleLogout}
           >
-            ⎋ Sair
+            <OptiCoreIcon name="logout" size={16} aria-hidden="true" /> Sair
           </button>
           <div className="powered">Powered by OptiCore 360</div>
         </div>

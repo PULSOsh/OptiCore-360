@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, type Lead } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { useSetCrumb } from '@/lib/crumb-context';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const STAGES: { value: string; label: string }[] = [
   { value: 'NOVO_CONTATO', label: 'Novo contato' },
@@ -118,7 +119,13 @@ export default function CrmPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNewLead((v) => !v)}>
-            {showNewLead ? 'Cancelar' : '＋ Novo lead'}
+            {showNewLead ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo lead
+              </>
+            )}
           </button>
         </div>
       </div>

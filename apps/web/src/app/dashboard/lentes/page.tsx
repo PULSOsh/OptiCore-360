@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, type Lens } from '@/lib/api';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 export default function LentesPage() {
   const router = useRouter();
@@ -36,7 +38,7 @@ export default function LentesPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => router.push('/dashboard/lentes/nova')}>
-            ＋ Nova lente
+            <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova lente
           </button>
         </div>
       </div>
@@ -55,7 +57,16 @@ export default function LentesPage() {
 
       {lenses === null ? null : lenses.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhuma lente cadastrada ainda.</div>
+          <EmptyState
+            illustration="empty-stock"
+            title="Nenhuma lente cadastrada ainda"
+            description="Cadastre fabricantes, linhas, materiais, índices e tratamentos para compor o catálogo."
+            action={
+              <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => router.push('/dashboard/lentes/nova')}>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova lente
+              </button>
+            }
+          />
         </div>
       ) : (
         <div className="card table-card">

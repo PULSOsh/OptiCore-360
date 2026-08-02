@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type CommissionRule, type CommissionEntry } from '@/lib/api';
+import { EmptyState } from '@/lib/brand/EmptyState';
 
 function currency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -131,7 +132,11 @@ export default function ComissoesPage() {
           <h3>Comissão do período — total {currency(totalCommission)}</h3>
         </div>
         {commissions.length === 0 ? (
-          <div className="empty-state">Nenhuma venda com comissão calculada neste período.</div>
+          <EmptyState
+            illustration="empty-finance"
+            title="Nenhuma comissão calculada"
+            description="Comissões aparecem aqui conforme vendas forem concluídas neste período."
+          />
         ) : (
           <div className="table-scroll">
             <table className="table">

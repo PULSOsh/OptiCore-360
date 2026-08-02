@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Task } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const STAGES: { value: string; label: string }[] = [
   { value: 'PENDENTE', label: 'Pendente' },
@@ -105,7 +106,13 @@ export default function TarefasPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNew((v) => !v)}>
-            {showNew ? 'Cancelar' : '＋ Nova tarefa'}
+            {showNew ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova tarefa
+              </>
+            )}
           </button>
         </div>
       </div>

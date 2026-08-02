@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, type Customer } from '@/lib/api';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 export default function ClientesPage() {
   const router = useRouter();
@@ -36,7 +38,7 @@ export default function ClientesPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => router.push('/dashboard/clientes/novo')}>
-            ＋ Novo cliente
+            <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo cliente
           </button>
         </div>
       </div>
@@ -58,7 +60,16 @@ export default function ClientesPage() {
         </div>
 
         {customers === null ? null : customers.length === 0 ? (
-          <div className="empty-state">Nenhum cliente cadastrado ainda.</div>
+          <EmptyState
+            illustration="empty-customers"
+            title="Nenhum cliente cadastrado ainda"
+            description="Cadastre o primeiro cliente com receita e medidas para começar o atendimento."
+            action={
+              <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => router.push('/dashboard/clientes/novo')}>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo cliente
+              </button>
+            }
+          />
         ) : (
           <div className="table-scroll">
             <table className="table">
@@ -82,7 +93,9 @@ export default function ClientesPage() {
                     <td>{c.phone ?? '—'}</td>
                     <td>{c.email ?? '—'}</td>
                     <td>{new Date(c.createdAt).toLocaleDateString('pt-BR')}</td>
-                    <td>›</td>
+                    <td>
+                      <OptiCoreIcon name="chevron-right" size={16} aria-hidden="true" className="muted" />
+                    </td>
                   </tr>
                 ))}
               </tbody>

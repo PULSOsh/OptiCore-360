@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMe } from '@/lib/me-context';
 import { api, type Lead, type FinanceSummary } from '@/lib/api';
+import { EmptyState } from '@/lib/brand/EmptyState';
 
 function currency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -98,15 +99,21 @@ export default function DashboardPage() {
           <div className="card-title">
             <h3>Desempenho da rede</h3>
           </div>
-          <div className="empty-state">
-            O gráfico de faturamento, lucro e meta aparece aqui assim que o módulo de Vendas estiver disponível.
-          </div>
+          <EmptyState
+            illustration="no-data"
+            title="Gráfico em construção"
+            description="O gráfico de faturamento, lucro e meta desta rede será exibido aqui em uma próxima atualização."
+          />
         </div>
         <div className="card">
           <div className="card-title">
             <h3>Operação do dia</h3>
           </div>
-          <div className="empty-state">Ordens de serviço, estoque e agenda aparecerão aqui nas próximas fases.</div>
+          <EmptyState
+            illustration="no-data"
+            title="Agenda ainda não disponível"
+            description="Ordens de serviço e estoque já podem ser acompanhados em suas próprias áreas. A agenda de atendimentos chega em uma próxima fase."
+          />
         </div>
       </div>
 
@@ -135,12 +142,16 @@ export default function DashboardPage() {
           {!leads ? (
             <div className="empty-state">Carregando...</div>
           ) : leads.length === 0 ? (
-            <div className="empty-state">
-              Nenhum lead cadastrado ainda.{' '}
-              <Link href="/dashboard/crm" style={{ color: 'inherit', textDecoration: 'underline' }}>
-                Abrir funil
-              </Link>
-            </div>
+            <EmptyState
+              illustration="empty-crm"
+              title="Nenhum lead no funil ainda"
+              description="Cadastre o primeiro contato para começar a acompanhar oportunidades comerciais."
+              action={
+                <Link href="/dashboard/crm" className="btn btn-secondary" style={{ width: 'auto' }}>
+                  Abrir funil
+                </Link>
+              }
+            />
           ) : (
             <>
               {FUNNEL_STAGES.map((stage) => (

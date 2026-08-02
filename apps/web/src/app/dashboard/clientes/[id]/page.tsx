@@ -17,6 +17,8 @@ import {
   type Warranty,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 import { NovaReceitaForm } from './nova-receita-form';
 import { NovaMedidaForm } from './nova-medida-form';
 import { NovoOrcamentoForm } from './novo-orcamento-form';
@@ -521,7 +523,13 @@ export default function ClienteDetailPage() {
             <div />
             <div className="actions">
               <button className="btn btn-secondary" onClick={() => setShowNewPrescription((v) => !v)}>
-                {showNewPrescription ? 'Cancelar' : '＋ Nova receita'}
+                {showNewPrescription ? (
+                  'Cancelar'
+                ) : (
+                  <>
+                    <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova receita
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -538,7 +546,16 @@ export default function ClienteDetailPage() {
 
           <div className="card table-card">
             {customer.prescriptions.length === 0 ? (
-              <div className="empty-state">Nenhuma receita cadastrada ainda.</div>
+              <EmptyState
+                illustration="optical-measurement"
+                title="Nenhuma receita cadastrada ainda"
+                description="Cadastre a receita óptica atual para habilitar a compatibilidade e a venda consultiva."
+                action={
+                  <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewPrescription(true)}>
+                    <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova receita
+                  </button>
+                }
+              />
             ) : (
               <div className="table-scroll">
                 <table className="table">
@@ -581,7 +598,13 @@ export default function ClienteDetailPage() {
             <div />
             <div className="actions">
               <button className="btn btn-secondary" onClick={() => setShowNewMeasurement((v) => !v)}>
-                {showNewMeasurement ? 'Cancelar' : '＋ Nova medida'}
+                {showNewMeasurement ? (
+                  'Cancelar'
+                ) : (
+                  <>
+                    <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova medida
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -598,7 +621,16 @@ export default function ClienteDetailPage() {
 
           {measurements.length === 0 ? (
             <div className="card">
-              <div className="empty-state">Nenhuma medida cadastrada ainda.</div>
+              <EmptyState
+                illustration="optical-measurement"
+                title="Nenhuma medida cadastrada ainda"
+                description="Registre DNP, altura, aro, ponte e diagonal para a montagem correta das lentes."
+                action={
+                  <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewMeasurement(true)}>
+                    <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova medida
+                  </button>
+                }
+              />
             </div>
           ) : (
             <>
@@ -691,7 +723,13 @@ export default function ClienteDetailPage() {
             <div />
             <div className="actions">
               <button className="btn btn-secondary" onClick={() => setShowNewBudget((v) => !v)}>
-                {showNewBudget ? 'Cancelar' : '＋ Novo orçamento'}
+                {showNewBudget ? (
+                  'Cancelar'
+                ) : (
+                  <>
+                    <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo orçamento
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -711,7 +749,16 @@ export default function ClienteDetailPage() {
 
           {budgets.length === 0 ? (
             <div className="card">
-              <div className="empty-state">Nenhum orçamento cadastrado ainda.</div>
+              <EmptyState
+                illustration="no-data"
+                title="Nenhum orçamento cadastrado ainda"
+                description="Monte um orçamento com alternativas de armação e lente para este cliente."
+                action={
+                  <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewBudget(true)}>
+                    <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo orçamento
+                  </button>
+                }
+              />
             </div>
           ) : (
             <div className="card table-card">
@@ -787,7 +834,13 @@ export default function ClienteDetailPage() {
             <div />
             <div className="actions">
               <button className="btn btn-secondary" onClick={() => setShowNewSale((v) => !v)}>
-                {showNewSale ? 'Cancelar' : '＋ Nova venda (PDV)'}
+                {showNewSale ? (
+                  'Cancelar'
+                ) : (
+                  <>
+                    <OptiCoreIcon name="pos" size={16} aria-hidden="true" /> Nova venda (PDV)
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -806,10 +859,16 @@ export default function ClienteDetailPage() {
 
           {sales.length === 0 ? (
             <div className="card">
-              <div className="empty-state">
-                Nenhuma compra registrada ainda. Aprove um orçamento e converta-o em venda, ou registre uma venda
-                direta.
-              </div>
+              <EmptyState
+                illustration="no-data"
+                title="Nenhuma compra registrada ainda"
+                description="Aprove um orçamento e converta-o em venda, ou registre uma venda direta."
+                action={
+                  <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewSale(true)}>
+                    <OptiCoreIcon name="pos" size={16} aria-hidden="true" /> Nova venda (PDV)
+                  </button>
+                }
+              />
             </div>
           ) : (
             <div className="card table-card">
@@ -942,7 +1001,11 @@ export default function ClienteDetailPage() {
 
           {serviceOrders.length === 0 ? (
             <div className="card">
-              <div className="empty-state">Nenhuma ordem de serviço registrada ainda.</div>
+              <EmptyState
+                illustration="empty-work-orders"
+                title="Nenhuma ordem de serviço registrada ainda"
+                description="Abra uma OS a partir de uma venda para acompanhar montagem, conferência e entrega."
+              />
             </div>
           ) : (
             <div className="card table-card">
@@ -1052,7 +1115,11 @@ export default function ClienteDetailPage() {
 
           {warranties.length === 0 ? (
             <div className="card">
-              <div className="empty-state">Nenhum chamado de garantia/remake registrado ainda.</div>
+              <EmptyState
+                illustration="no-data"
+                title="Nenhum chamado de garantia/remake"
+                description="Chamados de garantia aberto a partir de uma venda aparecerão aqui."
+              />
             </div>
           ) : (
             <div className="card table-card">
@@ -1114,9 +1181,11 @@ export default function ClienteDetailPage() {
       {tab === 'Documentos' && (
         <div className="card table-card">
           {sales.length === 0 ? (
-            <div className="empty-state">
-              Nenhum comprovante disponível ainda. Comprovantes são gerados a partir de vendas.
-            </div>
+            <EmptyState
+              illustration="upload-files"
+              title="Nenhum comprovante disponível ainda"
+              description="Comprovantes são gerados automaticamente a partir de vendas."
+            />
           ) : (
             <div className="table-scroll">
               <table className="table">
@@ -1162,7 +1231,11 @@ export default function ClienteDetailPage() {
         tab !== 'Atendimentos' &&
         tab !== 'Documentos' && (
         <div className="card">
-          <div className="empty-state">Este módulo ainda está em construção e chega em uma próxima fase.</div>
+          <EmptyState
+            illustration="maintenance"
+            title="Módulo em construção"
+            description="Esta área ainda está em construção e chega em uma próxima fase."
+          />
         </div>
       )}
     </>

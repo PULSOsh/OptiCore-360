@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, type Frame } from '@/lib/api';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   DISPONIVEL: { label: 'Disponível', className: 'ok' },
@@ -44,7 +46,7 @@ export default function ArmacoesPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => router.push('/dashboard/armacoes/nova')}>
-            ＋ Nova armação
+            <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova armação
           </button>
         </div>
       </div>
@@ -63,7 +65,16 @@ export default function ArmacoesPage() {
 
       {frames === null ? null : frames.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhuma armação cadastrada ainda.</div>
+          <EmptyState
+            illustration="empty-stock"
+            title="Nenhuma armação cadastrada ainda"
+            description="Cadastre suas armações como itens únicos, com código, estado e localização."
+            action={
+              <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => router.push('/dashboard/armacoes/nova')}>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova armação
+              </button>
+            }
+          />
         </div>
       ) : (
         <div className="product-grid">

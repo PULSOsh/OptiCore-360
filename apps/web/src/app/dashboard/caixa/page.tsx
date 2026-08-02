@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type CashSession } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
 
 const METHOD_LABELS: Record<string, string> = {
   DINHEIRO: 'Dinheiro',
@@ -270,7 +271,7 @@ export default function CaixaPage() {
 
       {units.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhuma unidade disponível.</div>
+          <EmptyState illustration="no-data" title="Nenhuma unidade disponível" description="Cadastre uma unidade para abrir o caixa." />
         </div>
       ) : (
         units.map((u) => <CashUnitCard key={u.id} unitId={u.id} unitName={u.name} />)

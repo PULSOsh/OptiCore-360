@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import { api, ApiError, type CrediarioCustomer, type CrediarioDetail } from '@/lib/api';
+import { EmptyState } from '@/lib/brand/EmptyState';
 
 const RISK_LABEL: Record<string, string> = {
   BLOQUEADO: 'Bloqueado',
@@ -102,7 +103,11 @@ export default function CrediarioPage() {
 
       {customers.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhum cliente com crediário registrado ainda.</div>
+          <EmptyState
+            illustration="empty-finance"
+            title="Nenhum cliente com crediário ainda"
+            description="Clientes com limite de crédito ou compras via crediário aparecerão aqui."
+          />
         </div>
       ) : (
         <div className="card table-card">

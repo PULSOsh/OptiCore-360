@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const TYPE_LABELS: Record<string, string> = {
   MATRIZ: 'Matriz',
@@ -44,7 +45,13 @@ export default function UnidadesPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNew((v) => !v)}>
-            {showNew ? 'Cancelar' : '＋ Nova unidade'}
+            {showNew ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova unidade
+              </>
+            )}
           </button>
         </div>
       </div>

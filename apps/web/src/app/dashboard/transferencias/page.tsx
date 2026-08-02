@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type FrameTransfer } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
 
 export default function TransferenciasPage() {
   const me = useMe();
@@ -57,7 +58,11 @@ export default function TransferenciasPage() {
 
       {transfers.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhuma transferência em andamento.</div>
+          <EmptyState
+            illustration="empty-stock"
+            title="Nenhuma transferência em andamento"
+            description="Transferências entre unidades aparecem aqui assim que uma armação for enviada de uma loja para outra."
+          />
         </div>
       ) : (
         <div className="card table-card">

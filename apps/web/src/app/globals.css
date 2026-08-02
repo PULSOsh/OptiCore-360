@@ -322,7 +322,15 @@ button {
   font-weight: 700;
   cursor: pointer;
   font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.btn svg {
+  flex-shrink: 0;
 }
 
 .btn:active {
@@ -1258,6 +1266,36 @@ a:focus-visible,
   padding: 48px 20px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.empty-state-block {
+  text-align: center;
+  padding: 32px 20px;
+}
+
+.empty-state-illustration {
+  width: min(240px, 60%);
+  height: auto;
+  margin: 0 auto 16px;
+  display: block;
+}
+
+.empty-state-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.empty-state-description {
+  margin: 0 auto;
+  max-width: 380px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.empty-state-action {
+  margin-top: 16px;
 }
 
 .badge {

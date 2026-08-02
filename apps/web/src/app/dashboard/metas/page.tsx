@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type SalesGoalProgress } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
 
 const MONTH_NAMES = [
   'Janeiro',
@@ -91,7 +92,7 @@ export default function MetasPage() {
 
       {goals.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhuma unidade disponível para definir metas.</div>
+          <EmptyState illustration="no-data" title="Nenhuma unidade disponível" description="Cadastre uma unidade para começar a definir metas comerciais." />
         </div>
       ) : (
         <div className="grid grid-3">

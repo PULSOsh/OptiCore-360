@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Frame, type Lens, type CreateSaleItemInput } from '@/lib/api';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 interface ItemRow {
   description: string;
@@ -188,13 +189,13 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
             onClick={() => removeItem(index)}
             disabled={items.length === 1}
           >
-            remover
+            <OptiCoreIcon name="remove" size={14} aria-hidden="true" /> remover
           </button>
         </div>
       ))}
 
       <button type="button" className="btn btn-secondary" onClick={addItem} style={{ marginTop: 8 }}>
-        ＋ Adicionar item
+        <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Adicionar item
       </button>
 
       <div className="card-title" style={{ marginTop: 20 }}>

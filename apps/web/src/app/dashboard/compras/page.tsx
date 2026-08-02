@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Lens, type PurchaseOrder } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   RASCUNHO: { label: 'Rascunho', className: 'info' },
@@ -109,7 +111,13 @@ export default function ComprasPage() {
         </div>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNew((v) => !v)}>
-            {showNew ? 'Cancelar' : '＋ Novo pedido'}
+            {showNew ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo pedido
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -188,13 +196,13 @@ export default function ComprasPage() {
                 onClick={() => removeItem(index)}
                 disabled={items.length === 1}
               >
-                remover
+                <OptiCoreIcon name="remove" size={14} aria-hidden="true" /> remover
               </button>
             </div>
           ))}
 
           <button type="button" className="btn btn-secondary" onClick={addItem} style={{ marginTop: 8 }}>
-            ＋ Adicionar item
+            <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Adicionar item
           </button>
 
           <div className="actions" style={{ marginLeft: 0, marginTop: 16 }}>
@@ -207,7 +215,16 @@ export default function ComprasPage() {
 
       {orders.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhum pedido de compra registrado ainda.</div>
+          <EmptyState
+            illustration="empty-stock"
+            title="Nenhum pedido de compra registrado ainda"
+            description="Registre um pedido para fornecedores e receba o estoque de lentes."
+            action={
+              <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNew(true)}>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo pedido
+              </button>
+            }
+          />
         </div>
       ) : (
         <div className="card table-card">

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type Campaign, type Coupon } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
+import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const CHANNEL_LABELS: Record<string, string> = {
   WHATSAPP: 'WhatsApp',
@@ -147,7 +149,13 @@ export default function MarketingPage() {
         <h3 style={{ margin: 0, fontSize: 15 }}>Campanhas</h3>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNewCampaign((v) => !v)}>
-            {showNewCampaign ? 'Cancelar' : '＋ Nova campanha'}
+            {showNewCampaign ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova campanha
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -188,7 +196,16 @@ export default function MarketingPage() {
 
       {campaigns.length === 0 ? (
         <div className="card" style={{ marginBottom: 24 }}>
-          <div className="empty-state">Nenhuma campanha cadastrada ainda.</div>
+          <EmptyState
+            illustration="no-data"
+            title="Nenhuma campanha cadastrada ainda"
+            description="Crie uma campanha para acompanhar leads e resultados por canal de aquisição."
+            action={
+              <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewCampaign(true)}>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova campanha
+              </button>
+            }
+          />
         </div>
       ) : (
         <div className="card table-card" style={{ marginBottom: 24 }}>
@@ -249,7 +266,13 @@ export default function MarketingPage() {
         <h3 style={{ margin: 0, fontSize: 15 }}>Cupons</h3>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => setShowNewCoupon((v) => !v)}>
-            {showNewCoupon ? 'Cancelar' : '＋ Novo cupom'}
+            {showNewCoupon ? (
+              'Cancelar'
+            ) : (
+              <>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo cupom
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -302,7 +325,16 @@ export default function MarketingPage() {
 
       {coupons.length === 0 ? (
         <div className="card">
-          <div className="empty-state">Nenhum cupom cadastrado ainda.</div>
+          <EmptyState
+            illustration="no-data"
+            title="Nenhum cupom cadastrado ainda"
+            description="Crie cupons de desconto percentual ou de valor fixo para usar na venda direta."
+            action={
+              <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewCoupon(true)}>
+                <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Novo cupom
+              </button>
+            }
+          />
         </div>
       ) : (
         <div className="card table-card">

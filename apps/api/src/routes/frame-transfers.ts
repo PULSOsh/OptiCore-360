@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma, FrameStatus, FrameTransferStatus } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+import { createNotification } from '../lib/notifications';
 
 const createTransferSchema = z.object({
   toUnitId: z.string().uuid(),
@@ -93,7 +94,10 @@ export async function frameTransferRoutes(app: FastifyInstance): Promise<void> {
     const user = request.currentUser!;
     const { id } = request.params as { id: string };
 
-    const transfer = await prisma.frameTransfer.findFirst({ where: { id, tenantId: user.tenantId } });
+    const transfer = await prisma.frameTransfer.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { frame: true, toUnit: true },
+    });
     if (!transfer) {
       return reply.code(404).send({ error: 'nao_encontrado' });
     }
@@ -124,6 +128,15 @@ export async function frameTransferRoutes(app: FastifyInstance): Promise<void> {
       entity: 'FrameTransfer',
       entityId: id,
       metadata: { frameId: transfer.frameId },
+    });
+
+    await createNotification({
+      tenantId: user.tenantId,
+      unitId: transfer.fromUnitId,
+      type: 'TRANSFERENCIA_RECEBIDA',
+      title: 'Transferência recebida',
+      message: `${transfer.frame.brand}${transfer.frame.model ? ' ' + transfer.frame.model : ''} foi recebida por ${transfer.toUnit.name}.`,
+      link: '/dashboard/transferencias',
     });
 
     return reply.send({ transfer: updated });

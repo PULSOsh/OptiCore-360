@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { prisma, StockMovementType } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
-import { applyLensStockMovement } from '../lib/stock';
+import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
+import { createNotification } from '../lib/notifications';
 
 const createMovementSchema = z.object({
   unitId: z.string().uuid(),
@@ -87,6 +88,17 @@ export async function stockRoutes(app: FastifyInstance): Promise<void> {
       entityId: id,
       metadata: { type, quantity, reason },
     });
+
+    if (type === StockMovementType.SAIDA && stock.quantity <= LOW_STOCK_THRESHOLD) {
+      await createNotification({
+        tenantId: user.tenantId,
+        unitId,
+        type: 'ESTOQUE_BAIXO',
+        title: 'Estoque baixo',
+        message: `${lens.manufacturer} ${lens.line} está com apenas ${stock.quantity} unidade(s) em estoque.`,
+        link: '/dashboard/lentes',
+      });
+    }
 
     return reply.code(201).send({ stock });
   });

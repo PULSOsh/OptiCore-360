@@ -28,6 +28,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  link?: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
 export interface RegisterInput {
   companyName: string;
   unitName: string;
@@ -756,4 +766,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+
+  listNotifications: () => request<{ notifications: Notification[] }>('/notifications'),
+  markNotificationRead: (id: string) =>
+    request<{ ok: boolean }>(`/notifications/${id}/read`, { method: 'PATCH', body: '{}' }),
+  markAllNotificationsRead: () =>
+    request<{ ok: boolean }>('/notifications/read-all', { method: 'PATCH', body: '{}' }),
 };

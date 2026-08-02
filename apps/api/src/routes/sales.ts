@@ -3,10 +3,30 @@ import { z } from 'zod';
 import { prisma, BudgetStatus, SaleStatus, PaymentMethod, StockMovementType } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
-import { applyLensStockMovement } from '../lib/stock';
+import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
 import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-totals';
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 import { sendEmail, saleReceiptEmailTemplate } from '../lib/email';
+import { createNotification } from '../lib/notifications';
+
+async function notifyLowStockLenses(
+  tenantId: string,
+  unitId: string,
+  lowStockLensIds: string[],
+): Promise<void> {
+  for (const lensId of lowStockLensIds) {
+    const lens = await prisma.lens.findUnique({ where: { id: lensId } });
+    if (!lens) continue;
+    await createNotification({
+      tenantId,
+      unitId,
+      type: 'ESTOQUE_BAIXO',
+      title: 'Estoque baixo',
+      message: `${lens.manufacturer} ${lens.line} está com estoque baixo após uma venda.`,
+      link: '/dashboard/lentes',
+    });
+  }
+}
 
 const paymentSchema = z.object({
   method: z.nativeEnum(PaymentMethod),
@@ -78,7 +98,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
     const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
-    const sale = await prisma.$transaction(async (tx) => {
+    const { created: sale, lowStockLensIds } = await prisma.$transaction(async (tx) => {
       const created = await tx.sale.create({
         data: {
           tenantId: user.tenantId,
@@ -108,9 +128,10 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         include: { items: true, payments: true },
       });
 
+      const lowStockLensIds: string[] = [];
       for (const item of created.items) {
         if (item.lensId) {
-          await applyLensStockMovement(tx, {
+          const { nextQuantity } = await applyLensStockMovement(tx, {
             tenantId: user.tenantId,
             unitId: customer.unitId,
             lensId: item.lensId,
@@ -119,6 +140,9 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
             reason: `Venda #${created.id.slice(0, 8)}`,
             userId: user.id,
           });
+          if (nextQuantity <= LOW_STOCK_THRESHOLD) {
+            lowStockLensIds.push(item.lensId);
+          }
         }
       }
 
@@ -129,7 +153,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         saleTotal: computeItemsTotal(created.items),
       });
 
-      return created;
+      return { created, lowStockLensIds };
     });
 
     await writeAudit({
@@ -140,6 +164,8 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       entity: 'Sale',
       entityId: sale.id,
     });
+
+    await notifyLowStockLenses(user.tenantId, customer.unitId, lowStockLensIds);
 
     if (sale.status === SaleStatus.PAGA && customer.email) {
       const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
@@ -203,7 +229,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
     const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= budgetTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
-    const sale = await prisma.$transaction(async (tx) => {
+    const { created: sale, lowStockLensIds } = await prisma.$transaction(async (tx) => {
       const created = await tx.sale.create({
         data: {
           tenantId: user.tenantId,
@@ -236,9 +262,10 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
       await tx.budget.update({ where: { id: budget.id }, data: { status: BudgetStatus.CONVERTIDO } });
 
+      const lowStockLensIds: string[] = [];
       for (const item of created.items) {
         if (item.lensId) {
-          await applyLensStockMovement(tx, {
+          const { nextQuantity } = await applyLensStockMovement(tx, {
             tenantId: user.tenantId,
             unitId: budget.unitId,
             lensId: item.lensId,
@@ -247,6 +274,9 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
             reason: `Venda #${created.id.slice(0, 8)}`,
             userId: user.id,
           });
+          if (nextQuantity <= LOW_STOCK_THRESHOLD) {
+            lowStockLensIds.push(item.lensId);
+          }
         }
       }
 
@@ -257,7 +287,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         saleTotal: computeItemsTotal(created.items),
       });
 
-      return created;
+      return { created, lowStockLensIds };
     });
 
     await writeAudit({
@@ -269,6 +299,8 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       entityId: sale.id,
       metadata: { budgetId: budget.id },
     });
+
+    await notifyLowStockLenses(user.tenantId, budget.unitId, lowStockLensIds);
 
     if (sale.status === SaleStatus.PAGA) {
       const customer = await prisma.customer.findUnique({ where: { id: budget.customerId } });

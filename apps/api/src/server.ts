@@ -26,6 +26,7 @@ import { warrantyRoutes } from './routes/warranties';
 import { tenantRoutes } from './routes/tenant';
 import { adminRoutes } from './routes/admin';
 import { frameTransferRoutes } from './routes/frame-transfers';
+import { notificationRoutes } from './routes/notifications';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -60,6 +61,7 @@ async function main() {
   await app.register(tenantRoutes);
   await app.register(adminRoutes);
   await app.register(frameTransferRoutes);
+  await app.register(notificationRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

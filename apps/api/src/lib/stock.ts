@@ -2,6 +2,8 @@ import type { Prisma, StockMovementType } from '@opticore/database';
 
 type TxClient = Prisma.TransactionClient;
 
+export const LOW_STOCK_THRESHOLD = 3;
+
 export async function applyLensStockMovement(
   tx: TxClient,
   params: {
@@ -13,7 +15,7 @@ export async function applyLensStockMovement(
     reason?: string;
     userId?: string;
   },
-): Promise<void> {
+): Promise<{ nextQuantity: number }> {
   const { tenantId, unitId, lensId, type, quantity, reason, userId } = params;
   const delta = type === 'SAIDA' ? -quantity : quantity;
 
@@ -29,4 +31,6 @@ export async function applyLensStockMovement(
     create: { tenantId, unitId, lensId, quantity: nextQuantity },
     update: { quantity: nextQuantity },
   });
+
+  return { nextQuantity };
 }

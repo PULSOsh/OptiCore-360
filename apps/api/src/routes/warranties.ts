@@ -4,6 +4,7 @@ import { prisma, WarrantyType, WarrantyStatus } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { sendEmail, warrantyUpdateEmailTemplate } from '../lib/email';
+import { createNotification } from '../lib/notifications';
 
 const WARRANTY_STATUS_LABEL: Record<string, string> = {
   ABERTA: 'Aberta',
@@ -52,7 +53,7 @@ export async function warrantyRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
     }
 
-    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId } });
+    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId }, include: { customer: true } });
     if (!sale) {
       return reply.code(404).send({ error: 'nao_encontrado' });
     }
@@ -80,6 +81,15 @@ export async function warrantyRoutes(app: FastifyInstance): Promise<void> {
       entity: 'Warranty',
       entityId: warranty.id,
       metadata: { saleId: sale.id, type },
+    });
+
+    await createNotification({
+      tenantId: user.tenantId,
+      unitId: sale.unitId,
+      type: 'GARANTIA_ABERTA',
+      title: 'Garantia aberta',
+      message: `${sale.customer.name} abriu uma solicitação de garantia.`,
+      link: `/dashboard/clientes/${sale.customerId}`,
     });
 
     return reply.code(201).send({ warranty });

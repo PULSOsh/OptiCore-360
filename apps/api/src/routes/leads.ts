@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma, LeadStage, LeadSource } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+import { createNotification } from '../lib/notifications';
 
 const createLeadSchema = z.object({
   unitId: z.string().uuid(),
@@ -68,6 +69,15 @@ export async function leadRoutes(app: FastifyInstance): Promise<void> {
       action: 'lead.created',
       entity: 'Lead',
       entityId: lead.id,
+    });
+
+    await createNotification({
+      tenantId: user.tenantId,
+      unitId,
+      type: 'LEAD_CRIADO',
+      title: 'Novo lead no funil',
+      message: `${lead.name} entrou no funil comercial.`,
+      link: '/dashboard/crm',
     });
 
     return reply.code(201).send({ lead });

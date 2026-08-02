@@ -405,6 +405,7 @@ export interface ServiceOrder {
   notes: string | null;
   createdAt: string;
   sale?: { id: string; items: SaleItem[] };
+  customer?: { id: string; name: string };
 }
 
 export interface CreateServiceOrderInput {
@@ -666,6 +667,7 @@ export const api = {
   updateLead: (id: string, input: UpdateLeadInput) =>
     request<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
 
+  listAllServiceOrders: () => request<{ serviceOrders: ServiceOrder[] }>('/service-orders'),
   listServiceOrders: (customerId: string) =>
     request<{ serviceOrders: ServiceOrder[] }>(`/customers/${customerId}/service-orders`),
   createServiceOrder: (saleId: string, input: CreateServiceOrderInput = {}) =>

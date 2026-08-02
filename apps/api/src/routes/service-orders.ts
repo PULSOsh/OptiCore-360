@@ -14,6 +14,31 @@ const updateStatusSchema = z.object({
 });
 
 export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/service-orders', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const unitIds = user.memberships
+      .filter((m) => hasPermission(user, m.unitId, 'serviceorder.view'))
+      .map((m) => m.unitId);
+    if (unitIds.length === 0) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const serviceOrders = await prisma.serviceOrder.findMany({
+      where: {
+        tenantId: user.tenantId,
+        unitId: { in: unitIds },
+        status: { not: ServiceOrderStatus.CANCELADA },
+      },
+      include: {
+        sale: { include: { items: true } },
+        customer: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return reply.send({ serviceOrders });
+  });
+
   app.get('/customers/:customerId/service-orders', { preHandler: requireAuth }, async (request, reply) => {
     const user = request.currentUser!;
     const { customerId } = request.params as { customerId: string };

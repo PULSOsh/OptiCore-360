@@ -301,6 +301,7 @@ export interface Sale {
   total: number;
   paid: number;
   balance: number;
+  customer?: { name: string } | null;
 }
 
 export interface CreatePaymentInput {
@@ -422,6 +423,7 @@ export const api = {
     }),
 
   listSales: (customerId: string) => request<{ sales: Sale[] }>(`/customers/${customerId}/sales`),
+  getSale: (id: string) => request<{ sale: Sale }>(`/sales/${id}`),
   createDirectSale: (customerId: string, input: CreateDirectSaleInput) =>
     request<{ sale: Sale }>(`/customers/${customerId}/sales`, {
       method: 'POST',

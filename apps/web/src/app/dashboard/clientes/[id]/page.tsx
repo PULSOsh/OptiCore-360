@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import {
   api,
   ApiError,
@@ -752,11 +753,55 @@ export default function ClienteDetailPage() {
         </>
       )}
 
+      {tab === 'Documentos' && (
+        <div className="card table-card">
+          {sales.length === 0 ? (
+            <div className="empty-state">
+              Nenhum comprovante disponível ainda. Comprovantes são gerados a partir de vendas.
+            </div>
+          ) : (
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Tipo</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sales.map((s) => (
+                    <tr key={s.id}>
+                      <td>{new Date(s.createdAt).toLocaleDateString('pt-BR')}</td>
+                      <td>Comprovante de venda</td>
+                      <td>{s.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                      <td>
+                        <span className={`status ${SALE_STATUS[s.status]?.className ?? 'info'}`}>
+                          {SALE_STATUS[s.status]?.label ?? s.status}
+                        </span>
+                      </td>
+                      <td>
+                        <Link className="btn-link" href={`/dashboard/vendas/${s.id}`}>
+                          ver comprovante
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {tab !== 'Visão geral' &&
         tab !== 'Receitas' &&
         tab !== 'Medidas' &&
         tab !== 'Orçamentos' &&
-        tab !== 'Compras' && (
+        tab !== 'Compras' &&
+        tab !== 'Documentos' && (
         <div className="card">
           <div className="empty-state">Este módulo ainda está em construção e chega em uma próxima fase.</div>
         </div>

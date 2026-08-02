@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { prisma, WarrantyType, WarrantyStatus } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+import { sendEmail, warrantyUpdateEmailTemplate } from '../lib/email';
+
+const WARRANTY_STATUS_LABEL: Record<string, string> = {
+  ABERTA: 'Aberta',
+  EM_ANALISE: 'Em análise',
+  APROVADA: 'Aprovada',
+  RECUSADA: 'Recusada',
+  CONCLUIDA: 'Concluída',
+};
 
 const createWarrantySchema = z.object({
   type: z.nativeEnum(WarrantyType),
@@ -84,7 +93,10 @@ export async function warrantyRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: 'dados_invalidos' });
     }
 
-    const warranty = await prisma.warranty.findFirst({ where: { id, tenantId: user.tenantId } });
+    const warranty = await prisma.warranty.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { customer: true },
+    });
     if (!warranty) {
       return reply.code(404).send({ error: 'nao_encontrado' });
     }
@@ -111,6 +123,20 @@ export async function warrantyRoutes(app: FastifyInstance): Promise<void> {
       entityId: id,
       metadata: { from: warranty.status, to: status },
     });
+
+    if (status !== warranty.status && warranty.customer.email) {
+      const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
+      await sendEmail({
+        to: warranty.customer.email,
+        subject: 'Atualização da sua garantia',
+        html: warrantyUpdateEmailTemplate(
+          warranty.customer.name,
+          tenant?.name ?? '',
+          WARRANTY_STATUS_LABEL[status] ?? status,
+          updated.resolution,
+        ),
+      });
+    }
 
     return reply.send({ warranty: updated });
   });

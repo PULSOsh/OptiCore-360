@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from '../lib/password';
 import { SESSION_COOKIE, signSession } from '../lib/jwt';
 import { requireAuth } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+import { sendEmail, welcomeEmailTemplate } from '../lib/email';
 import { env } from '../env';
 
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -104,6 +105,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     const token = signSession({ sub: result.user.id, tenantId: result.tenant.id });
     reply.setCookie(SESSION_COOKIE, token, cookieOptions());
+
+    await sendEmail({
+      to: result.user.email,
+      subject: 'Bem-vindo(a) ao OptiCore 360',
+      html: welcomeEmailTemplate(result.user.name, result.tenant.name),
+    });
 
     return reply.code(201).send({
       tenant: { id: result.tenant.id, name: result.tenant.name, status: result.tenant.status },

@@ -336,6 +336,9 @@ model Customer {
   clinicalDataConsent ConsentStatus @default(NAO_INFORMADO)
   marketingConsent    ConsentStatus @default(NAO_INFORMADO)
 
+  creditLimit   Decimal? @db.Decimal(10, 2)
+  creditBlocked Boolean  @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -618,6 +621,7 @@ model Sale {
   couponId      String?    @db.Uuid
   couponDiscount Decimal   @default(0) @db.Decimal(10, 2)
   status        SaleStatus @default(ABERTA)
+  dueDate       DateTime?
   notes         String?
 
   createdAt DateTime @default(now())

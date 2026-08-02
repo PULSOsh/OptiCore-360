@@ -137,6 +137,24 @@ export interface CreateTaskInput {
   customerId?: string;
 }
 
+export interface CrediarioCustomer {
+  id: string;
+  name: string;
+  creditLimit: number | null;
+  creditBlocked: boolean;
+  exposure: number;
+  risk: string;
+}
+
+export interface CrediarioDetail {
+  creditLimit: number | null;
+  creditBlocked: boolean;
+  exposure: number;
+  available: number | null;
+  risk: string;
+  openSales: { id: string; total: number; balance: number; dueDate: string | null; overdue: boolean }[];
+}
+
 export interface RegisterInput {
   companyName: string;
   unitName: string;
@@ -476,6 +494,7 @@ export interface CreateDirectSaleInput {
   items: CreateSaleItemInput[];
   payments?: CreatePaymentInput[];
   couponCode?: string;
+  dueDate?: string;
 }
 
 export interface Lead {
@@ -917,4 +936,12 @@ export const api = {
     request<{ task: Task }>('/tasks', { method: 'POST', body: JSON.stringify(input) }),
   updateTaskStatus: (id: string, status: string) =>
     request<{ task: Task }>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+
+  listCrediarioCustomers: () => request<{ customers: CrediarioCustomer[] }>('/crediario/customers'),
+  getCustomerCredit: (customerId: string) => request<CrediarioDetail>(`/customers/${customerId}/credit`),
+  updateCustomerCredit: (customerId: string, input: { creditLimit?: number | null; creditBlocked?: boolean }) =>
+    request<{ creditLimit: number | null; creditBlocked: boolean }>(`/customers/${customerId}/credit`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
 };

@@ -9,6 +9,7 @@ import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/l
 import { sendEmail, saleReceiptEmailTemplate } from '../lib/email';
 import { createNotification } from '../lib/notifications';
 import { applyCoupon, CouponError } from '../lib/coupons';
+import { assertCreditAvailable, CreditError } from '../lib/credit';
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -53,6 +54,7 @@ const createDirectSaleSchema = z.object({
   items: z.array(directSaleItemSchema).min(1),
   payments: z.array(paymentSchema).default([]),
   couponCode: z.string().optional(),
+  dueDate: z.string().datetime().optional(),
 });
 
 export async function saleRoutes(app: FastifyInstance): Promise<void> {
@@ -95,9 +97,10 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
-    const { items, payments, couponCode } = parsed.data;
+    const { items, payments, couponCode, dueDate } = parsed.data;
     const total = computeItemsTotal(items);
     const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+    const hasCrediario = payments.some((p) => p.method === PaymentMethod.CREDIARIO);
 
     let sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
     let lowStockLensIds: string[];
@@ -119,6 +122,10 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       const status =
         paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= discountedTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
+      if (hasCrediario) {
+        await assertCreditAvailable(tx, user.tenantId, customerId, discountedTotal - paidTotal);
+      }
+
       const created = await tx.sale.create({
         data: {
           tenantId: user.tenantId,
@@ -127,6 +134,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
           soldByUserId: user.id,
           couponId,
           couponDiscount,
+          dueDate: dueDate ? new Date(dueDate) : undefined,
           status,
           items: {
             create: items.map((item) => ({
@@ -178,7 +186,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return { created, lowStockLensIds };
       }));
     } catch (err) {
-      if (err instanceof CouponError) {
+      if (err instanceof CouponError || err instanceof CreditError) {
         return reply.code(400).send({ error: err.code });
       }
       throw err;

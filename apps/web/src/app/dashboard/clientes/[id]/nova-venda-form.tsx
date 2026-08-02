@@ -30,6 +30,7 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
   const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [couponCode, setCouponCode] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -79,6 +80,7 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
         items: payloadItems,
         payments,
         couponCode: couponCode.trim() || undefined,
+        dueDate: paymentMethod === 'CREDIARIO' && dueDate ? new Date(dueDate).toISOString() : undefined,
       });
       onCreated();
     } catch (err) {
@@ -90,6 +92,10 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
         setError('Cupom já atingiu o limite de usos.');
       } else if (err instanceof ApiError && err.code === 'cupom_ainda_nao_valido') {
         setError('Cupom ainda não está válido.');
+      } else if (err instanceof ApiError && err.code === 'cliente_bloqueado') {
+        setError('Este cliente está bloqueado para novas compras no crediário.');
+      } else if (err instanceof ApiError && err.code === 'limite_credito_excedido') {
+        setError('Esta venda excede o limite de crediário disponível para o cliente.');
       } else {
         setError('Não foi possível registrar a venda. Verifique os itens informados.');
       }
@@ -224,6 +230,12 @@ export function NovaVendaForm({ customerId, onCreated }: { customerId: string; o
             placeholder="BEMVINDO10"
           />
         </div>
+        {paymentMethod === 'CREDIARIO' && (
+          <div className="field">
+            <label htmlFor="dueDate">Vencimento do crediário</label>
+            <input id="dueDate" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>

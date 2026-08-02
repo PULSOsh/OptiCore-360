@@ -60,6 +60,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Financeiro', href: '/dashboard/financeiro' },
       { label: 'Caixa', href: '/dashboard/caixa' },
+      { label: 'Crediário', href: '/dashboard/crediario' },
       { label: 'Metas', href: '/dashboard/metas' },
       { label: 'Comissões', href: '/dashboard/comissoes' },
     ],

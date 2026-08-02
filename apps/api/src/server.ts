@@ -31,6 +31,7 @@ import { campaignRoutes } from './routes/campaigns';
 import { couponRoutes } from './routes/coupons';
 import { cashRoutes } from './routes/cash';
 import { taskRoutes } from './routes/tasks';
+import { creditRoutes } from './routes/credit';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -70,6 +71,7 @@ async function main() {
   await app.register(couponRoutes);
   await app.register(cashRoutes);
   await app.register(taskRoutes);
+  await app.register(creditRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

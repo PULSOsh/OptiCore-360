@@ -373,6 +373,24 @@ export interface CreateServiceOrderInput {
   notes?: string;
 }
 
+export interface SalesGoalProgress {
+  unitId: string;
+  unitName: string;
+  year: number;
+  month: number;
+  targetAmount: number;
+  achievedAmount: number;
+  hasGoal: boolean;
+}
+
+export interface UpsertSalesGoalInput {
+  unitId: string;
+  year: number;
+  month: number;
+  targetAmount: number;
+  notes?: string;
+}
+
 export interface Expense {
   id: string;
   unitId: string;
@@ -569,6 +587,13 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+
+  listSalesGoals: (year?: number, month?: number) =>
+    request<{ goals: SalesGoalProgress[] }>(
+      `/sales-goals${year && month ? `?year=${year}&month=${month}` : ''}`,
+    ),
+  upsertSalesGoal: (input: UpsertSalesGoalInput) =>
+    request<{ goal: unknown }>('/sales-goals', { method: 'POST', body: JSON.stringify(input) }),
 
   listExpenses: () => request<{ expenses: Expense[] }>('/expenses'),
   createExpense: (input: CreateExpenseInput) =>

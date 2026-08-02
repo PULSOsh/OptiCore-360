@@ -153,6 +153,7 @@ model Tenant {
   suppliers      Supplier[]
   purchaseOrders PurchaseOrder[]
   expenses       Expense[]
+  salesGoals     SalesGoal[]
 
   @@map("tenants")
 }
@@ -179,6 +180,7 @@ model Unit {
   serviceOrders  ServiceOrder[]
   purchaseOrders PurchaseOrder[]
   expenses       Expense[]
+  salesGoals     SalesGoal[]
 
   @@index([tenantId])
   @@map("units")
@@ -660,6 +662,26 @@ model PurchaseOrderItem {
 
   @@index([purchaseOrderId])
   @@map("purchase_order_items")
+}
+
+model SalesGoal {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  unitId       String   @db.Uuid
+  year         Int
+  month        Int
+  targetAmount Decimal  @db.Decimal(10, 2)
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit   Unit   @relation(fields: [unitId], references: [id])
+
+  @@unique([unitId, year, month])
+  @@index([tenantId, unitId])
+  @@map("sales_goals")
 }
 
 model Expense {

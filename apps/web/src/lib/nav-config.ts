@@ -41,6 +41,9 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     section: 'Gestão financeira',
     icon: '◆',
-    items: [{ label: 'Financeiro', href: '/dashboard/financeiro' }],
+    items: [
+      { label: 'Financeiro', href: '/dashboard/financeiro' },
+      { label: 'Metas', href: '/dashboard/metas' },
+    ],
   },
 ];

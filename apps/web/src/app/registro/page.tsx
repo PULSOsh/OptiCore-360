@@ -26,7 +26,7 @@ export default function RegistroPage() {
     setError(null);
     setLoading(true);
     try {
-      await api.register({ companyName, unitName, userName, email, password });
+      await api.register({ companyName: companyName.trim(), unitName: unitName.trim(), userName: userName.trim(), email: email.trim().toLowerCase(), password });
       router.push('/dashboard');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -58,33 +58,37 @@ export default function RegistroPage() {
           <h2>Criar sua conta</h2>
           <p className="muted">Configure sua ótica no OptiCore 360.</p>
 
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error" id="register-error" role="alert" aria-live="polite">{error}</div>}
 
           <div className="login-field">
             <label htmlFor="companyName">Nome da empresa</label>
-            <input id="companyName" required value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+            <input id="companyName" name="companyName" autoComplete="organization" minLength={2} maxLength={120} required value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
           </div>
 
           <div className="login-field">
             <label htmlFor="unitName">Nome da unidade (matriz)</label>
-            <input id="unitName" required value={unitName} onChange={(e) => setUnitName(e.target.value)} />
+            <input id="unitName" name="unitName" autoComplete="organization" minLength={2} maxLength={120} required value={unitName} onChange={(e) => setUnitName(e.target.value)} />
           </div>
 
           <div className="login-field">
             <label htmlFor="userName">Seu nome</label>
-            <input id="userName" required value={userName} onChange={(e) => setUserName(e.target.value)} />
+            <input id="userName" name="userName" autoComplete="name" minLength={2} maxLength={120} required value={userName} onChange={(e) => setUserName(e.target.value)} />
           </div>
 
           <div className="login-field">
             <label htmlFor="email">E-mail</label>
-            <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
 
           <div className="login-field">
             <label htmlFor="password">Senha</label>
             <input
               id="password"
+              name="password"
               type="password"
+              autoComplete="new-password"
+              maxLength={128}
+              aria-describedby={error ? 'register-error' : undefined}
               required
               minLength={8}
               value={password}

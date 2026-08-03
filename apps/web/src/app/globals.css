@@ -1621,3 +1621,27 @@ a:focus-visible,
 @media (max-width: 1100px) { .admin-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media (max-width: 720px) { .admin-shell { padding: 18px 14px 40px; } .admin-hero { align-items: flex-start; flex-direction: column; padding: 22px; } .admin-profile { width: 100%; } .admin-profile .status { margin-left: auto; } .admin-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .admin-section-head, .admin-toolbar { align-items: stretch; flex-direction: column; } .admin-refresh { justify-content: space-between; } .admin-search { width: 100%; } }
 @media (max-width: 420px) { .admin-metrics { grid-template-columns: 1fr; } .admin-metric { min-height: 100px; } }
+
+/* Unified form experience */
+form input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+form select,
+form textarea { min-height: 42px; accent-color: var(--teal-500); }
+form textarea { resize: vertical; line-height: 1.5; }
+.field:has(> input[required]) > label::after,
+.field:has(> select[required]) > label::after,
+.field:has(> textarea[required]) > label::after,
+.login-field:has(> input[required]) > label::after { content: ' *'; color: #b44d4d; }
+.form-was-validated input:invalid,
+.form-was-validated select:invalid,
+.form-was-validated textarea:invalid,
+input[data-touched='true'][aria-invalid='true'],
+select[data-touched='true'][aria-invalid='true'],
+textarea[data-touched='true'][aria-invalid='true'] { border-color: #c95e5e !important; box-shadow: 0 0 0 3px rgba(201,94,94,.12) !important; }
+.form-was-validated input:valid:not(:placeholder-shown),
+.form-was-validated select:valid,
+.form-was-validated textarea:valid:not(:placeholder-shown) { border-color: rgba(52,128,100,.55); }
+form input::placeholder, form textarea::placeholder { color: #8d9995; opacity: 1; }
+form input:disabled, form select:disabled, form textarea:disabled { background: #eef2f0; color: #7d8985; cursor: not-allowed; }
+form input[readonly], form textarea[readonly] { background: #f3f6f4; color: #53625d; }
+form button[type='submit']:disabled { cursor: wait; opacity: .68; }
+@media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } .form-grid > .field { grid-column: 1 !important; } form .actions { align-items: stretch; flex-direction: column; } form .actions .btn { justify-content: center; width: 100%; } }

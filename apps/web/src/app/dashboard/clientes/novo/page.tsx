@@ -26,11 +26,11 @@ export default function NovoClientePage() {
     try {
       const { customer } = await api.createCustomer({
         unitId,
-        name,
-        phone: phone || undefined,
-        email: email || undefined,
-        cpf: cpf || undefined,
-        address: address || undefined,
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        email: email.trim().toLowerCase() || undefined,
+        cpf: cpf.trim() || undefined,
+        address: address.trim() || undefined,
       });
       router.push(`/dashboard/clientes/${customer.id}`);
     } catch (err) {
@@ -72,27 +72,27 @@ export default function NovoClientePage() {
 
           <div className="field" style={{ gridColumn: 'span 2' }}>
             <label htmlFor="name">Nome completo</label>
-            <input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
+            <input id="name" name="name" autoComplete="name" minLength={2} maxLength={120} required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
 
           <div className="field">
             <label htmlFor="cpf">CPF</label>
-            <input id="cpf" value={cpf} onChange={(e) => setCpf(e.target.value)} />
+            <input id="cpf" name="cpf" inputMode="numeric" autoComplete="off" maxLength={14} placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(e.target.value)} />
           </div>
 
           <div className="field">
             <label htmlFor="phone">Telefone</label>
-            <input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="(00) 00000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
 
           <div className="field">
             <label htmlFor="email">E-mail</label>
-            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
 
           <div className="field" style={{ gridColumn: 'span 2' }}>
             <label htmlFor="address">Endereço</label>
-            <input id="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+            <input id="address" name="address" autoComplete="street-address" maxLength={240} value={address} onChange={(e) => setAddress(e.target.value)} />
           </div>
         </div>
 

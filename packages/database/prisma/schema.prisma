@@ -954,15 +954,30 @@ model Warranty {
 }
 
 model ServiceOrder {
-  id           String             @id @default(uuid()) @db.Uuid
-  tenantId     String             @db.Uuid
-  unitId       String             @db.Uuid
-  customerId   String             @db.Uuid
-  saleId       String             @unique @db.Uuid
-  status       ServiceOrderStatus @default(AGUARDANDO_LABORATORIO)
-  expectedDate DateTime?
-  deliveredAt  DateTime?
-  notes        String?
+  id             String             @id @default(uuid()) @db.Uuid
+  tenantId       String             @db.Uuid
+  unitId         String             @db.Uuid
+  customerId     String             @db.Uuid
+  saleId         String?            @unique @db.Uuid
+  source         String             @default("NATIVE")
+  sourceRecordId String?
+  sourcePayload  Json?
+  status         ServiceOrderStatus @default(AGUARDANDO_LABORATORIO)
+  openedAt       DateTime?
+  expectedDate   DateTime?
+  deliveredAt    DateTime?
+  legacyType       String?
+  legacySaleStatus String?
+  legacyStage      String?
+  professional     String?
+  laboratory       String?
+  drawer           String?
+  totalAmount      Decimal? @db.Decimal(12, 2)
+  adjustmentAmount Decimal? @db.Decimal(12, 2)
+  netAmount        Decimal? @db.Decimal(12, 2)
+  advanceAmount    Decimal? @db.Decimal(12, 2)
+  receivableAmount Decimal? @db.Decimal(12, 2)
+  notes            String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -970,11 +985,40 @@ model ServiceOrder {
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   unit     Unit     @relation(fields: [unitId], references: [id])
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  sale     Sale?    @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  items    ServiceOrderItem[]
 
   @@index([tenantId, customerId])
   @@index([tenantId, unitId])
+  @@index([tenantId, status, expectedDate])
+  @@unique([tenantId, source, sourceRecordId])
   @@map("service_orders")
+}
+
+model ServiceOrderItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  serviceOrderId String   @db.Uuid
+  sourceLine     Int
+  reference      String?
+  description    String
+  quantity       Decimal  @default(1) @db.Decimal(12, 3)
+  originalPrice  Decimal? @db.Decimal(12, 2)
+  adjustment     Decimal? @db.Decimal(12, 2)
+  unitPrice      Decimal? @db.Decimal(12, 2)
+  grossAmount    Decimal? @db.Decimal(12, 2)
+  surcharge      Decimal? @db.Decimal(12, 2)
+  discount       Decimal? @db.Decimal(12, 2)
+  netAmount      Decimal? @db.Decimal(12, 2)
+  promotion      String?
+  sourcePayload  Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  serviceOrder ServiceOrder @relation(fields: [serviceOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceOrderId, sourceLine])
+  @@index([serviceOrderId])
+  @@map("service_order_items")
 }
 
 model AuditLog {

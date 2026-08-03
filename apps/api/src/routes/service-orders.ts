@@ -31,6 +31,7 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
       },
       include: {
         sale: { include: { items: true } },
+        items: true,
         customer: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -53,7 +54,7 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
 
     const serviceOrders = await prisma.serviceOrder.findMany({
       where: { customerId, tenantId: user.tenantId },
-      include: { sale: { include: { items: true } } },
+      include: { sale: { include: { items: true } }, items: true },
       orderBy: { createdAt: 'desc' },
     });
 

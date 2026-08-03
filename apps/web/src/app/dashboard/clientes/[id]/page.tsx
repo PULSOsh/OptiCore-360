@@ -1027,7 +1027,7 @@ export default function ClienteDetailPage() {
                       return (
                         <tr key={os.id}>
                           <td>{new Date(os.createdAt).toLocaleDateString('pt-BR')}</td>
-                          <td>{os.sale?.items.length ?? 0} item(ns)</td>
+                          <td>{os.items?.length ?? os.sale?.items.length ?? 0} item(ns)</td>
                           <td>
                             <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
                           </td>

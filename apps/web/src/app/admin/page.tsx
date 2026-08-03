@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, ApiError, type AdminTenant } from '@/lib/api';
+import { api, ApiError, type AdminOverview } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
@@ -15,13 +15,13 @@ const STATUS_OPTIONS = ['TRIAL', 'ATIVO', 'INADIMPLENTE', 'SUSPENSO'];
 
 export default function AdminPage() {
   const me = useMe();
-  const [tenants, setTenants] = useState<AdminTenant[] | null>(null);
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function reload() {
     try {
-      const { tenants } = await api.listAdminTenants();
-      setTenants(tenants);
+      const result = await api.listAdminTenants();
+      setOverview(result);
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
         setError('forbidden');
@@ -76,12 +76,29 @@ export default function AdminPage() {
       {error === 'forbidden' && <div className="auth-error">Você não tem acesso de super-admin.</div>}
       {error && error !== 'forbidden' && <div className="auth-error">{error}</div>}
 
-      {!tenants ? (
+      {!overview ? (
         <div className="card">
           <div className="empty-state">Carregando...</div>
         </div>
       ) : (
-        <div className="card table-card">
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 20 }}>
+            {[
+              ['Empresas', overview.summary.totalTenants],
+              ['Ativas', overview.summary.activeTenants],
+              ['Em teste', overview.summary.trialTenants],
+              ['Usuários', overview.summary.totalUsers],
+              ['Clientes', overview.summary.totalCustomers],
+              ['Vendas', overview.summary.totalSales],
+              ['OS', overview.summary.totalServiceOrders],
+            ].map(([label, value]) => (
+              <div className="card" key={label} style={{ padding: 18 }}>
+                <small className="muted">{label}</small>
+                <strong style={{ display: 'block', fontSize: 26, marginTop: 6 }}>{value}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="card table-card">
           <div className="table-scroll">
             <table className="table">
               <thead>
@@ -92,12 +109,14 @@ export default function AdminPage() {
                   <th>Usuários</th>
                   <th>Unidades</th>
                   <th>Clientes</th>
+                  <th>Vendas</th>
+                  <th>OS</th>
                   <th>Criado em</th>
                   <th>Ações</th>
                 </tr>
               </thead>
               <tbody>
-                {tenants.map((t) => {
+                {overview.tenants.map((t) => {
                   const statusInfo = STATUS_LABEL[t.status] ?? { label: t.status, className: 'info' };
                   return (
                     <tr key={t.id}>
@@ -109,6 +128,8 @@ export default function AdminPage() {
                       <td>{t.userCount}</td>
                       <td>{t.unitCount}</td>
                       <td>{t.customerCount}</td>
+                      <td>{t.saleCount}</td>
+                      <td>{t.serviceOrderCount}</td>
                       <td>{new Date(t.createdAt).toLocaleDateString('pt-BR')}</td>
                       <td>
                         <select
@@ -131,6 +152,7 @@ export default function AdminPage() {
             </table>
           </div>
         </div>
+        </>
       )}
     </div>
   );

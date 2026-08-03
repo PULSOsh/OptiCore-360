@@ -92,11 +92,11 @@ export default function ConsertoOculosPage() {
                     style={{ padding: 10, boxShadow: 'none', border: '1px solid var(--border, #e2e8e4)' }}
                   >
                     <Link className="btn-link" href={`/dashboard/clientes/${order.customerId}`} style={{ fontSize: 13, fontWeight: 800 }}>
-                      {order.customer?.name ?? 'Cliente'}
+                      {order.customer?.name ?? 'Cliente'}{order.sourceRecordId ? ` · OS #${order.sourceRecordId}` : ''}
                     </Link>
                     <div style={{ fontSize: 11, marginTop: 4 }} className="muted">
-                      {order.sale?.items.length ?? 0} item(ns) · aberta em{' '}
-                      {new Date(order.createdAt).toLocaleDateString('pt-BR')}
+                      {order.items?.length ?? order.sale?.items.length ?? 0} item(ns) · aberta em{' '}
+                      {new Date(order.openedAt ?? order.createdAt).toLocaleDateString('pt-BR')}
                     </div>
                     {order.expectedDate && (
                       <div style={{ fontSize: 11 }} className="muted">

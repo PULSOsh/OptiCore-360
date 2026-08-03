@@ -13,11 +13,36 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const tenants = await prisma.tenant.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        _count: { select: { users: true, units: true, customers: true } },
+        _count: {
+          select: {
+            users: true,
+            units: true,
+            customers: true,
+            prescriptions: true,
+            frames: true,
+            lenses: true,
+            sales: true,
+            serviceOrders: true,
+          },
+        },
       },
     });
 
+    const summary = tenants.reduce(
+      (acc, tenant) => ({
+        totalTenants: acc.totalTenants + 1,
+        activeTenants: acc.activeTenants + (tenant.status === TenantStatus.ATIVO ? 1 : 0),
+        trialTenants: acc.trialTenants + (tenant.status === TenantStatus.TRIAL ? 1 : 0),
+        totalUsers: acc.totalUsers + tenant._count.users,
+        totalCustomers: acc.totalCustomers + tenant._count.customers,
+        totalSales: acc.totalSales + tenant._count.sales,
+        totalServiceOrders: acc.totalServiceOrders + tenant._count.serviceOrders,
+      }),
+      { totalTenants: 0, activeTenants: 0, trialTenants: 0, totalUsers: 0, totalCustomers: 0, totalSales: 0, totalServiceOrders: 0 },
+    );
+
     return reply.send({
+      summary,
       tenants: tenants.map((t) => ({
         id: t.id,
         name: t.name,
@@ -28,6 +53,11 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         userCount: t._count.users,
         unitCount: t._count.units,
         customerCount: t._count.customers,
+        prescriptionCount: t._count.prescriptions,
+        frameCount: t._count.frames,
+        lensCount: t._count.lenses,
+        saleCount: t._count.sales,
+        serviceOrderCount: t._count.serviceOrders,
       })),
     });
   });

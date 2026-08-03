@@ -211,6 +211,26 @@ export interface AdminTenant {
   userCount: number;
   unitCount: number;
   customerCount: number;
+  prescriptionCount: number;
+  frameCount: number;
+  lensCount: number;
+  saleCount: number;
+  serviceOrderCount: number;
+}
+
+export interface AdminSummary {
+  totalTenants: number;
+  activeTenants: number;
+  trialTenants: number;
+  totalUsers: number;
+  totalCustomers: number;
+  totalSales: number;
+  totalServiceOrders: number;
+}
+
+export interface AdminOverview {
+  summary: AdminSummary;
+  tenants: AdminTenant[];
 }
 
 export interface Customer {
@@ -524,16 +544,34 @@ export interface CreateLeadInput {
   notes?: string;
 }
 
+export interface ServiceOrderItem {
+  id: string;
+  reference: string | null;
+  description: string;
+  quantity: number;
+  netAmount: number | null;
+}
+
 export interface ServiceOrder {
   id: string;
   customerId: string;
-  saleId: string;
+  saleId: string | null;
+  source: string;
+  sourceRecordId: string | null;
   status: string;
+  openedAt: string | null;
   expectedDate: string | null;
   deliveredAt: string | null;
+  totalAmount: number | null;
+  netAmount: number | null;
+  advanceAmount: number | null;
+  receivableAmount: number | null;
+  professional: string | null;
+  laboratory: string | null;
   notes: string | null;
   createdAt: string;
-  sale?: { id: string; items: SaleItem[] };
+  items?: ServiceOrderItem[];
+  sale?: { id: string; items: SaleItem[] } | null;
   customer?: { id: string; name: string };
 }
 
@@ -810,7 +848,7 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
 
-  listAdminTenants: () => request<{ tenants: AdminTenant[] }>('/admin/tenants'),
+  listAdminTenants: () => request<AdminOverview>('/admin/tenants'),
   updateAdminTenantStatus: (id: string, status: string) =>
     request<{ tenant: unknown }>(`/admin/tenants/${id}/status`, {
       method: 'PATCH',

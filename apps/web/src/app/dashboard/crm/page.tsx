@@ -330,20 +330,32 @@ export default function CrmPage() {
                       </div>
                     )}
                     {stage.value !== 'PERDIDO' && !(stage.value === 'GANHO' && lead.customer) && (
-                      <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <button
+                          className="btn btn-primary"
+                          style={{ width: '100%', padding: '7px 10px', fontSize: 11 }}
+                          onClick={() => handleConvert(lead)}
+                        >
+                          Converter em cliente
+                        </button>
                         {stage.value !== 'GANHO' && (
-                          <>
-                            <button className="btn-link" onClick={() => handleAdvance(lead)}>
-                              avançar
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              className="btn btn-secondary"
+                              style={{ flex: 1, padding: '7px 10px', fontSize: 11 }}
+                              onClick={() => handleAdvance(lead)}
+                            >
+                              Avançar
                             </button>
-                            <button className="btn-link" onClick={() => handleLose(lead)}>
+                            <button
+                              className="btn-link"
+                              style={{ fontSize: 11 }}
+                              onClick={() => handleLose(lead)}
+                            >
                               perdido
                             </button>
-                          </>
+                          </div>
                         )}
-                        <button className="btn-link" onClick={() => handleConvert(lead)}>
-                          converter em cliente
-                        </button>
                       </div>
                     )}
                   </div>

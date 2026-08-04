@@ -74,6 +74,9 @@ export default function DispositivosPage() {
           <p>Terminais de conserto autenticados por chave de dispositivo, fora do login normal</p>
         </div>
         <div className="actions">
+          <a className="btn btn-secondary" href="/pdv/conserto" target="_blank" rel="noreferrer">
+            Abrir terminal
+          </a>
           <button className="btn btn-primary" onClick={() => setShowNew((v) => !v)}>
             {showNew ? (
               'Cancelar'
@@ -94,15 +97,30 @@ export default function DispositivosPage() {
             <h3>Chave do dispositivo &quot;{createdKey.name}&quot;</h3>
           </div>
           <p style={{ fontSize: 13 }}>
-            Esta chave só aparece <b>uma única vez</b>. Copie e cole na tela de configuração do terminal em{' '}
-            <code>/pdv/conserto</code>.
+            Esta chave só aparece <b>uma única vez</b>. No navegador do terminal físico, abra o link abaixo e cole a
+            chave — só precisa fazer isso uma vez por aparelho.
           </p>
           <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 12 }}>
             {createdKey.apiKey}
           </div>
-          <div className="actions" style={{ marginLeft: 0, marginTop: 12 }}>
+          <div className="list-row">
+            <span style={{ fontSize: 12 }}>Link do terminal</span>
+            <span />
+            <code style={{ fontSize: 12 }}>{typeof window !== 'undefined' ? window.location.origin : ''}/pdv/conserto</code>
+          </div>
+          <div className="actions" style={{ marginLeft: 0, marginTop: 12, flexWrap: 'wrap', gap: 8 }}>
+            <a className="btn btn-primary" href="/pdv/conserto" target="_blank" rel="noreferrer" style={{ width: 'auto' }}>
+              Abrir terminal em nova aba
+            </a>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/pdv/conserto`)}
+            >
+              Copiar link
+            </button>
             <button className="btn btn-secondary" onClick={() => setCreatedKey(null)}>
-              Entendi, já copiei
+              Entendi, já copiei a chave
             </button>
           </div>
         </div>

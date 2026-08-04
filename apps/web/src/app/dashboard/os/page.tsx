@@ -2,11 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { api, type ServiceOrder } from '@/lib/api';
-import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
-import { useMe } from '@/lib/me-context';
-import { ResumoCaixaConsertoWidget } from '../caixa/resumo-conserto-widget';
 
 const STAGES: { value: string; label: string }[] = [
   { value: 'AGUARDANDO_LABORATORIO', label: 'Aguardando laboratório' },
@@ -30,10 +26,7 @@ function isOverdue(order: ServiceOrder): boolean {
   return new Date(order.expectedDate).getTime() < Date.now();
 }
 
-export default function ConsertoOculosPage() {
-  const router = useRouter();
-  const me = useMe();
-  const units = me.memberships.map((m) => m.unit);
+export default function MontagemPage() {
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -41,7 +34,7 @@ export default function ConsertoOculosPage() {
 
   async function reload() {
     try {
-      const { serviceOrders } = await api.listAllServiceOrders();
+      const { serviceOrders } = await api.listAllServiceOrders('MONTAGEM');
       setOrders(serviceOrders);
     } catch {
       setError('Não foi possível carregar as ordens de serviço.');
@@ -93,25 +86,12 @@ export default function ConsertoOculosPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Conserto de óculos</h1>
-          <p>Acompanhamento das ordens de serviço em produção, por estágio</p>
-        </div>
-        <div className="actions">
-          <button className="btn btn-primary" onClick={() => router.push('/dashboard/os/nova-venda')}>
-            <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova venda de conserto
-          </button>
+          <h1>Montagem</h1>
+          <p>Ordens de serviço da venda de óculos — laboratório, montagem e entrega</p>
         </div>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
-
-      {units.length > 0 && (
-        <div className="grid grid-3" style={{ marginBottom: 16 }}>
-          {units.map((u) => (
-            <ResumoCaixaConsertoWidget key={u.id} unitId={u.id} unitName={u.name} />
-          ))}
-        </div>
-      )}
 
       <div className="card" style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <input
@@ -160,11 +140,6 @@ export default function ConsertoOculosPage() {
                         {order.customer?.name ?? 'Cliente'}
                         {order.sourceRecordId ? ` · OS #${order.sourceRecordId}` : ''}
                       </Link>
-                      {order.sale?.type === 'CONSERTO' && (
-                        <span className="status info" style={{ marginLeft: 6, fontSize: 10 }}>
-                          conserto avulso
-                        </span>
-                      )}
                       <div style={{ fontSize: 11, marginTop: 4 }} className="muted">
                         {order.items?.length ?? order.sale?.items.length ?? 0} item(ns) · aberta em{' '}
                         {new Date(order.openedAt ?? order.createdAt).toLocaleDateString('pt-BR')}

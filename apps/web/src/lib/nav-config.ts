@@ -39,7 +39,8 @@ export const NAV_SECTIONS: NavSection[] = [
     section: 'Operação',
     icon: 'repair',
     items: [
-      { label: 'Conserto de óculos', href: '/dashboard/os' },
+      { label: 'Montagem', href: '/dashboard/os' },
+      { label: 'Conserto', href: '/dashboard/conserto' },
       { label: 'Tarefas', href: '/dashboard/tarefas' },
     ],
   },

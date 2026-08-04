@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, type Customer, type CreateSaleItemInput } from '@/lib/api';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
+import { useMe } from '@/lib/me-context';
 
 interface ItemRow {
   description: string;
@@ -25,10 +26,18 @@ const PAYMENT_METHODS: { value: string; label: string }[] = [
 
 export default function NovaVendaConsertoPage() {
   const router = useRouter();
+  const me = useMe();
+  const units = me.memberships.map((m) => m.unit);
 
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerResults, setCustomerResults] = useState<Customer[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+
+  const [showQuickRegister, setShowQuickRegister] = useState(false);
+  const [quickName, setQuickName] = useState('');
+  const [quickPhone, setQuickPhone] = useState('');
+  const [quickUnitId, setQuickUnitId] = useState(units[0]?.id ?? '');
+  const [registering, setRegistering] = useState(false);
 
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
   const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
@@ -51,6 +60,31 @@ export default function NovaVendaConsertoPage() {
       setCustomerResults(customers);
     } catch {
       setCustomerResults([]);
+    }
+  }
+
+  async function handleQuickRegister(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!quickName.trim()) {
+      setError('Informe o nome do cliente.');
+      return;
+    }
+    setRegistering(true);
+    try {
+      const { customer } = await api.createCustomer({
+        unitId: quickUnitId,
+        name: quickName.trim(),
+        phone: quickPhone.trim() || undefined,
+      });
+      setSelectedCustomer(customer);
+      setShowQuickRegister(false);
+      setQuickName('');
+      setQuickPhone('');
+    } catch {
+      setError('Não foi possível cadastrar o cliente.');
+    } finally {
+      setRegistering(false);
     }
   }
 
@@ -77,7 +111,7 @@ export default function NovaVendaConsertoPage() {
     event.preventDefault();
     setError(null);
     if (!selectedCustomer) {
-      setError('Selecione o cliente do conserto.');
+      setError('Selecione ou cadastre o cliente do conserto.');
       return;
     }
     if (items.some((item) => !item.description.trim())) {
@@ -108,7 +142,7 @@ export default function NovaVendaConsertoPage() {
         });
         router.push(`/dashboard/os/${serviceOrder.id}`);
       } else {
-        router.push('/dashboard/os');
+        router.push('/dashboard/conserto');
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
@@ -146,6 +180,39 @@ export default function NovaVendaConsertoPage() {
               trocar
             </button>
           </div>
+        ) : showQuickRegister ? (
+          <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)' }}>
+            <div className="form-grid">
+              {units.length > 1 && (
+                <div className="field">
+                  <label htmlFor="quick-unit">Unidade</label>
+                  <select id="quick-unit" value={quickUnitId} onChange={(e) => setQuickUnitId(e.target.value)}>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="field">
+                <label htmlFor="quick-name">Nome do cliente</label>
+                <input id="quick-name" required value={quickName} onChange={(e) => setQuickName(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="quick-phone">Telefone</label>
+                <input id="quick-phone" value={quickPhone} onChange={(e) => setQuickPhone(e.target.value)} />
+              </div>
+            </div>
+            <div className="actions" style={{ marginLeft: 0, marginTop: 12 }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowQuickRegister(false)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-primary" onClick={handleQuickRegister} disabled={registering}>
+                {registering ? 'Cadastrando...' : 'Cadastrar e usar'}
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="field">
             <label htmlFor="customer-search">Buscar cliente pelo nome</label>
@@ -174,6 +241,17 @@ export default function NovaVendaConsertoPage() {
                 ))}
               </div>
             )}
+            <button
+              type="button"
+              className="btn-link"
+              style={{ marginTop: 8 }}
+              onClick={() => {
+                setQuickName(customerSearch);
+                setShowQuickRegister(true);
+              }}
+            >
+              não achou? cadastrar cliente rápido
+            </button>
           </div>
         )}
 
@@ -271,7 +349,7 @@ export default function NovaVendaConsertoPage() {
           <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <input id="create-os" type="checkbox" checked={createOs} onChange={(e) => setCreateOs(e.target.checked)} />
             <label htmlFor="create-os" style={{ margin: 0 }}>
-              Gerar ordem de serviço para acompanhar no painel de conserto
+              Acompanhar no quadro de conserto
             </label>
           </div>
           {createOs && (

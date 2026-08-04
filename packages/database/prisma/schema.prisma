@@ -157,6 +157,13 @@ enum ServiceOrderStatus {
   PRONTO_ENTREGA
   ENTREGUE
   CANCELADA
+  CONSERTANDO
+  FINALIZANDO
+}
+
+enum ServiceOrderWorkflow {
+  MONTAGEM
+  CONSERTO
 }
 
 enum DevicePurpose {
@@ -992,7 +999,8 @@ model ServiceOrder {
   source         String             @default("NATIVE")
   sourceRecordId String?
   sourcePayload  Json?
-  status         ServiceOrderStatus @default(AGUARDANDO_LABORATORIO)
+  status         ServiceOrderStatus   @default(AGUARDANDO_LABORATORIO)
+  workflow       ServiceOrderWorkflow @default(MONTAGEM)
   openedAt       DateTime?
   expectedDate   DateTime?
   deliveredAt    DateTime?

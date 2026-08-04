@@ -6,20 +6,27 @@ import Link from 'next/link';
 import { api, ApiError, type ServiceOrder, type Warranty, type AuditLog } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 
-const STAGES: { value: string; label: string }[] = [
+const MONTAGEM_STAGES: { value: string; label: string }[] = [
   { value: 'AGUARDANDO_LABORATORIO', label: 'Aguardando laboratório' },
   { value: 'EM_MONTAGEM', label: 'Em montagem' },
   { value: 'CONFERENCIA', label: 'Conferência' },
   { value: 'PRONTO_ENTREGA', label: 'Pronto para entrega' },
   { value: 'ENTREGUE', label: 'Entregue' },
 ];
-const STAGE_ORDER = STAGES.map((s) => s.value);
+
+const CONSERTO_STAGES: { value: string; label: string }[] = [
+  { value: 'CONSERTANDO', label: 'Consertando' },
+  { value: 'FINALIZANDO', label: 'Finalizando' },
+  { value: 'ENTREGUE', label: 'Entregue' },
+];
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   AGUARDANDO_LABORATORIO: { label: 'Aguardando laboratório', className: 'attention' },
   EM_MONTAGEM: { label: 'Em montagem', className: 'attention' },
   CONFERENCIA: { label: 'Conferência', className: 'attention' },
   PRONTO_ENTREGA: { label: 'Pronto para entrega', className: 'ok' },
+  CONSERTANDO: { label: 'Consertando', className: 'attention' },
+  FINALIZANDO: { label: 'Finalizando', className: 'attention' },
   ENTREGUE: { label: 'Entregue', className: 'ok' },
   CANCELADA: { label: 'Cancelada', className: 'critical' },
 };
@@ -40,10 +47,11 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   BOLETO: 'Boleto',
 };
 
-function nextStage(stage: string): string | null {
-  const index = STAGE_ORDER.indexOf(stage);
-  if (index === -1 || index === STAGE_ORDER.length - 1) return null;
-  return STAGE_ORDER[index + 1];
+function nextStage(stages: { value: string }[], stage: string): string | null {
+  const order = stages.map((s) => s.value);
+  const index = order.indexOf(stage);
+  if (index === -1 || index === order.length - 1) return null;
+  return order[index + 1];
 }
 
 export default function OsDetailPage() {
@@ -85,7 +93,8 @@ export default function OsDetailPage() {
 
   async function handleAdvance() {
     if (!order) return;
-    const next = nextStage(order.status);
+    const stages = order.workflow === 'CONSERTO' ? CONSERTO_STAGES : MONTAGEM_STAGES;
+    const next = nextStage(stages, order.status);
     if (!next) return;
     setActionError(null);
     try {
@@ -121,13 +130,15 @@ export default function OsDetailPage() {
   if (!order) return null;
 
   const status = STATUS_LABEL[order.status] ?? { label: order.status, className: 'info' };
-  const isConserto = order.sale?.type === 'CONSERTO';
+  const isConserto = order.workflow === 'CONSERTO';
+  const stages = isConserto ? CONSERTO_STAGES : MONTAGEM_STAGES;
+  const next = nextStage(stages, order.status);
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>OS {order.sourceRecordId ? `#${order.sourceRecordId}` : `#${order.id.slice(0, 8)}`}</h1>
+          <h1>{isConserto ? 'Conserto' : 'OS'} {order.sourceRecordId ? `#${order.sourceRecordId}` : `#${order.id.slice(0, 8)}`}</h1>
           <p>
             {order.customer ? (
               <Link href={`/dashboard/clientes/${order.customer.id}`} className="btn-link">
@@ -136,25 +147,28 @@ export default function OsDetailPage() {
             ) : (
               'Cliente'
             )}
-            {isConserto ? ' · venda avulsa de conserto' : ''}
+            {isConserto ? ' · venda avulsa de conserto' : ' · montagem de óculos'}
           </p>
         </div>
         <div className="actions" style={{ flexWrap: 'wrap', gap: 8 }}>
           <span className={`status ${status.className}`}>{status.label}</span>
-          {nextStage(order.status) && (
+          {next && (
             <button className="btn btn-secondary" onClick={handleAdvance}>
-              Avançar para {STAGES.find((s) => s.value === nextStage(order.status))?.label}
+              Avançar para {stages.find((s) => s.value === next)?.label}
             </button>
           )}
           {order.status !== 'ENTREGUE' && order.status !== 'CANCELADA' && (
             <button className="btn btn-secondary" onClick={handleCancel}>
-              Cancelar OS
+              Cancelar
             </button>
           )}
           <button className="btn btn-secondary" onClick={handlePrintLabel}>
             Imprimir etiqueta
           </button>
-          <button className="btn btn-secondary" onClick={() => router.push('/dashboard/os')}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => router.push(isConserto ? '/dashboard/conserto' : '/dashboard/os')}
+          >
             Voltar ao painel
           </button>
         </div>

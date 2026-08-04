@@ -1,8 +1,24 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, ServiceOrderStatus } from '@opticore/database';
+import { prisma, SaleType, ServiceOrderStatus, ServiceOrderWorkflow } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
+
+const MONTAGEM_STAGES: ServiceOrderStatus[] = [
+  ServiceOrderStatus.AGUARDANDO_LABORATORIO,
+  ServiceOrderStatus.EM_MONTAGEM,
+  ServiceOrderStatus.CONFERENCIA,
+  ServiceOrderStatus.PRONTO_ENTREGA,
+  ServiceOrderStatus.ENTREGUE,
+  ServiceOrderStatus.CANCELADA,
+];
+
+const CONSERTO_STAGES: ServiceOrderStatus[] = [
+  ServiceOrderStatus.CONSERTANDO,
+  ServiceOrderStatus.FINALIZANDO,
+  ServiceOrderStatus.ENTREGUE,
+  ServiceOrderStatus.CANCELADA,
+];
 
 const createServiceOrderSchema = z.object({
   expectedDate: z.string().datetime().optional(),
@@ -23,11 +39,20 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
+    const { workflow } = request.query as { workflow?: string };
+    const workflowFilter =
+      workflow === ServiceOrderWorkflow.CONSERTO
+        ? ServiceOrderWorkflow.CONSERTO
+        : workflow === ServiceOrderWorkflow.MONTAGEM
+          ? ServiceOrderWorkflow.MONTAGEM
+          : undefined;
+
     const serviceOrders = await prisma.serviceOrder.findMany({
       where: {
         tenantId: user.tenantId,
         unitId: { in: unitIds },
         status: { not: ServiceOrderStatus.CANCELADA },
+        ...(workflowFilter ? { workflow: workflowFilter } : {}),
       },
       include: {
         sale: { include: { items: true } },
@@ -105,6 +130,7 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { expectedDate, notes } = parsed.data;
+    const isConserto = sale.type === SaleType.CONSERTO;
 
     const serviceOrder = await prisma.serviceOrder.create({
       data: {
@@ -112,6 +138,8 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
         unitId: sale.unitId,
         customerId: sale.customerId,
         saleId: sale.id,
+        workflow: isConserto ? ServiceOrderWorkflow.CONSERTO : ServiceOrderWorkflow.MONTAGEM,
+        status: isConserto ? ServiceOrderStatus.CONSERTANDO : ServiceOrderStatus.AGUARDANDO_LABORATORIO,
         expectedDate: expectedDate ? new Date(expectedDate) : undefined,
         notes,
       },
@@ -147,6 +175,12 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { status } = parsed.data;
+    const validStages =
+      serviceOrder.workflow === ServiceOrderWorkflow.CONSERTO ? CONSERTO_STAGES : MONTAGEM_STAGES;
+    if (!validStages.includes(status)) {
+      return reply.code(400).send({ error: 'estagio_invalido_para_fluxo' });
+    }
+
     const updated = await prisma.serviceOrder.update({
       where: { id },
       data: {

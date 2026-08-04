@@ -86,9 +86,34 @@ function CheckoutScreen({ apiKey, onReset }: { apiKey: string; onReset: () => vo
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
   const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
 
+  const [showQuickRegister, setShowQuickRegister] = useState(false);
+  const [quickName, setQuickName] = useState('');
+  const [quickPhone, setQuickPhone] = useState('');
+  const [registering, setRegistering] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  async function handleQuickRegister() {
+    setError(null);
+    if (!quickName.trim()) {
+      setError('Informe o nome do cliente.');
+      return;
+    }
+    setRegistering(true);
+    try {
+      const { customer } = await deviceApi.createCustomer(apiKey, quickName.trim(), quickPhone.trim() || undefined);
+      setSelectedCustomer(customer);
+      setShowQuickRegister(false);
+      setQuickName('');
+      setQuickPhone('');
+    } catch {
+      setError('Não foi possível cadastrar o cliente.');
+    } finally {
+      setRegistering(false);
+    }
+  }
 
   async function handleSearchCustomer(value: string) {
     setCustomerSearch(value);
@@ -124,6 +149,9 @@ function CheckoutScreen({ apiKey, onReset }: { apiKey: string; onReset: () => vo
     setSelectedCustomer(null);
     setCustomerSearch('');
     setCustomerResults([]);
+    setShowQuickRegister(false);
+    setQuickName('');
+    setQuickPhone('');
     setItems([{ ...emptyItem }]);
     setSuccess(false);
   }
@@ -205,6 +233,30 @@ function CheckoutScreen({ apiKey, onReset }: { apiKey: string; onReset: () => vo
               trocar
             </button>
           </div>
+        ) : showQuickRegister ? (
+          <div>
+            <input
+              autoFocus
+              style={{ height: 48, fontSize: 16, marginBottom: 8 }}
+              placeholder="Nome do cliente"
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+            />
+            <input
+              style={{ height: 48, fontSize: 16, marginBottom: 8 }}
+              placeholder="Telefone (opcional)"
+              value={quickPhone}
+              onChange={(e) => setQuickPhone(e.target.value)}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-secondary" style={{ height: 48 }} onClick={() => setShowQuickRegister(false)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-primary" style={{ height: 48 }} onClick={handleQuickRegister} disabled={registering}>
+                {registering ? 'Cadastrando...' : 'Cadastrar e usar'}
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="field">
             <input
@@ -229,6 +281,17 @@ function CheckoutScreen({ apiKey, onReset }: { apiKey: string; onReset: () => vo
                 <small className="muted">{c.phone ?? ''}</small>
               </div>
             ))}
+            <button
+              type="button"
+              className="btn-link"
+              style={{ marginTop: 8, fontSize: 13 }}
+              onClick={() => {
+                setQuickName(customerSearch);
+                setShowQuickRegister(true);
+              }}
+            >
+              não achou? cadastrar cliente rápido
+            </button>
           </div>
         )}
 

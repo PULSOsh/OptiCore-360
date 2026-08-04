@@ -679,6 +679,7 @@ export interface ServiceOrder {
   source: string;
   sourceRecordId: string | null;
   status: string;
+  workflow: string;
   openedAt: string | null;
   expectedDate: string | null;
   deliveredAt: string | null;
@@ -993,7 +994,8 @@ export const api = {
     request<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
   convertLead: (id: string) => request<{ lead: Lead }>(`/leads/${id}/convert`, { method: 'POST', body: '{}' }),
 
-  listAllServiceOrders: () => request<{ serviceOrders: ServiceOrder[] }>('/service-orders'),
+  listAllServiceOrders: (workflow?: 'MONTAGEM' | 'CONSERTO') =>
+    request<{ serviceOrders: ServiceOrder[] }>(`/service-orders${workflow ? `?workflow=${workflow}` : ''}`),
   listServiceOrders: (customerId: string) =>
     request<{ serviceOrders: ServiceOrder[] }>(`/customers/${customerId}/service-orders`),
   getServiceOrder: (id: string) => request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}`),
@@ -1191,8 +1193,14 @@ export const deviceApi = {
       `/device/customers${search ? `?search=${encodeURIComponent(search)}` : ''}`,
       { headers: { 'X-Device-Key': apiKey } },
     ),
+  createCustomer: (apiKey: string, name: string, phone?: string) =>
+    request<{ customer: DeviceCustomer }>('/device/customers', {
+      method: 'POST',
+      headers: { 'X-Device-Key': apiKey },
+      body: JSON.stringify({ name, phone }),
+    }),
   createSale: (apiKey: string, input: CreateDeviceSaleInput) =>
-    request<{ sale: Sale }>('/device/sales', {
+    request<{ sale: Sale; serviceOrder: ServiceOrder }>('/device/sales', {
       method: 'POST',
       headers: { 'X-Device-Key': apiKey },
       body: JSON.stringify(input),

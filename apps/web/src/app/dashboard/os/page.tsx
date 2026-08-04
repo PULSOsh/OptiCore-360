@@ -153,14 +153,18 @@ export default function MontagemPage() {
                           {new Date(order.expectedDate).toLocaleDateString('pt-BR')}
                         </div>
                       )}
-                      <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {nextStage(order.status) && (
-                          <button className="btn-link" onClick={() => handleAdvance(order)}>
-                            avançar
+                          <button
+                            className="btn btn-secondary"
+                            style={{ padding: '6px 10px', fontSize: 11 }}
+                            onClick={() => handleAdvance(order)}
+                          >
+                            Avançar
                           </button>
                         )}
                         {stage.value !== 'ENTREGUE' && (
-                          <button className="btn-link" onClick={() => handleCancel(order)}>
+                          <button className="btn-link" style={{ fontSize: 11 }} onClick={() => handleCancel(order)}>
                             cancelar
                           </button>
                         )}

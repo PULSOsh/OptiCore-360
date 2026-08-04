@@ -194,8 +194,12 @@ export default function DispositivosPage() {
                     <td>{d.lastUsedAt ? new Date(d.lastUsedAt).toLocaleString('pt-BR') : 'nunca usado'}</td>
                     <td>
                       {d.isActive && (
-                        <button className="btn-link" onClick={() => handleRevoke(d)}>
-                          revogar
+                        <button
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: 11 }}
+                          onClick={() => handleRevoke(d)}
+                        >
+                          Revogar
                         </button>
                       )}
                     </td>

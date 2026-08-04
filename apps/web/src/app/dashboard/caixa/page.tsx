@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, type CashSession, type CashResumoPorTipo } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
+import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 
 const METHOD_LABELS: Record<string, string> = {
   DINHEIRO: 'Dinheiro',
@@ -27,6 +28,7 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const [showOpen, setShowOpen] = useState(false);
   const [openingAmount, setOpeningAmount] = useState('');
 
   const [showMovement, setShowMovement] = useState(false);
@@ -61,6 +63,7 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
     try {
       await api.openCashSession(unitId, Number(openingAmount) || 0);
       setOpeningAmount('');
+      setShowOpen(false);
       reload();
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
@@ -91,11 +94,29 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
     }
   }
 
+  // Só o dinheiro físico precisa ser contado à mão — as outras formas o sistema já confirmou
+  // (cartão/pix/etc. não passam pela gaveta). Pré-preenchemos com o valor esperado, e o operador
+  // só ajusta se perceber alguma diferença de verdade.
+  function openCloseTray() {
+    const initial: Record<string, string> = {};
+    for (const method of METHODS) {
+      if (method === 'DINHEIRO') continue;
+      const exp = expected[method] ?? 0;
+      if (exp > 0) initial[method] = String(exp);
+    }
+    setCounted(initial);
+    setCloseNotes('');
+    setShowClose(true);
+  }
+
+  const visibleMethods = METHODS.filter((m) => m === 'DINHEIRO' || (expected[m] ?? 0) > 0);
+
   const divergenceTotal = METHODS.reduce((sum, method) => {
     const countedValue = Number(counted[method]) || 0;
     const expectedValue = expected[method] ?? 0;
     return sum + (countedValue - expectedValue);
   }, 0);
+  const hasDivergence = Math.abs(divergenceTotal) > 0.01;
 
   async function handleClose(event: React.FormEvent) {
     event.preventDefault();
@@ -130,21 +151,36 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
       {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
 
       {!session ? (
-        <form onSubmit={handleOpen} className="item-row-grid" style={{ '--item-cols': '1fr auto' } as React.CSSProperties}>
-          <div className="field">
-            <label>Valor de abertura</label>
-            <input
-              type="number"
-              step="0.01"
-              required
-              value={openingAmount}
-              onChange={(e) => setOpeningAmount(e.target.value)}
-            />
-          </div>
-          <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: 'auto' }}>
-            Abrir caixa
-          </button>
-        </form>
+        <>
+          <p className="muted" style={{ fontSize: 13, margin: '4px 0 12px' }}>
+            Nenhum caixa aberto nesta unidade. Abra informando quanto tem em dinheiro na gaveta pra começar o dia.
+          </p>
+          {showOpen ? (
+            <form onSubmit={handleOpen} className="item-row-grid" style={{ '--item-cols': '1fr auto auto' } as React.CSSProperties}>
+              <div className="field">
+                <label>Valor de abertura (dinheiro na gaveta)</label>
+                <input
+                  autoFocus
+                  type="number"
+                  step="0.01"
+                  required
+                  value={openingAmount}
+                  onChange={(e) => setOpeningAmount(e.target.value)}
+                />
+              </div>
+              <button className="btn btn-secondary" type="button" style={{ width: 'auto' }} onClick={() => setShowOpen(false)}>
+                Cancelar
+              </button>
+              <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: 'auto' }}>
+                {loading ? 'Abrindo...' : 'Confirmar abertura'}
+              </button>
+            </form>
+          ) : (
+            <button className="btn btn-primary" onClick={() => setShowOpen(true)} style={{ width: 'auto' }}>
+              <OptiCoreIcon name="cash" size={16} aria-hidden="true" /> Abrir caixa
+            </button>
+          )}
+        </>
       ) : (
         <>
           <div style={{ fontSize: 13, marginBottom: 8 }} className="muted">
@@ -167,6 +203,7 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
 
           {session.movements && session.movements.length > 0 && (
             <div style={{ marginBottom: 12 }}>
+              <small className="muted">Sangrias e suprimentos de hoje</small>
               {session.movements.map((m) => (
                 <div key={m.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
                   <span>
@@ -179,69 +216,98 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            <button className="btn-link" onClick={() => setShowMovement((v) => !v)}>
-              {showMovement ? 'cancelar' : '+ suprimento/sangria'}
-            </button>
-            <button className="btn-link" onClick={() => setShowClose((v) => !v)}>
-              {showClose ? 'cancelar fechamento' : 'fechar caixa'}
-            </button>
-          </div>
+          {!showMovement && !showClose && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+              <button className="btn btn-secondary" onClick={() => setShowMovement(true)}>
+                <OptiCoreIcon name="cash" size={16} aria-hidden="true" /> Sangria / suprimento
+              </button>
+              <button className="btn btn-primary" onClick={openCloseTray}>
+                Fechar caixa
+              </button>
+            </div>
+          )}
 
           {showMovement && (
             <form
               onSubmit={handleAddMovement}
-              className="item-row-grid"
-              style={{ '--item-cols': '1fr 1fr 1fr auto', marginBottom: 16 } as React.CSSProperties}
+              className="card"
+              style={{ boxShadow: 'none', border: '1px solid var(--border)', marginTop: 8 }}
             >
-              <div className="field">
-                <label>Tipo</label>
-                <select value={movementType} onChange={(e) => setMovementType(e.target.value)}>
-                  <option value="SUPRIMENTO">Suprimento (entrada)</option>
-                  <option value="SANGRIA">Sangria (saída)</option>
-                </select>
+              <div className="card-title">
+                <h3 style={{ fontSize: 13 }}>Registrar sangria ou suprimento</h3>
               </div>
-              <div className="field">
-                <label>Valor</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={movementAmount}
-                  onChange={(e) => setMovementAmount(e.target.value)}
-                />
+              <div className="item-row-grid" style={{ '--item-cols': '1fr 1fr 1fr' } as React.CSSProperties}>
+                <div className="field">
+                  <label>Tipo</label>
+                  <select value={movementType} onChange={(e) => setMovementType(e.target.value)}>
+                    <option value="SUPRIMENTO">Suprimento (entrada)</option>
+                    <option value="SANGRIA">Sangria (saída)</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Valor</label>
+                  <input
+                    autoFocus
+                    type="number"
+                    step="0.01"
+                    required
+                    value={movementAmount}
+                    onChange={(e) => setMovementAmount(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Motivo (opcional)</label>
+                  <input value={movementReason} onChange={(e) => setMovementReason(e.target.value)} />
+                </div>
               </div>
-              <div className="field">
-                <label>Motivo</label>
-                <input value={movementReason} onChange={(e) => setMovementReason(e.target.value)} />
+              <div className="actions" style={{ marginLeft: 0, marginTop: 8 }}>
+                <button className="btn btn-secondary" type="button" onClick={() => setShowMovement(false)}>
+                  Cancelar
+                </button>
+                <button className="btn btn-primary" type="submit" disabled={loading}>
+                  {loading ? 'Registrando...' : 'Registrar'}
+                </button>
               </div>
-              <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: 'auto' }}>
-                Registrar
-              </button>
             </form>
           )}
 
           {showClose && (
-            <form onSubmit={handleClose} style={{ marginBottom: 8 }}>
+            <form onSubmit={handleClose} className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', marginTop: 8 }}>
+              <div className="card-title">
+                <h3 style={{ fontSize: 13 }}>Conferência de fechamento</h3>
+              </div>
+              <p className="muted" style={{ fontSize: 12, margin: '0 0 10px' }}>
+                Só o <b>dinheiro</b> precisa ser contado na gaveta — as outras formas o sistema já confirmou sozinho.
+                Ajuste algum valor abaixo só se notar uma diferença de verdade (ex.: máquina de cartão com erro).
+              </p>
               <div className="table-scroll">
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>FORMA</th>
-                      <th>ESPERADO</th>
-                      <th>CONTADO</th>
+                      <th>Forma</th>
+                      <th>Sistema calculou</th>
+                      <th>Você contou</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {METHODS.map((method) => (
+                    {visibleMethods.map((method) => (
                       <tr key={method}>
-                        <td>{METHOD_LABELS[method]}</td>
+                        <td>
+                          {METHOD_LABELS[method]}
+                          {method === 'DINHEIRO' && (
+                            <span className="status attention" style={{ marginLeft: 6, fontSize: 9 }}>
+                              contar
+                            </span>
+                          )}
+                        </td>
                         <td>{currency(expected[method] ?? 0)}</td>
                         <td style={{ maxWidth: 140 }}>
                           <input
                             className="input"
                             type="number"
                             step="0.01"
+                            autoFocus={method === 'DINHEIRO'}
+                            placeholder={method === 'DINHEIRO' ? '0,00' : undefined}
                             value={counted[method] ?? ''}
                             onChange={(e) => setCounted((prev) => ({ ...prev, [method]: e.target.value }))}
                           />
@@ -251,18 +317,48 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
                   </tbody>
                 </table>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '12px 0' }}>
-                <span>
-                  Divergência: <b>{currency(divergenceTotal)}</b>
-                </span>
+
+              <div
+                className="card"
+                style={{
+                  boxShadow: 'none',
+                  marginTop: 12,
+                  padding: 12,
+                  background: hasDivergence ? 'rgba(201, 94, 94, 0.08)' : 'rgba(46, 139, 104, 0.08)',
+                  border: `1px solid ${hasDivergence ? 'var(--danger)' : 'var(--success)'}`,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: hasDivergence ? 'var(--danger)' : 'var(--success)' }}>
+                    {hasDivergence ? 'Há divergência' : 'Confere ✓'}
+                  </span>
+                  <b style={{ fontSize: 16, color: hasDivergence ? 'var(--danger)' : 'var(--success)' }}>
+                    {currency(divergenceTotal)}
+                  </b>
+                </div>
               </div>
-              <div className="field" style={{ marginBottom: 12 }}>
-                <label>Justificativa (obrigatória se houver divergência)</label>
-                <textarea value={closeNotes} onChange={(e) => setCloseNotes(e.target.value)} />
+
+              {hasDivergence && (
+                <div className="field" style={{ marginTop: 12 }}>
+                  <label>Justificativa da divergência (obrigatória)</label>
+                  <textarea
+                    autoFocus
+                    required
+                    placeholder="Ex.: troco emprestado pra outra unidade, erro de máquina, etc."
+                    value={closeNotes}
+                    onChange={(e) => setCloseNotes(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <div className="actions" style={{ marginLeft: 0, marginTop: 12 }}>
+                <button className="btn btn-secondary" type="button" onClick={() => setShowClose(false)}>
+                  Cancelar
+                </button>
+                <button className="btn btn-primary" type="submit" disabled={loading}>
+                  {loading ? 'Fechando...' : 'Confirmar fechamento'}
+                </button>
               </div>
-              <button className="btn btn-primary" type="submit" disabled={loading}>
-                Confirmar fechamento
-              </button>
             </form>
           )}
         </>
@@ -305,21 +401,32 @@ function HistoricoCaixa() {
             </tr>
           </thead>
           <tbody>
-            {sessions.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <span className={`status ${s.status === 'ABERTO' ? 'ok' : 'info'}`}>
-                    {s.status === 'ABERTO' ? 'Aberto' : 'Fechado'}
-                  </span>
-                </td>
-                <td>
-                  {new Date(s.openedAt).toLocaleString('pt-BR')} · {s.openedBy?.name ?? '—'}
-                </td>
-                <td>{s.closedAt ? new Date(s.closedAt).toLocaleString('pt-BR') : '—'}</td>
-                <td>{currency(Number(s.openingAmount))}</td>
-                <td>{s.divergenceTotal !== null && s.divergenceTotal !== undefined ? currency(Number(s.divergenceTotal)) : '—'}</td>
-              </tr>
-            ))}
+            {sessions.map((s) => {
+              const divergence = s.divergenceTotal !== null && s.divergenceTotal !== undefined ? Number(s.divergenceTotal) : null;
+              return (
+                <tr key={s.id}>
+                  <td>
+                    <span className={`status ${s.status === 'ABERTO' ? 'ok' : 'info'}`}>
+                      {s.status === 'ABERTO' ? 'Aberto' : 'Fechado'}
+                    </span>
+                  </td>
+                  <td>
+                    {new Date(s.openedAt).toLocaleString('pt-BR')} · {s.openedBy?.name ?? '—'}
+                  </td>
+                  <td>{s.closedAt ? new Date(s.closedAt).toLocaleString('pt-BR') : '—'}</td>
+                  <td>{currency(Number(s.openingAmount))}</td>
+                  <td>
+                    {divergence === null ? (
+                      '—'
+                    ) : (
+                      <span style={{ color: Math.abs(divergence) > 0.01 ? 'var(--danger)' : 'var(--success)', fontWeight: 700 }}>
+                        {currency(divergence)}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

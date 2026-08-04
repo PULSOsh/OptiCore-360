@@ -25,7 +25,7 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      await api.login({ email, password });
+      await api.login({ email: email.trim().toLowerCase(), password });
       router.push('/dashboard');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -60,13 +60,17 @@ export default function LoginPage() {
           <h2>Bem-vindo de volta</h2>
           <p className="muted">Acesse a operação da sua ótica.</p>
 
-          {error && <div className="auth-error">{error}</div>}
+          {error && <div className="auth-error" id="login-error" role="alert" aria-live="polite">{error}</div>}
 
           <div className="login-field">
             <label htmlFor="email">E-mail</label>
             <input
               id="email"
+              name="email"
               type="email"
+              inputMode="email"
+              maxLength={254}
+              spellCheck={false}
               required
               autoComplete="email"
               value={email}
@@ -78,7 +82,11 @@ export default function LoginPage() {
             <label htmlFor="password">Senha</label>
             <input
               id="password"
+              name="password"
               type="password"
+              minLength={8}
+              maxLength={128}
+              aria-describedby={error ? 'login-error' : undefined}
               required
               autoComplete="current-password"
               value={password}

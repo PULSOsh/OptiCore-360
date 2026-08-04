@@ -18,6 +18,10 @@ const createLensSchema = z.object({
   notes: z.string().optional(),
 });
 
+const updateLensSchema = createLensSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
 function anyUnitHasPermission(user: NonNullable<Parameters<typeof hasPermission>[0]>, code: string): boolean {
   return user.memberships.some((m) => hasPermission(user, m.unitId, code));
 }
@@ -84,5 +88,34 @@ export async function lensRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(404).send({ error: 'nao_encontrado' });
     }
     return reply.send({ lens });
+  });
+
+  app.patch('/lenses/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    if (!anyUnitHasPermission(user, 'lens.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+    const { id } = request.params as { id: string };
+    const parsed = updateLensSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const lens = await prisma.lens.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!lens) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+
+    const updated = await prisma.lens.update({ where: { id }, data: parsed.data });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: 'lens.updated',
+      entity: 'Lens',
+      entityId: id,
+    });
+
+    return reply.send({ lens: updated });
   });
 }

@@ -49,6 +49,8 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Compras', href: '/dashboard/compras' },
       { label: 'Transferências', href: '/dashboard/transferencias' },
+      { label: 'Inventário', href: '/dashboard/inventario' },
+      { label: 'Etiquetas', href: '/dashboard/etiquetas' },
     ],
   },
   {
@@ -72,6 +74,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: 'settings',
     items: [
       { label: 'Unidades', href: '/dashboard/unidades' },
+      { label: 'PDV externo (dispositivos)', href: '/dashboard/dispositivos' },
       { label: 'Plano e assinatura', href: '/dashboard/plano' },
     ],
   },

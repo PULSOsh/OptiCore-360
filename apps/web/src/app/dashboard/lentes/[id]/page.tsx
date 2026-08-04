@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { api, ApiError, type Lens, type LensStock, type StockMovementRecord } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { useSetCrumb } from '@/lib/crumb-context';
+import { EditarLenteForm } from './editar-lente-form';
 
 const MOVEMENT_TYPES: { value: string; label: string }[] = [
   { value: 'ENTRADA', label: 'Entrada' },
@@ -28,12 +29,14 @@ export default function LenteDetailPage() {
   const [movements, setMovements] = useState<StockMovementRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [movementError, setMovementError] = useState<string | null>(null);
+  const [labelError, setLabelError] = useState<string | null>(null);
 
   const [unitId, setUnitId] = useState(units[0]?.id ?? '');
   const [type, setType] = useState('ENTRADA');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
 
   useSetCrumb(lens ? `${lens.manufacturer} ${lens.line}` : undefined);
 
@@ -53,6 +56,16 @@ export default function LenteDetailPage() {
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
+
+  async function handlePrintLabel() {
+    setLabelError(null);
+    try {
+      const blob = await api.generateLabelsPdf({ template: 'LENTE', ids: [params.id] });
+      window.open(URL.createObjectURL(blob), '_blank');
+    } catch {
+      setLabelError('Não foi possível gerar a etiqueta.');
+    }
+  }
 
   async function handleMovement(event: React.FormEvent) {
     event.preventDefault();
@@ -95,8 +108,27 @@ export default function LenteDetailPage() {
         </div>
         <div className="actions">
           <span className="status ok">{totalStock} em estoque</span>
+          <button className="btn btn-secondary" onClick={() => setShowEditForm((v) => !v)}>
+            {showEditForm ? 'Cancelar edição' : 'Editar'}
+          </button>
+          <button className="btn btn-secondary" onClick={handlePrintLabel}>
+            Imprimir etiqueta
+          </button>
         </div>
       </div>
+
+      {labelError && <div className="auth-error" style={{ marginBottom: 16 }}>{labelError}</div>}
+
+      {showEditForm && (
+        <EditarLenteForm
+          lens={lens}
+          onCancel={() => setShowEditForm(false)}
+          onSaved={() => {
+            setShowEditForm(false);
+            reload();
+          }}
+        />
+      )}
 
       <div className="grid grid-2">
         <div className="card">

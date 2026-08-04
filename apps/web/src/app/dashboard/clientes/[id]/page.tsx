@@ -15,6 +15,7 @@ import {
   type ServiceOrder,
   type LoyaltyInfo,
   type Warranty,
+  type Lead,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
@@ -23,6 +24,7 @@ import { NovaReceitaForm } from './nova-receita-form';
 import { NovaMedidaForm } from './nova-medida-form';
 import { NovoOrcamentoForm } from './novo-orcamento-form';
 import { NovaVendaForm } from './nova-venda-form';
+import { EditarClienteForm } from './editar-cliente-form';
 
 const BUDGET_STATUS: Record<string, { label: string; className: string }> = {
   RASCUNHO: { label: 'Rascunho', className: 'info' },
@@ -137,6 +139,10 @@ export default function ClienteDetailPage() {
   const [showNewMeasurement, setShowNewMeasurement] = useState(false);
   const [showNewBudget, setShowNewBudget] = useState(false);
   const [showNewSale, setShowNewSale] = useState(false);
+  const [showEditCustomer, setShowEditCustomer] = useState(false);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [funnelError, setFunnelError] = useState<string | null>(null);
+  const [addingToFunnel, setAddingToFunnel] = useState(false);
   const [budgetError, setBudgetError] = useState<string | null>(null);
   const [saleError, setSaleError] = useState<string | null>(null);
   const [addingPaymentFor, setAddingPaymentFor] = useState<string | null>(null);
@@ -162,6 +168,10 @@ export default function ClienteDetailPage() {
       setServiceOrders(serviceOrders);
       const { warranties } = await api.listWarranties(params.id);
       setWarranties(warranties);
+      api
+        .listCustomerLeads(params.id)
+        .then((r) => setLeads(r.leads))
+        .catch(() => setLeads([]));
       api
         .getLoyalty(params.id)
         .then(setLoyalty)
@@ -249,6 +259,20 @@ export default function ClienteDetailPage() {
       reload();
     } catch {
       setSaleError('Não foi possível cancelar a venda.');
+    }
+  }
+
+  async function handleAddToFunnel() {
+    if (!customer) return;
+    setFunnelError(null);
+    setAddingToFunnel(true);
+    try {
+      await api.createLeadFromCustomer({ customerId: customer.id });
+      reload();
+    } catch {
+      setFunnelError('Não foi possível adicionar o cliente ao funil comercial.');
+    } finally {
+      setAddingToFunnel(false);
     }
   }
 
@@ -374,8 +398,33 @@ export default function ClienteDetailPage() {
               )}
             </div>
           </div>
+          <div className="actions">
+            {leads.some((l) => l.stage !== 'PERDIDO') ? (
+              <span className="status info">No funil comercial</span>
+            ) : (
+              <button className="btn btn-secondary" onClick={handleAddToFunnel} disabled={addingToFunnel}>
+                {addingToFunnel ? 'Adicionando...' : 'Adicionar ao funil comercial'}
+              </button>
+            )}
+            <button className="btn btn-secondary" onClick={() => setShowEditCustomer((v) => !v)}>
+              {showEditCustomer ? 'Cancelar edição' : 'Editar cliente'}
+            </button>
+          </div>
         </div>
       </div>
+
+      {funnelError && <div className="auth-error" style={{ marginBottom: 16 }}>{funnelError}</div>}
+
+      {showEditCustomer && (
+        <EditarClienteForm
+          customer={customer}
+          onCancel={() => setShowEditCustomer(false)}
+          onSaved={() => {
+            setShowEditCustomer(false);
+            reload();
+          }}
+        />
+      )}
 
       <div className="tabs">
         {TABS.map((t) => (
@@ -1027,7 +1076,7 @@ export default function ClienteDetailPage() {
                       return (
                         <tr key={os.id}>
                           <td>{new Date(os.createdAt).toLocaleDateString('pt-BR')}</td>
-                          <td>{os.sale?.items.length ?? 0} item(ns)</td>
+                          <td>{os.items?.length ?? os.sale?.items.length ?? 0} item(ns)</td>
                           <td>
                             <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
                           </td>

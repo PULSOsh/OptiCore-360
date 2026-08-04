@@ -1,8 +1,16 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { prisma } from '@opticore/database';
 import { SESSION_COOKIE, verifySession } from './jwt';
+import { hashDeviceKey } from './device-auth';
 
 export type AuthenticatedUser = NonNullable<Awaited<ReturnType<typeof loadUser>>>;
+
+export interface AuthenticatedDevice {
+  deviceId: string;
+  tenantId: string;
+  unitId: string;
+  purpose: string;
+}
 
 async function loadUser(userId: string) {
   return prisma.user.findUnique({
@@ -18,6 +26,7 @@ async function loadUser(userId: string) {
 declare module 'fastify' {
   interface FastifyRequest {
     currentUser?: AuthenticatedUser;
+    currentDevice?: AuthenticatedDevice;
   }
 }
 
@@ -77,5 +86,30 @@ export function requirePermission(permissionCode: string, getUnitId: (request: F
       reply.code(403).send({ error: 'sem_permissao' });
       return reply;
     }
+  };
+}
+
+export async function requireDevice(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const header = request.headers['x-device-key'];
+  const apiKey = Array.isArray(header) ? header[0] : header;
+
+  if (!apiKey) {
+    reply.code(401).send({ error: 'dispositivo_nao_autenticado' });
+    return reply;
+  }
+
+  const device = await prisma.device.findUnique({ where: { apiKeyHash: hashDeviceKey(apiKey) } });
+  if (!device || !device.isActive || device.revokedAt) {
+    reply.code(401).send({ error: 'dispositivo_nao_autenticado' });
+    return reply;
+  }
+
+  await prisma.device.update({ where: { id: device.id }, data: { lastUsedAt: new Date() } });
+
+  request.currentDevice = {
+    deviceId: device.id,
+    tenantId: device.tenantId,
+    unitId: device.unitId,
+    purpose: device.purpose,
   };
 }

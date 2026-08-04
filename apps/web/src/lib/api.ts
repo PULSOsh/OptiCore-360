@@ -9,6 +9,24 @@ export class ApiError extends Error {
   }
 }
 
+export type GenerateLabelsInput =
+  | { template: 'ARMACAO' | 'LENTE' | 'OS'; ids: string[] }
+  | { template: 'PRECO'; items: { label: string; price: number }[] };
+
+export async function generateLabelsPdf(input: GenerateLabelsInput): Promise<Blob> {
+  const response = await fetch(`${API_URL}/labels/generate`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, data.error ?? 'erro_desconhecido');
+  }
+  return response.blob();
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -115,6 +133,82 @@ export interface CashSession {
   divergenceNotes?: string | null;
 }
 
+export interface Device {
+  id: string;
+  unitId: string;
+  name: string;
+  purpose: string;
+  isActive: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+  revokedAt: string | null;
+  createdBy?: { name: string };
+}
+
+export interface CreateDeviceInput {
+  unitId: string;
+  name: string;
+  purpose?: string;
+}
+
+export interface DeviceCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+}
+
+export interface DeviceSaleItemInput {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  discount?: number;
+}
+
+export interface DeviceSalePaymentInput {
+  method: string;
+  amount: number;
+  installments?: number;
+}
+
+export interface CreateDeviceSaleInput {
+  customerId: string;
+  items: DeviceSaleItemInput[];
+  payments?: DeviceSalePaymentInput[];
+}
+
+export interface InventoryCountItem {
+  id: string;
+  itemType: string;
+  frameId: string | null;
+  lensId: string | null;
+  expectedQuantity: number;
+  countedQuantity: number | null;
+  divergence: number | null;
+  scannedAt: string | null;
+  frame?: Frame | null;
+  lens?: Lens | null;
+}
+
+export interface InventoryCount {
+  id: string;
+  unitId: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  approvedAt: string | null;
+  notes: string | null;
+  startedBy?: { name: string };
+  approvedBy?: { name: string } | null;
+  unit?: { name: string };
+  items?: InventoryCountItem[];
+  _count?: { items: number };
+}
+
+export interface CashResumoPorTipo {
+  VENDA: { total: number; porMetodo: Record<string, number> };
+  CONSERTO: { total: number; porMetodo: Record<string, number> };
+}
+
 export interface Task {
   id: string;
   unitId: string;
@@ -211,6 +305,26 @@ export interface AdminTenant {
   userCount: number;
   unitCount: number;
   customerCount: number;
+  prescriptionCount: number;
+  frameCount: number;
+  lensCount: number;
+  saleCount: number;
+  serviceOrderCount: number;
+}
+
+export interface AdminSummary {
+  totalTenants: number;
+  activeTenants: number;
+  trialTenants: number;
+  totalUsers: number;
+  totalCustomers: number;
+  totalSales: number;
+  totalServiceOrders: number;
+}
+
+export interface AdminOverview {
+  summary: AdminSummary;
+  tenants: AdminTenant[];
 }
 
 export interface Customer {
@@ -273,6 +387,8 @@ export interface CreateCustomerInput {
   address?: string;
   notes?: string;
 }
+
+export type UpdateCustomerInput = Partial<Omit<CreateCustomerInput, 'unitId'>>;
 
 export interface EyeInput {
   spherical?: number;
@@ -342,6 +458,18 @@ export interface Frame {
   createdAt: string;
 }
 
+export interface UpdateFrameInput {
+  brand?: string;
+  model?: string;
+  material?: string;
+  color?: string;
+  aro?: number;
+  ponte?: number;
+  diagonalMaior?: number;
+  location?: string;
+  notes?: string;
+}
+
 export interface CreateFrameInput {
   unitId: string;
   code: string;
@@ -386,6 +514,8 @@ export interface CreateLensInput {
   rangeCylinderMax?: number;
   notes?: string;
 }
+
+export type UpdateLensInput = Partial<CreateLensInput> & { isActive?: boolean };
 
 export interface CompatibilityResult {
   score: number;
@@ -457,9 +587,11 @@ export interface SalePayment {
 
 export interface Sale {
   id: string;
+  unitId: string;
   customerId: string;
   budgetId: string | null;
   status: string;
+  type: string;
   notes: string | null;
   createdAt: string;
   items: SaleItem[];
@@ -467,7 +599,7 @@ export interface Sale {
   total: number;
   paid: number;
   balance: number;
-  customer?: { name: string } | null;
+  customer?: { id: string; name: string } | null;
 }
 
 export interface CreatePaymentInput {
@@ -491,10 +623,17 @@ export interface CreateSaleItemInput {
 }
 
 export interface CreateDirectSaleInput {
+  type?: 'VENDA' | 'CONSERTO';
   items: CreateSaleItemInput[];
   payments?: CreatePaymentInput[];
   couponCode?: string;
   dueDate?: string;
+}
+
+export interface ListSalesFilters {
+  type?: 'VENDA' | 'CONSERTO';
+  unitId?: string;
+  search?: string;
 }
 
 export interface Lead {
@@ -524,17 +663,36 @@ export interface CreateLeadInput {
   notes?: string;
 }
 
+export interface ServiceOrderItem {
+  id: string;
+  reference: string | null;
+  description: string;
+  quantity: number;
+  netAmount: number | null;
+}
+
 export interface ServiceOrder {
   id: string;
+  unitId: string;
   customerId: string;
-  saleId: string;
+  saleId: string | null;
+  source: string;
+  sourceRecordId: string | null;
   status: string;
+  openedAt: string | null;
   expectedDate: string | null;
   deliveredAt: string | null;
+  totalAmount: number | null;
+  netAmount: number | null;
+  advanceAmount: number | null;
+  receivableAmount: number | null;
+  professional: string | null;
+  laboratory: string | null;
   notes: string | null;
   createdAt: string;
-  sale?: { id: string; items: SaleItem[] };
-  customer?: { id: string; name: string };
+  items?: ServiceOrderItem[];
+  sale?: { id: string; type: string; status: string; items: SaleItem[]; payments?: SalePayment[] } | null;
+  customer?: { id: string; name: string; phone?: string | null; email?: string | null };
 }
 
 export interface CreateServiceOrderInput {
@@ -550,6 +708,17 @@ export interface Warranty {
   description: string;
   resolution: string | null;
   resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  userId: string | null;
+  unitId: string | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
   createdAt: string;
 }
 
@@ -691,6 +860,14 @@ export interface CreateStockMovementInput {
   reason?: string;
 }
 
+export interface CreateLeadFromCustomerInput {
+  customerId: string;
+  campaignId?: string;
+  source?: string;
+  estimatedValue?: number;
+  notes?: string;
+}
+
 export interface UpdateLeadInput {
   stage?: string;
   name?: string;
@@ -702,6 +879,8 @@ export interface UpdateLeadInput {
 }
 
 export const api = {
+  generateLabelsPdf,
+
   register: (input: RegisterInput) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
   login: (input: LoginInput) => request('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
@@ -713,6 +892,8 @@ export const api = {
   createCustomer: (input: CreateCustomerInput) =>
     request<{ customer: Customer }>('/customers', { method: 'POST', body: JSON.stringify(input) }),
   getCustomer: (id: string) => request<{ customer: CustomerDetail }>(`/customers/${id}`),
+  updateCustomer: (id: string, input: UpdateCustomerInput) =>
+    request<{ customer: Customer }>(`/customers/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
 
   createPrescription: (customerId: string, input: CreatePrescriptionInput) =>
     request<{ prescription: Prescription }>(`/customers/${customerId}/prescriptions`, {
@@ -733,6 +914,8 @@ export const api = {
   createFrame: (input: CreateFrameInput) =>
     request<{ frame: Frame }>('/frames', { method: 'POST', body: JSON.stringify(input) }),
   getFrame: (id: string) => request<{ frame: Frame }>(`/frames/${id}`),
+  updateFrame: (id: string, input: UpdateFrameInput) =>
+    request<{ frame: Frame }>(`/frames/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
   updateFrameStatus: (id: string, status: string) =>
     request<{ frame: Frame }>(`/frames/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   listFrameTransfers: () => request<{ transfers: FrameTransfer[] }>('/frame-transfers'),
@@ -751,6 +934,8 @@ export const api = {
   createLens: (input: CreateLensInput) =>
     request<{ lens: Lens }>('/lenses', { method: 'POST', body: JSON.stringify(input) }),
   getLens: (id: string) => request<{ lens: Lens }>(`/lenses/${id}`),
+  updateLens: (id: string, input: UpdateLensInput) =>
+    request<{ lens: Lens }>(`/lenses/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
 
   checkCompatibility: (input: { prescriptionId: string; lensId?: string; frameId?: string; measurementId?: string }) =>
     request<{ result: CompatibilityResult }>('/compatibility/check', {
@@ -771,6 +956,14 @@ export const api = {
     }),
 
   listSales: (customerId: string) => request<{ sales: Sale[] }>(`/customers/${customerId}/sales`),
+  listAllSales: (filters: ListSalesFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.type) params.set('type', filters.type);
+    if (filters.unitId) params.set('unitId', filters.unitId);
+    if (filters.search) params.set('search', filters.search);
+    const query = params.toString();
+    return request<{ sales: Sale[] }>(`/sales${query ? `?${query}` : ''}`);
+  },
   getSale: (id: string) => request<{ sale: Sale }>(`/sales/${id}`),
   createDirectSale: (customerId: string, input: CreateDirectSaleInput) =>
     request<{ sale: Sale }>(`/customers/${customerId}/sales`, {
@@ -791,14 +984,19 @@ export const api = {
     request<{ sale: Sale }>(`/sales/${saleId}/cancel`, { method: 'PATCH', body: '{}' }),
 
   listLeads: () => request<{ leads: Lead[] }>('/leads'),
+  listCustomerLeads: (customerId: string) => request<{ leads: Lead[] }>(`/customers/${customerId}/leads`),
   createLead: (input: CreateLeadInput) =>
     request<{ lead: Lead }>('/leads', { method: 'POST', body: JSON.stringify(input) }),
+  createLeadFromCustomer: (input: CreateLeadFromCustomerInput) =>
+    request<{ lead: Lead }>('/leads/from-customer', { method: 'POST', body: JSON.stringify(input) }),
   updateLead: (id: string, input: UpdateLeadInput) =>
     request<{ lead: Lead }>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  convertLead: (id: string) => request<{ lead: Lead }>(`/leads/${id}/convert`, { method: 'POST', body: '{}' }),
 
   listAllServiceOrders: () => request<{ serviceOrders: ServiceOrder[] }>('/service-orders'),
   listServiceOrders: (customerId: string) =>
     request<{ serviceOrders: ServiceOrder[] }>(`/customers/${customerId}/service-orders`),
+  getServiceOrder: (id: string) => request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}`),
   createServiceOrder: (saleId: string, input: CreateServiceOrderInput = {}) =>
     request<{ serviceOrder: ServiceOrder }>(`/sales/${saleId}/service-orders`, {
       method: 'POST',
@@ -810,7 +1008,15 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
 
-  listAdminTenants: () => request<{ tenants: AdminTenant[] }>('/admin/tenants'),
+  listAuditLogs: (filters: { entity?: string; entityId?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (filters.entity) params.set('entity', filters.entity);
+    if (filters.entityId) params.set('entityId', filters.entityId);
+    const query = params.toString();
+    return request<{ logs: AuditLog[] }>(`/audit-logs${query ? `?${query}` : ''}`);
+  },
+
+  listAdminTenants: () => request<AdminOverview>('/admin/tenants'),
   updateAdminTenantStatus: (id: string, status: string) =>
     request<{ tenant: unknown }>(`/admin/tenants/${id}/status`, {
       method: 'PATCH',
@@ -820,6 +1026,12 @@ export const api = {
   listUnits: () => request<{ units: Unit[] }>('/units'),
   createUnit: (input: CreateUnitInput) =>
     request<{ unit: Unit }>('/units', { method: 'POST', body: JSON.stringify(input) }),
+
+  listDevices: () => request<{ devices: Device[] }>('/devices'),
+  createDevice: (input: CreateDeviceInput) =>
+    request<{ device: Device; apiKey: string }>('/devices', { method: 'POST', body: JSON.stringify(input) }),
+  revokeDevice: (id: string) =>
+    request<{ device: { id: string; isActive: boolean } }>(`/devices/${id}/revoke`, { method: 'POST', body: '{}' }),
 
   updateTenantPlan: (plan: string) =>
     request<{ tenant: unknown }>('/tenant/plan', { method: 'PATCH', body: JSON.stringify({ plan }) }),
@@ -912,7 +1124,7 @@ export const api = {
 
   listCashSessions: () => request<{ sessions: CashSession[] }>('/cash-sessions'),
   getCurrentCashSession: (unitId: string) =>
-    request<{ session: CashSession | null; expectedByMethod?: Record<string, number> }>(
+    request<{ session: CashSession | null; expectedByMethod?: Record<string, number>; resumoPorTipo?: CashResumoPorTipo }>(
       `/cash-sessions/current?unitId=${unitId}`,
     ),
   openCashSession: (unitId: string, openingAmount: number) =>
@@ -926,7 +1138,7 @@ export const api = {
       body: JSON.stringify({ type, amount, reason }),
     }),
   closeCashSession: (sessionId: string, counted: { method: string; amount: number }[], notes?: string) =>
-    request<{ session: CashSession }>(`/cash-sessions/${sessionId}/close`, {
+    request<{ session: CashSession; resumoPorTipo?: CashResumoPorTipo }>(`/cash-sessions/${sessionId}/close`, {
       method: 'PATCH',
       body: JSON.stringify({ counted, notes }),
     }),
@@ -942,6 +1154,47 @@ export const api = {
   updateCustomerCredit: (customerId: string, input: { creditLimit?: number | null; creditBlocked?: boolean }) =>
     request<{ creditLimit: number | null; creditBlocked: boolean }>(`/customers/${customerId}/credit`, {
       method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  listInventoryCounts: () => request<{ inventoryCounts: InventoryCount[] }>('/inventory-counts'),
+  startInventoryCount: (unitId: string, notes?: string) =>
+    request<{ inventoryCount: InventoryCount }>('/inventory-counts', {
+      method: 'POST',
+      body: JSON.stringify({ unitId, notes }),
+    }),
+  getInventoryCount: (id: string) => request<{ inventoryCount: InventoryCount }>(`/inventory-counts/${id}`),
+  scanInventoryItem: (inventoryCountId: string, code: string) =>
+    request<{ item: InventoryCountItem }>(`/inventory-counts/${inventoryCountId}/scan`, {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  updateInventoryItem: (inventoryCountId: string, itemId: string, countedQuantity: number) =>
+    request<{ item: InventoryCountItem }>(`/inventory-counts/${inventoryCountId}/items/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ countedQuantity }),
+    }),
+  finishInventoryCount: (id: string) =>
+    request<{ inventoryCount: InventoryCount }>(`/inventory-counts/${id}/finish`, { method: 'PATCH', body: '{}' }),
+  approveInventoryCount: (id: string, notes?: string) =>
+    request<{ inventoryCount: InventoryCount }>(`/inventory-counts/${id}/approve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ notes }),
+    }),
+};
+
+// Cliente do PDV externo (terminal de conserto) — autentica por chave de dispositivo
+// (header X-Device-Key), não por cookie de sessão de usuário.
+export const deviceApi = {
+  listCustomers: (apiKey: string, search?: string) =>
+    request<{ customers: DeviceCustomer[] }>(
+      `/device/customers${search ? `?search=${encodeURIComponent(search)}` : ''}`,
+      { headers: { 'X-Device-Key': apiKey } },
+    ),
+  createSale: (apiKey: string, input: CreateDeviceSaleInput) =>
+    request<{ sale: Sale }>('/device/sales', {
+      method: 'POST',
+      headers: { 'X-Device-Key': apiKey },
       body: JSON.stringify(input),
     }),
 };

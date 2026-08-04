@@ -32,6 +32,10 @@ import { couponRoutes } from './routes/coupons';
 import { cashRoutes } from './routes/cash';
 import { taskRoutes } from './routes/tasks';
 import { creditRoutes } from './routes/credit';
+import { deviceRoutes } from './routes/devices';
+import { devicePdvRoutes } from './routes/device-pdv';
+import { labelRoutes } from './routes/labels';
+import { inventoryRoutes } from './routes/inventory';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -72,6 +76,10 @@ async function main() {
   await app.register(cashRoutes);
   await app.register(taskRoutes);
   await app.register(creditRoutes);
+  await app.register(deviceRoutes);
+  await app.register(devicePdvRoutes);
+  await app.register(labelRoutes);
+  await app.register(inventoryRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

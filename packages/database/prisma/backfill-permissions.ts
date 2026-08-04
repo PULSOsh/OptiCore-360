@@ -10,25 +10,35 @@ async function main() {
     });
   }
 
-  const roles = await prisma.role.findMany({ where: { isSystem: true } });
+  const tenants = await prisma.tenant.findMany({ select: { id: true } });
 
-  for (const role of roles) {
-    const systemRole = SYSTEM_ROLES.find((r) => r.name === role.name);
-    if (!systemRole) continue;
-
-    for (const permissionCode of systemRole.permissions) {
-      const permission = await prisma.permission.findUnique({ where: { code: permissionCode } });
-      if (!permission) continue;
-
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
-        update: {},
-        create: { roleId: role.id, permissionId: permission.id },
+  for (const tenant of tenants) {
+    for (const systemRole of SYSTEM_ROLES) {
+      const role = await prisma.role.upsert({
+        where: { tenantId_name: { tenantId: tenant.id, name: systemRole.name } },
+        update: { description: systemRole.description, isSystem: true },
+        create: {
+          tenantId: tenant.id,
+          name: systemRole.name,
+          description: systemRole.description,
+          isSystem: true,
+        },
       });
+
+      for (const permissionCode of systemRole.permissions) {
+        const permission = await prisma.permission.findUnique({ where: { code: permissionCode } });
+        if (!permission) continue;
+
+        await prisma.rolePermission.upsert({
+          where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+          update: {},
+          create: { roleId: role.id, permissionId: permission.id },
+        });
+      }
     }
   }
 
-  console.log(`Backfill concluido: ${roles.length} papeis de sistema verificados.`);
+  console.log(`Backfill concluido: ${tenants.length} tenant(s) verificados (papeis criados/atualizados conforme SYSTEM_ROLES).`);
 }
 
 main()

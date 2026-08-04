@@ -1,14 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, BudgetStatus, SaleStatus, PaymentMethod, StockMovementType, type Prisma } from '@opticore/database';
+import { prisma, BudgetStatus, SaleStatus, SaleType, PaymentMethod, StockMovementType, type Prisma } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
 import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-totals';
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 import { createNotification } from '../lib/notifications';
-import { applyCoupon, CouponError } from '../lib/coupons';
-import { assertCreditAvailable, CreditError } from '../lib/credit';
+import { createDirectSale, CouponError, CreditError } from '../lib/sale-creation';
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -50,6 +49,7 @@ const directSaleItemSchema = z.object({
 });
 
 const createDirectSaleSchema = z.object({
+  type: z.nativeEnum(SaleType).default(SaleType.VENDA),
   items: z.array(directSaleItemSchema).min(1),
   payments: z.array(paymentSchema).default([]),
   couponCode: z.string().optional(),
@@ -96,95 +96,21 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
-    const { items, payments, couponCode, dueDate } = parsed.data;
-    const total = computeItemsTotal(items);
-    const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
-    const crediarioAmount = payments
-      .filter((p) => p.method === PaymentMethod.CREDIARIO)
-      .reduce((sum, p) => sum + p.amount, 0);
+    const { type, items, payments, couponCode, dueDate } = parsed.data;
 
     let sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
     let lowStockLensIds: string[];
     try {
-      ({ created: sale, lowStockLensIds } = await prisma.$transaction(async (tx) => {
-      let couponId: string | undefined;
-      let couponDiscount = 0;
-      if (couponCode) {
-        const applied = await applyCoupon(tx, {
-          tenantId: user.tenantId,
-          unitId: customer.unitId,
-          code: couponCode,
-          subtotal: total,
-        });
-        couponId = applied.couponId;
-        couponDiscount = applied.discount;
-      }
-      const discountedTotal = total - couponDiscount;
-      const status =
-        paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= discountedTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
-
-      if (crediarioAmount > 0) {
-        await assertCreditAvailable(tx, user.tenantId, customerId, crediarioAmount);
-      }
-
-      const created = await tx.sale.create({
-        data: {
-          tenantId: user.tenantId,
-          unitId: customer.unitId,
-          customerId,
-          soldByUserId: user.id,
-          couponId,
-          couponDiscount,
-          dueDate: dueDate ? new Date(dueDate) : undefined,
-          status,
-          items: {
-            create: items.map((item) => ({
-              description: item.description,
-              frameId: item.frameId,
-              lensId: item.lensId,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              discount: item.discount,
-            })),
-          },
-          payments: {
-            create: payments.map((p) => ({
-              method: p.method,
-              amount: p.amount,
-              installments: p.installments,
-              notes: p.notes,
-            })),
-          },
-        },
-        include: { items: true, payments: true },
-      });
-
-      const lowStockLensIds: string[] = [];
-      for (const item of created.items) {
-        if (item.lensId) {
-          const { nextQuantity } = await applyLensStockMovement(tx, {
-            tenantId: user.tenantId,
-            unitId: customer.unitId,
-            lensId: item.lensId,
-            type: StockMovementType.SAIDA,
-            quantity: item.quantity,
-            reason: `Venda #${created.id.slice(0, 8)}`,
-            userId: user.id,
-          });
-          if (nextQuantity <= LOW_STOCK_THRESHOLD) {
-            lowStockLensIds.push(item.lensId);
-          }
-        }
-      }
-
-      await awardLoyaltyPointsForSale(tx, {
+      ({ sale, lowStockLensIds } = await createDirectSale({
         tenantId: user.tenantId,
+        unitId: customer.unitId,
         customerId,
-        saleId: created.id,
-        saleTotal: discountedTotal,
-      });
-
-      return { created, lowStockLensIds };
+        soldByUserId: user.id,
+        type,
+        items,
+        payments,
+        couponCode,
+        dueDate: dueDate ? new Date(dueDate) : undefined,
       }));
     } catch (err) {
       if (err instanceof CouponError || err instanceof CreditError) {
@@ -205,6 +131,34 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     await notifyLowStockLenses(user.tenantId, customer.unitId, lowStockLensIds);
 
     return reply.code(201).send({ sale: { ...sale, ...computeSaleTotals(sale) } });
+  });
+
+  app.get('/sales', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const unitIds = user.memberships.filter((m) => hasPermission(user, m.unitId, 'sale.view')).map((m) => m.unitId);
+    if (unitIds.length === 0) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const query = request.query as { type?: string; unitId?: string; search?: string };
+    const type = query.type === SaleType.CONSERTO ? SaleType.CONSERTO : query.type === SaleType.VENDA ? SaleType.VENDA : undefined;
+    const unitId = query.unitId && unitIds.includes(query.unitId) ? query.unitId : undefined;
+
+    const sales = await prisma.sale.findMany({
+      where: {
+        tenantId: user.tenantId,
+        unitId: unitId ? unitId : { in: unitIds },
+        ...(type ? { type } : {}),
+        ...(query.search
+          ? { customer: { name: { contains: query.search, mode: 'insensitive' as const } } }
+          : {}),
+      },
+      include: { items: true, payments: true, customer: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return reply.send({ sales: sales.map((s) => ({ ...s, ...computeSaleTotals(s) })) });
   });
 
   app.get('/sales/:id', { preHandler: requireAuth }, async (request, reply) => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, ApiError, type CashSession } from '@/lib/api';
+import { api, ApiError, type CashSession, type CashResumoPorTipo } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
 
@@ -23,6 +23,7 @@ function currency(value: number) {
 function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }) {
   const [session, setSession] = useState<CashSession | null>(null);
   const [expected, setExpected] = useState<Record<string, number>>({});
+  const [resumoPorTipo, setResumoPorTipo] = useState<CashResumoPorTipo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -42,6 +43,7 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
       const res = await api.getCurrentCashSession(unitId);
       setSession(res.session);
       setExpected(res.expectedByMethod ?? {});
+      setResumoPorTipo(res.resumoPorTipo ?? null);
     } catch {
       setError('Não foi possível carregar o caixa desta unidade.');
     }
@@ -150,6 +152,19 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
             {currency(Number(session.openingAmount))}
           </div>
 
+          {resumoPorTipo && (
+            <div className="grid grid-2" style={{ marginBottom: 12 }}>
+              <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', padding: 10 }}>
+                <small className="muted">Vendas de loja</small>
+                <h3 style={{ margin: '4px 0 0', fontSize: 15 }}>{currency(resumoPorTipo.VENDA.total)}</h3>
+              </div>
+              <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', padding: 10 }}>
+                <small className="muted">Vendas de conserto</small>
+                <h3 style={{ margin: '4px 0 0', fontSize: 15 }}>{currency(resumoPorTipo.CONSERTO.total)}</h3>
+              </div>
+            </div>
+          )}
+
           {session.movements && session.movements.length > 0 && (
             <div style={{ marginBottom: 12 }}>
               {session.movements.map((m) => (
@@ -256,9 +271,66 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
   );
 }
 
+function HistoricoCaixa() {
+  const [sessions, setSessions] = useState<CashSession[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .listCashSessions()
+      .then((r) => setSessions(r.sessions))
+      .catch(() => setError('Não foi possível carregar o histórico de caixa.'));
+  }, []);
+
+  if (error) return <div className="auth-error">{error}</div>;
+  if (sessions.length === 0) {
+    return (
+      <div className="card">
+        <EmptyState illustration="no-data" title="Nenhuma sessão de caixa ainda" description="O histórico aparece aqui após a primeira abertura." />
+      </div>
+    );
+  }
+
+  return (
+    <div className="card table-card">
+      <div className="table-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Abertura</th>
+              <th>Fechamento</th>
+              <th>Valor inicial</th>
+              <th>Divergência</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map((s) => (
+              <tr key={s.id}>
+                <td>
+                  <span className={`status ${s.status === 'ABERTO' ? 'ok' : 'info'}`}>
+                    {s.status === 'ABERTO' ? 'Aberto' : 'Fechado'}
+                  </span>
+                </td>
+                <td>
+                  {new Date(s.openedAt).toLocaleString('pt-BR')} · {s.openedBy?.name ?? '—'}
+                </td>
+                <td>{s.closedAt ? new Date(s.closedAt).toLocaleString('pt-BR') : '—'}</td>
+                <td>{currency(Number(s.openingAmount))}</td>
+                <td>{s.divergenceTotal !== null && s.divergenceTotal !== undefined ? currency(Number(s.divergenceTotal)) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function CaixaPage() {
   const me = useMe();
   const units = me.memberships.map((m) => m.unit);
+  const [view, setView] = useState<'atual' | 'historico'>('atual');
 
   return (
     <>
@@ -269,7 +341,18 @@ export default function CaixaPage() {
         </div>
       </div>
 
-      {units.length === 0 ? (
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <span className={`chip ${view === 'atual' ? 'active' : ''}`} onClick={() => setView('atual')}>
+          Sessão atual
+        </span>
+        <span className={`chip ${view === 'historico' ? 'active' : ''}`} onClick={() => setView('historico')}>
+          Histórico
+        </span>
+      </div>
+
+      {view === 'historico' ? (
+        <HistoricoCaixa />
+      ) : units.length === 0 ? (
         <div className="card">
           <EmptyState illustration="no-data" title="Nenhuma unidade disponível" description="Cadastre uma unidade para abrir o caixa." />
         </div>

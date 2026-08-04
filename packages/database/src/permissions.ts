@@ -44,6 +44,9 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'cash.view', description: 'Consultar sessoes de caixa e historico' },
   { code: 'task.manage', description: 'Criar e movimentar tarefas' },
   { code: 'task.view', description: 'Consultar tarefas' },
+  { code: 'device.manage', description: 'Cadastrar, listar e revogar dispositivos de PDV externo' },
+  { code: 'inventory.manage', description: 'Iniciar, bipar e finalizar contagens de inventário' },
+  { code: 'inventory.approve', description: 'Aprovar contagens de inventário e ajustar estoque por divergência' },
 ] as const;
 
 const ATENDIMENTO_PERMISSIONS = [
@@ -75,6 +78,7 @@ const ATENDIMENTO_PERMISSIONS = [
   'cash.view',
   'task.manage',
   'task.view',
+  'inventory.manage',
 ];
 
 const CATALOGO_PERMISSIONS = ['frame.manage', 'lens.manage', 'stock.manage', 'purchase.manage', 'purchase.view'];
@@ -99,6 +103,8 @@ export const SYSTEM_ROLES = [
       'goal.manage',
       'commission.manage',
       'marketing.manage',
+      'device.manage',
+      'inventory.approve',
       ...ATENDIMENTO_PERMISSIONS,
       ...CATALOGO_PERMISSIONS,
     ],
@@ -108,5 +114,11 @@ export const SYSTEM_ROLES = [
     description: 'Atendimento e vendas',
     isSystem: true,
     permissions: [...ATENDIMENTO_PERMISSIONS],
+  },
+  {
+    name: 'Caixa',
+    description: 'Operação de caixa e vendas avulsas de conserto',
+    isSystem: true,
+    permissions: ['cash.manage', 'cash.view', 'sale.manage', 'sale.view', 'serviceorder.view'],
   },
 ] as const;

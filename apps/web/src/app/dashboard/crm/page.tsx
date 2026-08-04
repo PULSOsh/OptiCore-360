@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, ApiError, type Lead } from '@/lib/api';
+import Link from 'next/link';
+import { api, ApiError, type Lead, type Customer } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
@@ -38,6 +39,10 @@ export default function CrmPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showNewLead, setShowNewLead] = useState(false);
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerResults, setCustomerResults] = useState<Customer[]>([]);
+  const [addingCustomer, setAddingCustomer] = useState(false);
 
   const [unitId, setUnitId] = useState(units[0]?.id ?? '');
   const [name, setName] = useState('');
@@ -110,6 +115,50 @@ export default function CrmPage() {
     }
   }
 
+  async function handleConvert(lead: Lead) {
+    setError(null);
+    try {
+      await api.convertLead(lead.id);
+      reload();
+    } catch {
+      setError('Não foi possível converter o lead em cliente.');
+    }
+  }
+
+  async function handleSearchCustomer(value: string) {
+    setCustomerSearch(value);
+    if (!value.trim()) {
+      setCustomerResults([]);
+      return;
+    }
+    try {
+      const { customers } = await api.listCustomers(value);
+      setCustomerResults(customers);
+    } catch {
+      setCustomerResults([]);
+    }
+  }
+
+  async function handleAddCustomerToFunnel(customer: Customer) {
+    setError(null);
+    setAddingCustomer(true);
+    try {
+      await api.createLeadFromCustomer({ customerId: customer.id });
+      setShowAddCustomer(false);
+      setCustomerSearch('');
+      setCustomerResults([]);
+      reload();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'lead_ja_existe') {
+        setError(`${customer.name} já está no funil comercial.`);
+      } else {
+        setError('Não foi possível adicionar este cliente ao funil.');
+      }
+    } finally {
+      setAddingCustomer(false);
+    }
+  }
+
   return (
     <>
       <div className="page-head">
@@ -118,7 +167,22 @@ export default function CrmPage() {
           <p>Leads e oportunidades por estágio</p>
         </div>
         <div className="actions">
-          <button className="btn btn-primary" onClick={() => setShowNewLead((v) => !v)}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              setShowAddCustomer((v) => !v);
+              setShowNewLead(false);
+            }}
+          >
+            {showAddCustomer ? 'Cancelar' : '+ Adicionar cliente ao funil'}
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setShowNewLead((v) => !v);
+              setShowAddCustomer(false);
+            }}
+          >
             {showNewLead ? (
               'Cancelar'
             ) : (
@@ -131,6 +195,41 @@ export default function CrmPage() {
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
+
+      {showAddCustomer && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card-title">
+            <h3>Trazer cliente já cadastrado para o funil</h3>
+          </div>
+          <div className="field">
+            <label htmlFor="funnel-customer-search">Buscar cliente pelo nome</label>
+            <input
+              id="funnel-customer-search"
+              value={customerSearch}
+              onChange={(e) => handleSearchCustomer(e.target.value)}
+              placeholder="Digite o nome do cliente..."
+            />
+          </div>
+          {customerResults.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              {customerResults.map((c) => (
+                <div key={c.id} className="list-row">
+                  <span style={{ fontSize: 13 }}>{c.name}</span>
+                  <span />
+                  <button
+                    type="button"
+                    className="btn-link"
+                    disabled={addingCustomer}
+                    onClick={() => handleAddCustomerToFunnel(c)}
+                  >
+                    adicionar ao funil
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {showNewLead && (
         <form className="card" style={{ marginBottom: 16 }} onSubmit={handleCreate}>
@@ -223,13 +322,27 @@ export default function CrmPage() {
                     <div style={{ fontSize: 11, marginTop: 4 }} className="muted">
                       {SOURCES.find((s) => s.value === lead.source)?.label ?? lead.source}
                     </div>
-                    {stage.value !== 'GANHO' && stage.value !== 'PERDIDO' && (
-                      <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
-                        <button className="btn-link" onClick={() => handleAdvance(lead)}>
-                          avançar
-                        </button>
-                        <button className="btn-link" onClick={() => handleLose(lead)}>
-                          perdido
+                    {lead.customer && (
+                      <div style={{ fontSize: 11, marginTop: 4 }}>
+                        <Link className="btn-link" href={`/dashboard/clientes/${lead.customer.id}`}>
+                          cliente: {lead.customer.name}
+                        </Link>
+                      </div>
+                    )}
+                    {stage.value !== 'PERDIDO' && !(stage.value === 'GANHO' && lead.customer) && (
+                      <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {stage.value !== 'GANHO' && (
+                          <>
+                            <button className="btn-link" onClick={() => handleAdvance(lead)}>
+                              avançar
+                            </button>
+                            <button className="btn-link" onClick={() => handleLose(lead)}>
+                              perdido
+                            </button>
+                          </>
+                        )}
+                        <button className="btn-link" onClick={() => handleConvert(lead)}>
+                          converter em cliente
                         </button>
                       </div>
                     )}

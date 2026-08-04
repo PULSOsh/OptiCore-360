@@ -10,8 +10,14 @@ export async function auditRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
+    const { entity, entityId } = request.query as { entity?: string; entityId?: string };
+
     const logs = await prisma.auditLog.findMany({
-      where: { tenantId: user.tenantId },
+      where: {
+        tenantId: user.tenantId,
+        ...(entity ? { entity } : {}),
+        ...(entityId ? { entityId } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });

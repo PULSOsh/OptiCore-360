@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { FormExperience } from '@/lib/form-experience';
 
 export const metadata: Metadata = {
   title: 'OptiCore 360',
@@ -25,7 +26,7 @@ export const viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body><FormExperience />{children}</body>
     </html>
   );
 }

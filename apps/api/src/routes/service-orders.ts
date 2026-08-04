@@ -31,6 +31,7 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
       },
       include: {
         sale: { include: { items: true } },
+        items: true,
         customer: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -53,11 +54,33 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
 
     const serviceOrders = await prisma.serviceOrder.findMany({
       where: { customerId, tenantId: user.tenantId },
-      include: { sale: { include: { items: true } } },
+      include: { sale: { include: { items: true } }, items: true },
       orderBy: { createdAt: 'desc' },
     });
 
     return reply.send({ serviceOrders });
+  });
+
+  app.get('/service-orders/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+
+    const serviceOrder = await prisma.serviceOrder.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: {
+        sale: { include: { items: true, payments: true } },
+        items: true,
+        customer: { select: { id: true, name: true, phone: true, email: true } },
+      },
+    });
+    if (!serviceOrder) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, serviceOrder.unitId, 'serviceorder.view')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    return reply.send({ serviceOrder });
   });
 
   app.post('/sales/:id/service-orders', { preHandler: requireAuth }, async (request, reply) => {

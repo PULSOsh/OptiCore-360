@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { api, ApiError, type Frame, type FrameTransfer } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { useMe } from '@/lib/me-context';
+import { EditarArmacaoForm } from './editar-armacao-form';
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   DISPONIVEL: { label: 'Disponível', className: 'ok' },
@@ -44,6 +45,7 @@ export default function ArmacaoDetailPage() {
   const [pendingTransfer, setPendingTransfer] = useState<FrameTransfer | null>(null);
   const [showTransferForm, setShowTransferForm] = useState(false);
   const [targetUnitId, setTargetUnitId] = useState('');
+  const [showEditForm, setShowEditForm] = useState(false);
 
   useSetCrumb(frame ? `${frame.brand} ${frame.code}` : undefined);
 
@@ -88,6 +90,16 @@ export default function ArmacaoDetailPage() {
       reload();
     } catch {
       setStatusError('Não foi possível iniciar a transferência.');
+    }
+  }
+
+  async function handlePrintLabel() {
+    setStatusError(null);
+    try {
+      const blob = await api.generateLabelsPdf({ template: 'ARMACAO', ids: [params.id] });
+      window.open(URL.createObjectURL(blob), '_blank');
+    } catch {
+      setStatusError('Não foi possível gerar a etiqueta.');
     }
   }
 
@@ -141,10 +153,27 @@ export default function ArmacaoDetailPage() {
               {showTransferForm ? 'Cancelar' : 'Transferir'}
             </button>
           )}
+          <button className="btn btn-secondary" onClick={() => setShowEditForm((v) => !v)}>
+            {showEditForm ? 'Cancelar edição' : 'Editar'}
+          </button>
+          <button className="btn btn-secondary" onClick={handlePrintLabel}>
+            Imprimir etiqueta
+          </button>
         </div>
       </div>
 
       {statusError && <div className="auth-error" style={{ marginBottom: 16 }}>{statusError}</div>}
+
+      {showEditForm && (
+        <EditarArmacaoForm
+          frame={frame}
+          onCancel={() => setShowEditForm(false)}
+          onSaved={() => {
+            setShowEditForm(false);
+            reload();
+          }}
+        />
+      )}
 
       {showTransferForm && (
         <div className="card" style={{ marginBottom: 16 }}>

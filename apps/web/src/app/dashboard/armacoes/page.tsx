@@ -19,6 +19,32 @@ export default function ArmacoesPage() {
   const [frames, setFrames] = useState<Frame[] | null>(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [printing, setPrinting] = useState(false);
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function handlePrintSelected() {
+    if (selectedIds.size === 0) return;
+    setError(null);
+    setPrinting(true);
+    try {
+      const blob = await api.generateLabelsPdf({ template: 'ARMACAO', ids: Array.from(selectedIds) });
+      window.open(URL.createObjectURL(blob), '_blank');
+    } catch {
+      setError('Não foi possível gerar as etiquetas selecionadas.');
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   useEffect(() => {
     api
@@ -45,6 +71,15 @@ export default function ArmacoesPage() {
           <p>Itens únicos, tamanho, cor, material e estado</p>
         </div>
         <div className="actions">
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              setSelectMode((v) => !v);
+              setSelectedIds(new Set());
+            }}
+          >
+            {selectMode ? 'Cancelar seleção' : 'Imprimir etiquetas'}
+          </button>
           <button className="btn btn-primary" onClick={() => router.push('/dashboard/armacoes/nova')}>
             <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova armação
           </button>
@@ -52,6 +87,15 @@ export default function ArmacoesPage() {
       </div>
 
       {error && <div className="auth-error">{error}</div>}
+
+      {selectMode && (
+        <div className="card" style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: 13 }}>{selectedIds.size} armação(ões) selecionada(s)</span>
+          <button className="btn btn-primary" style={{ width: 'auto' }} disabled={selectedIds.size === 0 || printing} onClick={handlePrintSelected}>
+            {printing ? 'Gerando PDF...' : 'Gerar etiquetas'}
+          </button>
+        </div>
+      )}
 
       <div className="toolbar">
         <input
@@ -81,8 +125,22 @@ export default function ArmacoesPage() {
           {frames.map((f) => {
             const status = STATUS_LABEL[f.status] ?? { label: f.status, className: 'info' };
             return (
-              <div className="product-card" key={f.id} onClick={() => router.push(`/dashboard/armacoes/${f.id}`)}>
-                <div className="frame-img">
+              <div
+                className="product-card"
+                key={f.id}
+                style={selectMode && selectedIds.has(f.id) ? { outline: '2px solid var(--green-900)' } : undefined}
+                onClick={() => (selectMode ? toggleSelected(f.id) : router.push(`/dashboard/armacoes/${f.id}`))}
+              >
+                <div className="frame-img" style={{ position: 'relative' }}>
+                  {selectMode && (
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(f.id)}
+                      onChange={() => toggleSelected(f.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ position: 'absolute', top: 8, left: 8, width: 18, height: 18 }}
+                    />
+                  )}
                   <div className="glasses">
                     <i />
                   </div>

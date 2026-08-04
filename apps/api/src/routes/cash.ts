@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, CashSessionStatus, CashMovementType, PaymentMethod } from '@opticore/database';
+import { prisma, CashSessionStatus, CashMovementType, PaymentMethod, SaleType } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 
@@ -59,6 +59,34 @@ async function computeExpectedByMethod(
   return expected;
 }
 
+async function computeResumoPorTipo(
+  tenantId: string,
+  unitId: string,
+  session: { openedAt: Date },
+): Promise<Record<string, { total: number; porMetodo: Record<string, number> }>> {
+  const payments = await prisma.salePayment.findMany({
+    where: {
+      createdAt: { gte: session.openedAt },
+      sale: { tenantId, unitId },
+    },
+    select: { method: true, amount: true, sale: { select: { type: true } } },
+  });
+
+  const resumo: Record<string, { total: number; porMetodo: Record<string, number> }> = {
+    [SaleType.VENDA]: { total: 0, porMetodo: {} },
+    [SaleType.CONSERTO]: { total: 0, porMetodo: {} },
+  };
+
+  for (const p of payments) {
+    const bucket = resumo[p.sale.type];
+    const amount = toNumber(p.amount);
+    bucket.total += amount;
+    bucket.porMetodo[p.method] = (bucket.porMetodo[p.method] ?? 0) + amount;
+  }
+
+  return resumo;
+}
+
 export async function cashRoutes(app: FastifyInstance): Promise<void> {
   app.get('/cash-sessions', { preHandler: requireAuth }, async (request, reply) => {
     const user = request.currentUser!;
@@ -94,7 +122,8 @@ export async function cashRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const expectedByMethod = await computeExpectedByMethod(user.tenantId, unitId, session);
-    return reply.send({ session, expectedByMethod });
+    const resumoPorTipo = await computeResumoPorTipo(user.tenantId, unitId, session);
+    return reply.send({ session, expectedByMethod, resumoPorTipo });
   });
 
   app.post('/cash-sessions/open', { preHandler: requireAuth }, async (request, reply) => {
@@ -203,7 +232,8 @@ export async function cashRoutes(app: FastifyInstance): Promise<void> {
     }
 
     if (Math.abs(divergenceTotal) > 0.01 && !notes) {
-      return reply.code(400).send({ error: 'justificativa_obrigatoria', divergenceTotal, expectedByMethod });
+      const resumoPorTipo = await computeResumoPorTipo(user.tenantId, session.unitId, session);
+      return reply.code(400).send({ error: 'justificativa_obrigatoria', divergenceTotal, expectedByMethod, resumoPorTipo });
     }
 
     const updated = await prisma.cashSession.update({
@@ -229,6 +259,7 @@ export async function cashRoutes(app: FastifyInstance): Promise<void> {
       metadata: { divergenceTotal },
     });
 
-    return reply.send({ session: updated });
+    const resumoPorTipo = await computeResumoPorTipo(user.tenantId, session.unitId, session);
+    return reply.send({ session: updated, resumoPorTipo });
   });
 }

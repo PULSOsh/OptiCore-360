@@ -261,6 +261,15 @@ export default function ArmacaoDetailPage() {
             <b style={{ fontSize: 11 }}>{frame.color ?? '—'}</b>
           </div>
           <div className="list-row">
+            <span />
+            <span style={{ fontSize: 11 }}>Preço de venda</span>
+            <b style={{ fontSize: 11 }}>
+              {frame.price
+                ? Number(frame.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                : 'não definido'}
+            </b>
+          </div>
+          <div className="list-row">
             <span style={{ fontSize: 11 }}>Aro / Ponte / Diagonal</span>
             <span />
             <b style={{ fontSize: 11 }}>

@@ -482,6 +482,7 @@ model Frame {
   model    String?
   material FrameMaterial @default(OUTRO)
   color    String?
+  price    Decimal?      @db.Decimal(10, 2)
   aro      Decimal?      @db.Decimal(4, 1)
   ponte    Decimal?      @db.Decimal(4, 1)
   diagonalMaior Decimal? @db.Decimal(4, 1)
@@ -539,6 +540,7 @@ model Lens {
   line         String
   design       LensDesign @default(MONOFOCAL)
   material     String?
+  price        Decimal?   @db.Decimal(10, 2)
   refractiveIndex Decimal? @db.Decimal(3, 2)
   treatments   String[]
   rangeSphericalMin Decimal? @db.Decimal(4, 2)

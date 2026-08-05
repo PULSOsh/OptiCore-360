@@ -159,6 +159,15 @@ export default function LenteDetailPage() {
             <span />
             <b style={{ fontSize: 11 }}>{lens.treatments.length > 0 ? lens.treatments.join(', ') : '—'}</b>
           </div>
+          <div className="list-row">
+            <span />
+            <span style={{ fontSize: 11 }}>Preço de venda</span>
+            <b style={{ fontSize: 11 }}>
+              {lens.price
+                ? Number(lens.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                : 'não definido'}
+            </b>
+          </div>
         </div>
 
         <div className="card">

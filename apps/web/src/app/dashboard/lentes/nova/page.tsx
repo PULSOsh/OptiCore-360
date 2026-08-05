@@ -13,6 +13,7 @@ export default function NovaLentePage() {
   const [line, setLine] = useState('');
   const [design, setDesign] = useState('MONOFOCAL');
   const [material, setMaterial] = useState('');
+  const [price, setPrice] = useState('');
   const [refractiveIndex, setRefractiveIndex] = useState('');
   const [treatments, setTreatments] = useState<string[]>([]);
   const [rangeSphericalMin, setRangeSphericalMin] = useState('');
@@ -36,6 +37,7 @@ export default function NovaLentePage() {
         line,
         design,
         material: material || undefined,
+        price: price ? Number(price) : undefined,
         refractiveIndex: refractiveIndex ? Number(refractiveIndex) : undefined,
         treatments,
         rangeSphericalMin: rangeSphericalMin ? Number(rangeSphericalMin) : undefined,
@@ -104,6 +106,18 @@ export default function NovaLentePage() {
               placeholder="1.50"
               value={refractiveIndex}
               onChange={(e) => setRefractiveIndex(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="price">Preço de venda (R$)</label>
+            <input
+              id="price"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="0,00"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
             />
           </div>
         </div>

@@ -10,8 +10,13 @@ export function EditarLenteForm({ lens, onSaved, onCancel }: { lens: Lens; onSav
   const [line, setLine] = useState(lens.line);
   const [design, setDesign] = useState(lens.design);
   const [material, setMaterial] = useState(lens.material ?? '');
+  const [price, setPrice] = useState(lens.price ?? '');
   const [refractiveIndex, setRefractiveIndex] = useState(lens.refractiveIndex ?? '');
   const [treatments, setTreatments] = useState(lens.treatments.join(', '));
+  const [rangeSphericalMin, setRangeSphericalMin] = useState(lens.rangeSphericalMin ?? '');
+  const [rangeSphericalMax, setRangeSphericalMax] = useState(lens.rangeSphericalMax ?? '');
+  const [rangeCylinderMin, setRangeCylinderMin] = useState(lens.rangeCylinderMin ?? '');
+  const [rangeCylinderMax, setRangeCylinderMax] = useState(lens.rangeCylinderMax ?? '');
   const [notes, setNotes] = useState(lens.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -30,11 +35,16 @@ export function EditarLenteForm({ lens, onSaved, onCancel }: { lens: Lens; onSav
         line: line.trim(),
         design,
         material: material.trim() || undefined,
+        price: price === '' ? undefined : Number(price),
         refractiveIndex: refractiveIndex === '' ? undefined : Number(refractiveIndex),
         treatments: treatments
           .split(',')
           .map((t) => t.trim())
           .filter(Boolean),
+        rangeSphericalMin: rangeSphericalMin === '' ? undefined : Number(rangeSphericalMin),
+        rangeSphericalMax: rangeSphericalMax === '' ? undefined : Number(rangeSphericalMax),
+        rangeCylinderMin: rangeCylinderMin === '' ? undefined : Number(rangeCylinderMin),
+        rangeCylinderMax: rangeCylinderMax === '' ? undefined : Number(rangeCylinderMax),
         notes: notes.trim() || undefined,
       });
       onSaved();
@@ -84,9 +94,66 @@ export function EditarLenteForm({ lens, onSaved, onCancel }: { lens: Lens; onSav
             onChange={(e) => setRefractiveIndex(e.target.value)}
           />
         </div>
+        <div className="field">
+          <label htmlFor="edit-price">Preço de venda (R$)</label>
+          <input
+            id="edit-price"
+            type="number"
+            step="0.01"
+            min="0"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+        </div>
         <div className="field" style={{ gridColumn: 'span 2' }}>
           <label htmlFor="edit-treatments">Tratamentos (separados por vírgula)</label>
           <input id="edit-treatments" value={treatments} onChange={(e) => setTreatments(e.target.value)} />
+        </div>
+      </div>
+
+      <div className="section-title" style={{ marginTop: 20 }}>
+        Faixa de fabricação
+      </div>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor="edit-sphMin">Esférico mínimo</label>
+          <input
+            id="edit-sphMin"
+            type="number"
+            step="0.25"
+            value={rangeSphericalMin}
+            onChange={(e) => setRangeSphericalMin(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="edit-sphMax">Esférico máximo</label>
+          <input
+            id="edit-sphMax"
+            type="number"
+            step="0.25"
+            value={rangeSphericalMax}
+            onChange={(e) => setRangeSphericalMax(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="edit-cylMin">Cilíndrico mínimo</label>
+          <input
+            id="edit-cylMin"
+            type="number"
+            step="0.25"
+            value={rangeCylinderMin}
+            onChange={(e) => setRangeCylinderMin(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="edit-cylMax">Cilíndrico máximo</label>
+          <input
+            id="edit-cylMax"
+            type="number"
+            step="0.25"
+            value={rangeCylinderMax}
+            onChange={(e) => setRangeCylinderMax(e.target.value)}
+          />
         </div>
         <div className="field" style={{ gridColumn: 'span 2' }}>
           <label htmlFor="edit-lens-notes">Observações</label>

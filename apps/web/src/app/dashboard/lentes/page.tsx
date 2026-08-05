@@ -80,6 +80,7 @@ export default function LentesPage() {
                   <th>Índice</th>
                   <th>Faixa esférica</th>
                   <th>Tratamentos</th>
+                  <th>Preço</th>
                 </tr>
               </thead>
               <tbody>
@@ -99,6 +100,7 @@ export default function LentesPage() {
                         : '—'}
                     </td>
                     <td>{l.treatments.length > 0 ? l.treatments.join(', ') : '—'}</td>
+                    <td>{l.price ? Number(l.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

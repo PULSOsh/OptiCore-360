@@ -835,6 +835,7 @@ export default function ClienteDetailPage() {
             <NovoOrcamentoForm
               customerId={customer.id}
               prescriptionId={latestPrescription?.id}
+              prescriptions={customer.prescriptions}
               onCreated={() => {
                 setShowNewBudget(false);
                 reload();
@@ -954,6 +955,7 @@ export default function ClienteDetailPage() {
           {showNewSale && (
             <NovaVendaForm
               customerId={customer.id}
+              prescriptions={customer.prescriptions}
               onCreated={() => {
                 setShowNewSale(false);
                 reload();

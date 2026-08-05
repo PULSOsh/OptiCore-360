@@ -484,6 +484,7 @@ export interface Frame {
   model: string | null;
   material: string;
   color: string | null;
+  price: string | null;
   aro: string | null;
   ponte: string | null;
   diagonalMaior: string | null;
@@ -498,6 +499,7 @@ export interface UpdateFrameInput {
   model?: string;
   material?: string;
   color?: string;
+  price?: number;
   aro?: number;
   ponte?: number;
   diagonalMaior?: number;
@@ -512,6 +514,7 @@ export interface CreateFrameInput {
   model?: string;
   material?: string;
   color?: string;
+  price?: number;
   aro?: number;
   ponte?: number;
   diagonalMaior?: number;
@@ -526,6 +529,7 @@ export interface Lens {
   line: string;
   design: string;
   material: string | null;
+  price: string | null;
   refractiveIndex: string | null;
   treatments: string[];
   rangeSphericalMin: string | null;
@@ -541,6 +545,7 @@ export interface CreateLensInput {
   line: string;
   design?: string;
   material?: string;
+  price?: number;
   refractiveIndex?: number;
   treatments?: string[];
   rangeSphericalMin?: number;

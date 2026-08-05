@@ -18,6 +18,7 @@ export default function NovaArmacaoPage() {
   const [model, setModel] = useState('');
   const [material, setMaterial] = useState('ACETATO');
   const [color, setColor] = useState('');
+  const [price, setPrice] = useState('');
   const [aro, setAro] = useState('');
   const [ponte, setPonte] = useState('');
   const [diagonalMaior, setDiagonalMaior] = useState('');
@@ -37,6 +38,7 @@ export default function NovaArmacaoPage() {
         model: model || undefined,
         material,
         color: color || undefined,
+        price: price ? Number(price) : undefined,
         aro: aro ? Number(aro) : undefined,
         ponte: ponte ? Number(ponte) : undefined,
         diagonalMaior: diagonalMaior ? Number(diagonalMaior) : undefined,
@@ -106,6 +108,18 @@ export default function NovaArmacaoPage() {
           <div className="field">
             <label htmlFor="color">Cor</label>
             <input id="color" value={color} onChange={(e) => setColor(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="price">Preço de venda (R$)</label>
+            <input
+              id="price"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="0,00"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+            />
           </div>
           <div className="field">
             <label htmlFor="aro">Aro (mm)</label>

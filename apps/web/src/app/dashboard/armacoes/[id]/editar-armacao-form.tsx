@@ -18,6 +18,7 @@ export function EditarArmacaoForm({
   const [model, setModel] = useState(frame.model ?? '');
   const [material, setMaterial] = useState(frame.material);
   const [color, setColor] = useState(frame.color ?? '');
+  const [price, setPrice] = useState(frame.price ?? '');
   const [aro, setAro] = useState(frame.aro ?? '');
   const [ponte, setPonte] = useState(frame.ponte ?? '');
   const [diagonalMaior, setDiagonalMaior] = useState(frame.diagonalMaior ?? '');
@@ -40,6 +41,7 @@ export function EditarArmacaoForm({
         model: model.trim() || undefined,
         material,
         color: color.trim() || undefined,
+        price: price === '' ? undefined : Number(price),
         aro: aro === '' ? undefined : Number(aro),
         ponte: ponte === '' ? undefined : Number(ponte),
         diagonalMaior: diagonalMaior === '' ? undefined : Number(diagonalMaior),
@@ -82,6 +84,17 @@ export function EditarArmacaoForm({
         <div className="field">
           <label htmlFor="edit-color">Cor</label>
           <input id="edit-color" value={color} onChange={(e) => setColor(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="edit-price">Preço de venda (R$)</label>
+          <input
+            id="edit-price"
+            type="number"
+            step="0.01"
+            min="0"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
         </div>
         <div className="field">
           <label htmlFor="edit-aro">Aro</label>

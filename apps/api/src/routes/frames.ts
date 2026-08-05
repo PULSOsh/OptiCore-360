@@ -11,6 +11,7 @@ const createFrameSchema = z.object({
   model: z.string().optional(),
   material: z.nativeEnum(FrameMaterial).optional(),
   color: z.string().optional(),
+  price: z.number().min(0).optional(),
   aro: z.number().min(0).max(80).optional(),
   ponte: z.number().min(0).max(40).optional(),
   diagonalMaior: z.number().min(0).max(90).optional(),

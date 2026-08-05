@@ -1,29 +1,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type Frame, type Lens, type CreateBudgetItemInput } from '@/lib/api';
+import { api, type Frame, type Lens, type Prescription, type CreateBudgetItemInput } from '@/lib/api';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
+import { OpticalItemRowFields, emptyOpticalItem, type OpticalItemRow } from './optical-item-row';
 
-interface ItemRow {
-  description: string;
-  frameId: string;
-  lensId: string;
-  quantity: string;
-  unitPrice: string;
-  discount: string;
-}
+type ItemRow = OpticalItemRow;
 
-const emptyItem: ItemRow = { description: '', frameId: '', lensId: '', quantity: '1', unitPrice: '', discount: '0' };
+const emptyItem = emptyOpticalItem;
 
 export function NovoOrcamentoForm({
   customerId,
   prescriptionId,
+  prescriptions,
   onCreated,
 }: {
   customerId: string;
   prescriptionId?: string;
+  prescriptions?: Prescription[];
   onCreated: () => void;
 }) {
+  const activePrescription = prescriptions?.find((p) => p.id === prescriptionId) ?? prescriptions?.[0] ?? null;
   const [frames, setFrames] = useState<Frame[]>([]);
   const [lenses, setLenses] = useState<Lens[]>([]);
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
@@ -91,84 +88,17 @@ export function NovoOrcamentoForm({
       </div>
 
       {items.map((item, index) => (
-        <div
+        <OpticalItemRowFields
           key={index}
-          className="item-row-grid"
-          style={
-            {
-              '--item-cols': '1.4fr 1fr 1fr 0.6fr 0.8fr 0.8fr auto',
-              marginBottom: 8,
-            } as React.CSSProperties
-          }
-        >
-          <div className="field">
-            <label>Descrição</label>
-            <input
-              required
-              value={item.description}
-              onChange={(e) => updateItem(index, { description: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label>Armação</label>
-            <select value={item.frameId} onChange={(e) => updateItem(index, { frameId: e.target.value })}>
-              <option value="">—</option>
-              {frames.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.brand} {f.code}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label>Lente</label>
-            <select value={item.lensId} onChange={(e) => updateItem(index, { lensId: e.target.value })}>
-              <option value="">—</option>
-              {lenses.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.manufacturer} {l.line}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label>Qtd</label>
-            <input
-              type="number"
-              min="1"
-              value={item.quantity}
-              onChange={(e) => updateItem(index, { quantity: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label>Preço</label>
-            <input
-              type="number"
-              step="0.01"
-              required
-              value={item.unitPrice}
-              onChange={(e) => updateItem(index, { unitPrice: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label>Desconto</label>
-            <input
-              type="number"
-              step="0.01"
-              value={item.discount}
-              onChange={(e) => updateItem(index, { discount: e.target.value })}
-            />
-          </div>
-          <button
-            type="button"
-            className="btn-link"
-            style={{ height: 40 }}
-            onClick={() => removeItem(index)}
-            disabled={items.length === 1}
-          >
-            <OptiCoreIcon name="remove" size={14} aria-hidden="true" /> remover
-          </button>
-        </div>
+          item={item}
+          index={index}
+          frames={frames}
+          lenses={lenses}
+          prescription={activePrescription}
+          onChange={updateItem}
+          onRemove={removeItem}
+          disableRemove={items.length === 1}
+        />
       ))}
 
       <button type="button" className="btn btn-secondary" onClick={addItem} style={{ marginTop: 8 }}>

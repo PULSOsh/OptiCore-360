@@ -164,6 +164,11 @@ export default function ArmacoesPage() {
                   </span>
                   <span className={`status ${status.className}`}>{status.label}</span>
                 </div>
+                <div style={{ marginTop: 4 }}>
+                  <b style={{ fontSize: 12 }}>
+                    {f.price ? Number(f.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'sem preço definido'}
+                  </b>
+                </div>
               </div>
             );
           })}

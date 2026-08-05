@@ -9,6 +9,7 @@ const createLensSchema = z.object({
   line: z.string().min(1),
   design: z.nativeEnum(LensDesign).optional(),
   material: z.string().optional(),
+  price: z.number().min(0).optional(),
   refractiveIndex: z.number().min(1).max(2).optional(),
   treatments: z.array(z.string()).optional(),
   rangeSphericalMin: z.number().min(-30).max(30).optional(),

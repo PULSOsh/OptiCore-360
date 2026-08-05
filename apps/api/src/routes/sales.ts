@@ -140,22 +140,46 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
-    const query = request.query as { type?: string; unitId?: string; search?: string };
+    const query = request.query as {
+      type?: string;
+      unitId?: string;
+      search?: string;
+      from?: string;
+      to?: string;
+      sellerId?: string;
+    };
     const type = query.type === SaleType.CONSERTO ? SaleType.CONSERTO : query.type === SaleType.VENDA ? SaleType.VENDA : undefined;
     const unitId = query.unitId && unitIds.includes(query.unitId) ? query.unitId : undefined;
+    const from = query.from ? new Date(query.from) : undefined;
+    const to = query.to ? new Date(query.to) : undefined;
+    if (to) to.setHours(23, 59, 59, 999);
 
     const sales = await prisma.sale.findMany({
       where: {
         tenantId: user.tenantId,
         unitId: unitId ? unitId : { in: unitIds },
         ...(type ? { type } : {}),
+        ...(query.sellerId ? { soldByUserId: query.sellerId } : {}),
+        ...(from || to
+          ? {
+              createdAt: {
+                ...(from ? { gte: from } : {}),
+                ...(to ? { lte: to } : {}),
+              },
+            }
+          : {}),
         ...(query.search
           ? { customer: { name: { contains: query.search, mode: 'insensitive' as const } } }
           : {}),
       },
-      include: { items: true, payments: true, customer: { select: { id: true, name: true } } },
+      include: {
+        items: true,
+        payments: true,
+        customer: { select: { id: true, name: true } },
+        soldBy: { select: { id: true, name: true } },
+      },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 300,
     });
 
     return reply.send({ sales: sales.map((s) => ({ ...s, ...computeSaleTotals(s) })) });

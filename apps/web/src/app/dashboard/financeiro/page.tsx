@@ -1,11 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError, type Expense, type Sale, type FinanceSummary } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
+
+const SALE_STATUS_LABEL: Record<string, { label: string; className: string }> = {
+  ABERTA: { label: 'Em aberto', className: 'attention' },
+  PARCIAL: { label: 'Parcial', className: 'attention' },
+  PAGA: { label: 'Paga', className: 'ok' },
+  CANCELADA: { label: 'Cancelada', className: 'critical' },
+};
+
+function csvEscape(value: string): string {
+  if (/[",\n;]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
 
 const EXPENSE_STATUS: Record<string, { label: string; className: string }> = {
   PENDENTE: { label: 'Pendente', className: 'attention' },
@@ -34,6 +46,83 @@ export default function FinanceiroPage() {
   const [amount, setAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const firstDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  const [report, setReport] = useState<Sale[] | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportFrom, setReportFrom] = useState(firstDayOfMonth);
+  const [reportTo, setReportTo] = useState(today);
+  const [reportType, setReportType] = useState<'' | 'VENDA' | 'CONSERTO'>('');
+  const [reportSellerId, setReportSellerId] = useState('');
+  const [reportUnitId, setReportUnitId] = useState('');
+  const [reportSearch, setReportSearch] = useState('');
+
+  async function loadReport() {
+    setReportError(null);
+    setReportLoading(true);
+    try {
+      const { sales } = await api.listAllSales({
+        from: reportFrom ? new Date(reportFrom).toISOString() : undefined,
+        to: reportTo ? new Date(reportTo).toISOString() : undefined,
+        type: reportType || undefined,
+        sellerId: reportSellerId || undefined,
+        unitId: reportUnitId || undefined,
+        search: reportSearch.trim() || undefined,
+      });
+      setReport(sales);
+    } catch (err) {
+      setReportError(
+        err instanceof ApiError && err.status === 403
+          ? 'Você não tem permissão para consultar o relatório de vendas.'
+          : 'Não foi possível carregar o relatório de vendas.',
+      );
+    } finally {
+      setReportLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sellers = useMemo(() => {
+    const map = new Map<string, string>();
+    (report ?? []).forEach((s) => {
+      if (s.soldBy) map.set(s.soldBy.id, s.soldBy.name);
+    });
+    return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [report]);
+
+  const reportTotal = (report ?? []).reduce((sum, s) => sum + s.total, 0);
+
+  function exportReportCsv() {
+    if (!report || report.length === 0) return;
+    const rows = [
+      ['Data', 'Cliente', 'Itens', 'Vendedor', 'Unidade', 'Tipo', 'Total', 'Pago', 'Status'],
+      ...report.map((s) => [
+        new Date(s.createdAt).toLocaleDateString('pt-BR'),
+        s.customer?.name ?? '—',
+        s.items.map((i) => `${i.description} x${i.quantity}`).join(' | '),
+        s.soldBy?.name ?? '—',
+        units.find((u) => u.id === s.unitId)?.name ?? s.unitId,
+        s.type === 'CONSERTO' ? 'Conserto' : 'Venda',
+        s.total.toFixed(2).replace('.', ','),
+        s.paid.toFixed(2).replace('.', ','),
+        SALE_STATUS_LABEL[s.status]?.label ?? s.status,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => csvEscape(String(c))).join(';')).join('\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `relatorio-vendas-${reportFrom || 'inicio'}-a-${reportTo || 'fim'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function reload() {
     try {
@@ -266,6 +355,142 @@ export default function FinanceiroPage() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="card table-card" style={{ marginTop: 16 }}>
+        <div className="card-title">
+          <h3>Relatório de vendas</h3>
+          <span className="muted" style={{ fontSize: 11 }}>
+            O que foi vendido, pra quem, quem vendeu e em qual dia
+          </span>
+        </div>
+
+        <div className="toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div className="field" style={{ minWidth: 130 }}>
+            <label htmlFor="reportFrom">De</label>
+            <input id="reportFrom" type="date" value={reportFrom} onChange={(e) => setReportFrom(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 130 }}>
+            <label htmlFor="reportTo">Até</label>
+            <input id="reportTo" type="date" value={reportTo} onChange={(e) => setReportTo(e.target.value)} />
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label htmlFor="reportType">Tipo</label>
+            <select id="reportType" value={reportType} onChange={(e) => setReportType(e.target.value as '' | 'VENDA' | 'CONSERTO')}>
+              <option value="">Todos</option>
+              <option value="VENDA">Venda</option>
+              <option value="CONSERTO">Conserto</option>
+            </select>
+          </div>
+          {sellers.length > 0 && (
+            <div className="field" style={{ minWidth: 160 }}>
+              <label htmlFor="reportSeller">Vendedor</label>
+              <select id="reportSeller" value={reportSellerId} onChange={(e) => setReportSellerId(e.target.value)}>
+                <option value="">Todos</option>
+                {sellers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {units.length > 1 && (
+            <div className="field" style={{ minWidth: 140 }}>
+              <label htmlFor="reportUnit">Unidade</label>
+              <select id="reportUnit" value={reportUnitId} onChange={(e) => setReportUnitId(e.target.value)}>
+                <option value="">Todas</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <label htmlFor="reportSearch">Cliente</label>
+            <input
+              id="reportSearch"
+              placeholder="Buscar por nome..."
+              value={reportSearch}
+              onChange={(e) => setReportSearch(e.target.value)}
+            />
+          </div>
+          <button className="btn btn-primary" style={{ width: 'auto', alignSelf: 'flex-end' }} onClick={loadReport} disabled={reportLoading}>
+            {reportLoading ? 'Buscando...' : 'Filtrar'}
+          </button>
+          <button
+            className="btn btn-secondary"
+            style={{ width: 'auto', alignSelf: 'flex-end' }}
+            onClick={exportReportCsv}
+            disabled={!report || report.length === 0}
+          >
+            Exportar CSV
+          </button>
+        </div>
+
+        {reportError && <div className="auth-error" style={{ marginTop: 8 }}>{reportError}</div>}
+
+        {report && report.length > 0 && (
+          <p className="muted" style={{ fontSize: 12, margin: '8px 0' }}>
+            {report.length} venda(s) · total {currency(reportTotal)}
+          </p>
+        )}
+
+        {report === null ? null : report.length === 0 ? (
+          <EmptyState
+            illustration="empty-finance"
+            title="Nenhuma venda no período"
+            description="Ajuste os filtros de data, tipo ou vendedor para ver os resultados."
+          />
+        ) : (
+          <div className="table-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Cliente</th>
+                  <th>O que vendeu</th>
+                  <th>Vendedor</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.map((s) => {
+                  const statusInfo = SALE_STATUS_LABEL[s.status] ?? { label: s.status, className: 'info' };
+                  return (
+                    <tr key={s.id}>
+                      <td>{new Date(s.createdAt).toLocaleDateString('pt-BR')}</td>
+                      <td>
+                        {s.customer ? (
+                          <Link className="btn-link" href={`/dashboard/clientes/${s.customerId}`}>
+                            {s.customer.name}
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td style={{ maxWidth: 280 }}>{s.items.map((i) => i.description).join(', ')}</td>
+                      <td>{s.soldBy?.name ?? '—'}</td>
+                      <td>{currency(s.total)}</td>
+                      <td>
+                        <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
+                      </td>
+                      <td>
+                        <Link className="btn-link" href={`/dashboard/vendas/${s.id}`}>
+                          ver
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </>
   );

@@ -640,6 +640,7 @@ export interface Sale {
   paid: number;
   balance: number;
   customer?: { id: string; name: string } | null;
+  soldBy?: { id: string; name: string } | null;
 }
 
 export interface CreatePaymentInput {
@@ -674,6 +675,9 @@ export interface ListSalesFilters {
   type?: 'VENDA' | 'CONSERTO';
   unitId?: string;
   search?: string;
+  from?: string;
+  to?: string;
+  sellerId?: string;
 }
 
 export interface Lead {
@@ -1011,6 +1015,9 @@ export const api = {
     if (filters.type) params.set('type', filters.type);
     if (filters.unitId) params.set('unitId', filters.unitId);
     if (filters.search) params.set('search', filters.search);
+    if (filters.from) params.set('from', filters.from);
+    if (filters.to) params.set('to', filters.to);
+    if (filters.sellerId) params.set('sellerId', filters.sellerId);
     const query = params.toString();
     return request<{ sales: Sale[] }>(`/sales${query ? `?${query}` : ''}`);
   },

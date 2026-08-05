@@ -104,8 +104,8 @@ export default function DispositivosPage() {
             {createdKey.apiKey}
           </div>
           <div className="list-row">
-            <span style={{ fontSize: 12 }}>Link do terminal</span>
             <span />
+            <span style={{ fontSize: 12 }}>Link do terminal</span>
             <code style={{ fontSize: 12 }}>{typeof window !== 'undefined' ? window.location.origin : ''}/pdv/conserto</code>
           </div>
           <div className="actions" style={{ marginLeft: 0, marginTop: 12, flexWrap: 'wrap', gap: 8 }}>

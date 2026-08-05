@@ -246,8 +246,14 @@ export default function EquipePage() {
                               <h3 style={{ fontSize: 12 }}>Acessos de {u.name}</h3>
                             </div>
                             {u.memberships.map((m) => (
-                              <div key={m.id} className="list-row">
-                                <span style={{ fontSize: 11 }}>{m.unit.name}</span>
+                              <div
+                                key={m.id}
+                                className="list-row"
+                                style={{ gridTemplateColumns: 'minmax(0,1fr) auto auto' }}
+                              >
+                                <span style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {m.unit.name}
+                                </span>
                                 <select
                                   style={{ height: 32, fontSize: 11 }}
                                   value={m.role.id}

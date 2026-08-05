@@ -213,33 +213,33 @@ export default function OsDetailPage() {
             <h3>Dados da OS</h3>
           </div>
           <div className="list-row">
-            <span style={{ fontSize: 11 }}>Aberta em</span>
             <span />
+            <span style={{ fontSize: 11 }}>Aberta em</span>
             <b style={{ fontSize: 11 }}>{new Date(order.openedAt ?? order.createdAt).toLocaleDateString('pt-BR')}</b>
           </div>
           <div className="list-row">
-            <span style={{ fontSize: 11 }}>Previsão de entrega</span>
             <span />
+            <span style={{ fontSize: 11 }}>Previsão de entrega</span>
             <b style={{ fontSize: 11 }}>
               {order.expectedDate ? new Date(order.expectedDate).toLocaleDateString('pt-BR') : '—'}
             </b>
           </div>
           <div className="list-row">
-            <span style={{ fontSize: 11 }}>Entregue em</span>
             <span />
+            <span style={{ fontSize: 11 }}>Entregue em</span>
             <b style={{ fontSize: 11 }}>
               {order.deliveredAt ? new Date(order.deliveredAt).toLocaleDateString('pt-BR') : '—'}
             </b>
           </div>
           <div className="list-row">
-            <span style={{ fontSize: 11 }}>Laboratório / profissional</span>
             <span />
+            <span style={{ fontSize: 11 }}>Laboratório / profissional</span>
             <b style={{ fontSize: 11 }}>{order.laboratory ?? order.professional ?? '—'}</b>
           </div>
           {!isConserto && order.notes && (
             <div className="list-row">
-              <span style={{ fontSize: 11 }}>Observações</span>
               <span />
+              <span style={{ fontSize: 11 }}>Observações</span>
               <b style={{ fontSize: 11 }}>{order.notes}</b>
             </div>
           )}
@@ -253,10 +253,10 @@ export default function OsDetailPage() {
             <>
               {order.sale.items.map((item) => (
                 <div className="list-row" key={item.id}>
+                  <span />
                   <span style={{ fontSize: 11 }}>
                     {item.description} × {item.quantity}
                   </span>
-                  <span />
                   <b style={{ fontSize: 11 }}>
                     {Number(item.unitPrice).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                   </b>
@@ -264,8 +264,8 @@ export default function OsDetailPage() {
               ))}
               {order.sale.payments?.map((p) => (
                 <div className="list-row" key={p.id}>
-                  <span style={{ fontSize: 11 }}>{PAYMENT_METHOD_LABELS[p.method] ?? p.method}</span>
                   <span />
+                  <span style={{ fontSize: 11 }}>{PAYMENT_METHOD_LABELS[p.method] ?? p.method}</span>
                   <b style={{ fontSize: 11 }}>
                     {Number(p.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                   </b>
@@ -349,10 +349,10 @@ export default function OsDetailPage() {
           ) : (
             warranties.map((w) => (
               <div className="list-row" key={w.id}>
+                <span />
                 <span style={{ fontSize: 11 }}>
                   {WARRANTY_TYPE_LABELS[w.type] ?? w.type} — {w.description}
                 </span>
-                <span />
                 <span className={`status ${w.status === 'CONCLUIDA' ? 'ok' : 'attention'}`}>{w.status}</span>
               </div>
             ))
@@ -375,8 +375,8 @@ export default function OsDetailPage() {
             <div className="timeline">
               {logs.map((log) => (
                 <div className="list-row" key={log.id}>
-                  <span style={{ fontSize: 11 }}>{log.action}</span>
                   <span />
+                  <span style={{ fontSize: 11 }}>{log.action}</span>
                   <small className="muted">{new Date(log.createdAt).toLocaleString('pt-BR')}</small>
                 </div>
               ))}

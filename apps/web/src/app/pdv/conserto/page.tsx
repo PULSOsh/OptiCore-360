@@ -225,10 +225,10 @@ function CheckoutScreen({ apiKey, onReset }: { apiKey: string; onReset: () => vo
         </div>
         {selectedCustomer ? (
           <div className="list-row">
+            <span />
             <span style={{ fontSize: 15 }}>
               <b>{selectedCustomer.name}</b> {selectedCustomer.phone ? `· ${selectedCustomer.phone}` : ''}
             </span>
-            <span />
             <button type="button" className="btn-link" onClick={() => setSelectedCustomer(null)}>
               trocar
             </button>
@@ -276,8 +276,8 @@ function CheckoutScreen({ apiKey, onReset }: { apiKey: string; onReset: () => vo
                   setCustomerResults([]);
                 }}
               >
-                <span style={{ fontSize: 15 }}>{c.name}</span>
                 <span />
+                <span style={{ fontSize: 15 }}>{c.name}</span>
                 <small className="muted">{c.phone ?? ''}</small>
               </div>
             ))}

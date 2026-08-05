@@ -178,10 +178,10 @@ export default function NovaVendaConsertoPage() {
         </div>
         {selectedCustomer ? (
           <div className="list-row">
+            <span />
             <span style={{ fontSize: 13 }}>
               <b>{selectedCustomer.name}</b> {selectedCustomer.phone ? `· ${selectedCustomer.phone}` : ''}
             </span>
-            <span />
             <button type="button" className="btn-link" onClick={() => setSelectedCustomer(null)}>
               trocar
             </button>
@@ -240,8 +240,8 @@ export default function NovaVendaConsertoPage() {
                       setCustomerResults([]);
                     }}
                   >
-                    <span style={{ fontSize: 13 }}>{c.name}</span>
                     <span />
+                    <span style={{ fontSize: 13 }}>{c.name}</span>
                     <small className="muted">{c.phone ?? c.email ?? ''}</small>
                   </div>
                 ))}

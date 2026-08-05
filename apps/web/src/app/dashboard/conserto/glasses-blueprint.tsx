@@ -74,7 +74,8 @@ export function GlassesBlueprint({
   });
 
   return (
-    <svg viewBox="0 0 640 220" style={{ width: '100%', height: 'auto', display: 'block' }}>
+    <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+    <svg viewBox="0 0 640 220" style={{ width: '100%', minWidth: 480, height: 'auto', display: 'block' }}>
       <rect x="0" y="0" width="640" height="220" fill="#0a2540" rx="12" />
       <defs>
         <pattern id="blueprint-grid" width="20" height="20" patternUnits="userSpaceOnUse">
@@ -126,5 +127,6 @@ export function GlassesBlueprint({
         {value ? GLASSES_PART_LABELS[value as GlassesPart] ?? '' : readOnly ? 'sem ponto marcado' : 'clique na peça com o problema'}
       </text>
     </svg>
+    </div>
   );
 }

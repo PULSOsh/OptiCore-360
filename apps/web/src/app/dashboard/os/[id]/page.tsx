@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, ApiError, type ServiceOrder, type Warranty, type AuditLog } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
+import { GlassesBlueprint, GLASSES_PART_LABELS, type GlassesPart } from '../../conserto/glasses-blueprint';
 
 const MONTAGEM_STAGES: { value: string; label: string }[] = [
   { value: 'AGUARDANDO_LABORATORIO', label: 'Aguardando laboratório' },
@@ -63,12 +64,22 @@ export default function OsDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [brokenPart, setBrokenPart] = useState<GlassesPart | null>(null);
+  const [hoveredPart, setHoveredPart] = useState<GlassesPart | null>(null);
+  const [intakeNotes, setIntakeNotes] = useState('');
+  const [resolutionNotes, setResolutionNotes] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [notesSaved, setNotesSaved] = useState(false);
+
   useSetCrumb(order?.customer?.name ? `OS · ${order.customer.name}` : undefined);
 
   async function reload() {
     try {
       const { serviceOrder } = await api.getServiceOrder(params.id);
       setOrder(serviceOrder);
+      setBrokenPart((serviceOrder.brokenPart as GlassesPart | null) ?? null);
+      setIntakeNotes(serviceOrder.notes ?? '');
+      setResolutionNotes(serviceOrder.resolutionNotes ?? '');
 
       if (serviceOrder.customerId) {
         api
@@ -112,6 +123,26 @@ export default function OsDetailPage() {
       window.open(URL.createObjectURL(blob), '_blank');
     } catch {
       setActionError('Não foi possível gerar a etiqueta.');
+    }
+  }
+
+  async function handleSaveNotes() {
+    if (!order) return;
+    setActionError(null);
+    setSavingNotes(true);
+    setNotesSaved(false);
+    try {
+      await api.updateServiceOrder(order.id, {
+        notes: intakeNotes.trim() || undefined,
+        resolutionNotes: resolutionNotes.trim() || undefined,
+        brokenPart,
+      });
+      setNotesSaved(true);
+      reload();
+    } catch {
+      setActionError('Não foi possível salvar as observações.');
+    } finally {
+      setSavingNotes(false);
     }
   }
 
@@ -205,7 +236,7 @@ export default function OsDetailPage() {
             <span />
             <b style={{ fontSize: 11 }}>{order.laboratory ?? order.professional ?? '—'}</b>
           </div>
-          {order.notes && (
+          {!isConserto && order.notes && (
             <div className="list-row">
               <span style={{ fontSize: 11 }}>Observações</span>
               <span />
@@ -253,6 +284,58 @@ export default function OsDetailPage() {
           )}
         </div>
       </div>
+
+      {isConserto && (
+        <div className="grid grid-2" style={{ marginTop: 16 }}>
+          <div className="card">
+            <div className="card-title">
+              <h3>Onde é o problema</h3>
+            </div>
+            <GlassesBlueprint
+              value={brokenPart}
+              hovered={hoveredPart}
+              onHover={setHoveredPart}
+              onChange={setBrokenPart}
+              readOnly={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+            />
+            {brokenPart && (
+              <div style={{ marginTop: 8 }}>
+                <span className="status attention">{GLASSES_PART_LABELS[brokenPart]}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card-title">
+              <h3>Observações</h3>
+            </div>
+            <div className="field">
+              <label htmlFor="intake-notes">De quem abriu o serviço</label>
+              <textarea
+                id="intake-notes"
+                placeholder="O que o cliente relatou / o que precisa ser feito"
+                value={intakeNotes}
+                onChange={(e) => setIntakeNotes(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ marginTop: 8 }}>
+              <label htmlFor="resolution-notes">De quem fez e finalizou o serviço</label>
+              <textarea
+                id="resolution-notes"
+                placeholder="O que foi feito pra resolver"
+                value={resolutionNotes}
+                onChange={(e) => setResolutionNotes(e.target.value)}
+              />
+            </div>
+            <div className="actions" style={{ marginLeft: 0, marginTop: 10 }}>
+              {notesSaved && <span className="status ok" style={{ marginRight: 8 }}>Salvo</span>}
+              <button className="btn btn-primary" onClick={handleSaveNotes} disabled={savingNotes}>
+                {savingNotes ? 'Salvando...' : 'Salvar observações'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-2" style={{ marginTop: 16 }}>
         <div className="card">

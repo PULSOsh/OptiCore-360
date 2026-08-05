@@ -1016,6 +1016,8 @@ model ServiceOrder {
   advanceAmount    Decimal? @db.Decimal(12, 2)
   receivableAmount Decimal? @db.Decimal(12, 2)
   notes            String?
+  brokenPart       String?
+  resolutionNotes  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

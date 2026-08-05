@@ -20,9 +20,28 @@ const CONSERTO_STAGES: ServiceOrderStatus[] = [
   ServiceOrderStatus.CANCELADA,
 ];
 
+const GLASSES_PARTS = [
+  'ARO_DIREITO',
+  'ARO_ESQUERDO',
+  'PONTE',
+  'PLAQUETA_DIREITA',
+  'PLAQUETA_ESQUERDA',
+  'DOBRADICA_DIREITA',
+  'DOBRADICA_ESQUERDA',
+  'HASTE_DIREITA',
+  'HASTE_ESQUERDA',
+] as const;
+
 const createServiceOrderSchema = z.object({
   expectedDate: z.string().datetime().optional(),
   notes: z.string().optional(),
+  brokenPart: z.enum(GLASSES_PARTS).optional(),
+});
+
+const updateServiceOrderSchema = z.object({
+  notes: z.string().optional(),
+  resolutionNotes: z.string().optional(),
+  brokenPart: z.enum(GLASSES_PARTS).nullable().optional(),
 });
 
 const updateStatusSchema = z.object({
@@ -129,7 +148,7 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(409).send({ error: 'ordem_ja_existe' });
     }
 
-    const { expectedDate, notes } = parsed.data;
+    const { expectedDate, notes, brokenPart } = parsed.data;
     const isConserto = sale.type === SaleType.CONSERTO;
 
     const serviceOrder = await prisma.serviceOrder.create({
@@ -142,6 +161,7 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
         status: isConserto ? ServiceOrderStatus.CONSERTANDO : ServiceOrderStatus.AGUARDANDO_LABORATORIO,
         expectedDate: expectedDate ? new Date(expectedDate) : undefined,
         notes,
+        brokenPart: isConserto ? brokenPart : undefined,
       },
     });
 
@@ -156,6 +176,36 @@ export async function serviceOrderRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return reply.code(201).send({ serviceOrder });
+  });
+
+  app.patch('/service-orders/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = updateServiceOrderSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const serviceOrder = await prisma.serviceOrder.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!serviceOrder) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, serviceOrder.unitId, 'serviceorder.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const updated = await prisma.serviceOrder.update({ where: { id }, data: parsed.data });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: serviceOrder.unitId,
+      action: 'serviceorder.updated',
+      entity: 'ServiceOrder',
+      entityId: id,
+    });
+
+    return reply.send({ serviceOrder: updated });
   });
 
   app.patch('/service-orders/:id/status', { preHandler: requireAuth }, async (request, reply) => {

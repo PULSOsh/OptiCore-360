@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { api, ApiError, type Customer, type CreateSaleItemInput } from '@/lib/api';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 import { useMe } from '@/lib/me-context';
+import { GlassesBlueprint, GLASSES_PART_LABELS, type GlassesPart } from '../glasses-blueprint';
 
 interface ItemRow {
   description: string;
@@ -44,6 +45,9 @@ export default function NovaVendaConsertoPage() {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [createOs, setCreateOs] = useState(true);
   const [expectedDate, setExpectedDate] = useState('');
+  const [brokenPart, setBrokenPart] = useState<GlassesPart | null>(null);
+  const [hoveredPart, setHoveredPart] = useState<GlassesPart | null>(null);
+  const [intakeNotes, setIntakeNotes] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -139,6 +143,8 @@ export default function NovaVendaConsertoPage() {
       if (createOs) {
         const { serviceOrder } = await api.createServiceOrder(sale.id, {
           expectedDate: expectedDate ? new Date(expectedDate).toISOString() : undefined,
+          notes: intakeNotes.trim() || undefined,
+          brokenPart: brokenPart ?? undefined,
         });
         router.push(`/dashboard/os/${serviceOrder.id}`);
       } else {
@@ -364,6 +370,37 @@ export default function NovaVendaConsertoPage() {
             </div>
           )}
         </div>
+
+        {createOs && (
+          <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', marginTop: 12 }}>
+            <div className="card-title">
+              <h3 style={{ fontSize: 13 }}>Onde é o problema?</h3>
+            </div>
+            <GlassesBlueprint
+              value={brokenPart}
+              hovered={hoveredPart}
+              onHover={setHoveredPart}
+              onChange={setBrokenPart}
+            />
+            {brokenPart && (
+              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="status attention">{GLASSES_PART_LABELS[brokenPart]}</span>
+                <button type="button" className="btn-link" style={{ fontSize: 11 }} onClick={() => setBrokenPart(null)}>
+                  limpar marcação
+                </button>
+              </div>
+            )}
+            <div className="field" style={{ marginTop: 12 }}>
+              <label htmlFor="intake-notes">Observação de quem está abrindo o serviço</label>
+              <textarea
+                id="intake-notes"
+                placeholder="Ex.: cliente relata que a haste soltou ao guardar no case"
+                value={intakeNotes}
+                onChange={(e) => setIntakeNotes(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 20 }}>
           <span>

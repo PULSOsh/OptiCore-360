@@ -690,15 +690,24 @@ export interface ServiceOrder {
   professional: string | null;
   laboratory: string | null;
   notes: string | null;
+  brokenPart: string | null;
+  resolutionNotes: string | null;
   createdAt: string;
   items?: ServiceOrderItem[];
   sale?: { id: string; type: string; status: string; items: SaleItem[]; payments?: SalePayment[] } | null;
   customer?: { id: string; name: string; phone?: string | null; email?: string | null };
 }
 
+export interface UpdateServiceOrderInput {
+  notes?: string;
+  resolutionNotes?: string;
+  brokenPart?: string | null;
+}
+
 export interface CreateServiceOrderInput {
   expectedDate?: string;
   notes?: string;
+  brokenPart?: string;
 }
 
 export interface Warranty {
@@ -1008,6 +1017,11 @@ export const api = {
     request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }),
+  updateServiceOrder: (id: string, input: UpdateServiceOrderInput) =>
+    request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
     }),
 
   listAuditLogs: (filters: { entity?: string; entityId?: string } = {}) => {

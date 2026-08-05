@@ -16,6 +16,7 @@ import {
   type LoyaltyInfo,
   type Warranty,
   type Lead,
+  type CrediarioDetail,
 } from '@/lib/api';
 import { useSetCrumb } from '@/lib/crumb-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
@@ -151,6 +152,13 @@ export default function ClienteDetailPage() {
   const [selectedLensId, setSelectedLensId] = useState('');
   const [compatResult, setCompatResult] = useState<CompatibilityResult | null>(null);
   const [checkingCompat, setCheckingCompat] = useState(false);
+  const [credit, setCredit] = useState<CrediarioDetail | null>(null);
+  const [creditError, setCreditError] = useState<string | null>(null);
+  const [creditLoaded, setCreditLoaded] = useState(false);
+  const [editingCredit, setEditingCredit] = useState(false);
+  const [creditLimitInput, setCreditLimitInput] = useState('');
+  const [creditBlockedInput, setCreditBlockedInput] = useState(false);
+  const [savingCredit, setSavingCredit] = useState(false);
 
   useSetCrumb(customer?.name);
 
@@ -193,6 +201,44 @@ export default function ClienteDetailPage() {
       .catch(() => setLenses([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
+
+  useEffect(() => {
+    if (tab !== 'Financeiro' || creditLoaded) return;
+    setCreditLoaded(true);
+    api
+      .getCustomerCredit(params.id)
+      .then((detail) => {
+        setCredit(detail);
+        setCreditLimitInput(detail.creditLimit !== null ? String(detail.creditLimit) : '');
+        setCreditBlockedInput(detail.creditBlocked);
+      })
+      .catch((err) => {
+        setCreditError(
+          err instanceof ApiError && err.status === 403
+            ? 'Você não tem permissão para ver os dados financeiros deste cliente.'
+            : 'Não foi possível carregar os dados financeiros.',
+        );
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, params.id]);
+
+  async function handleSaveCredit() {
+    setCreditError(null);
+    setSavingCredit(true);
+    try {
+      await api.updateCustomerCredit(params.id, {
+        creditLimit: creditLimitInput.trim() === '' ? null : Number(creditLimitInput),
+        creditBlocked: creditBlockedInput,
+      });
+      const detail = await api.getCustomerCredit(params.id);
+      setCredit(detail);
+      setEditingCredit(false);
+    } catch {
+      setCreditError('Não foi possível salvar os dados de crediário.');
+    } finally {
+      setSavingCredit(false);
+    }
+  }
 
   async function handleCheckCompatibility() {
     if (!customer || customer.prescriptions.length === 0) return;
@@ -535,8 +581,8 @@ export default function ClienteDetailPage() {
                     </button>
                   </div>
                 ) : (
-                  <button className="btn-link" onClick={() => setShowRedeem(true)}>
-                    resgatar pontos
+                  <button className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: 11 }} onClick={() => setShowRedeem(true)}>
+                    Resgatar pontos
                   </button>
                 )}
               </div>
@@ -836,35 +882,44 @@ export default function ClienteDetailPage() {
                             <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
                           </td>
                           <td>
-                            {b.status === 'RASCUNHO' && (
-                              <button
-                                className="btn-link"
-                                onClick={() => handleUpdateBudgetStatus(b.id, 'ENVIADO')}
-                              >
-                                enviar
-                              </button>
-                            )}
-                            {b.status === 'ENVIADO' && (
-                              <>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {b.status === 'RASCUNHO' && (
                                 <button
-                                  className="btn-link"
-                                  onClick={() => handleUpdateBudgetStatus(b.id, 'APROVADO')}
+                                  className="btn btn-secondary"
+                                  style={{ padding: '5px 9px', fontSize: 11 }}
+                                  onClick={() => handleUpdateBudgetStatus(b.id, 'ENVIADO')}
                                 >
-                                  aprovar
-                                </button>{' '}
-                                <button
-                                  className="btn-link"
-                                  onClick={() => handleUpdateBudgetStatus(b.id, 'RECUSADO')}
-                                >
-                                  recusar
+                                  Enviar
                                 </button>
-                              </>
-                            )}
-                            {b.status === 'APROVADO' && (
-                              <button className="btn-link" onClick={() => handleConvertBudget(b.id)}>
-                                converter em venda
-                              </button>
-                            )}
+                              )}
+                              {b.status === 'ENVIADO' && (
+                                <>
+                                  <button
+                                    className="btn btn-primary"
+                                    style={{ padding: '5px 9px', fontSize: 11 }}
+                                    onClick={() => handleUpdateBudgetStatus(b.id, 'APROVADO')}
+                                  >
+                                    Aprovar
+                                  </button>
+                                  <button
+                                    className="btn-link"
+                                    style={{ fontSize: 11 }}
+                                    onClick={() => handleUpdateBudgetStatus(b.id, 'RECUSADO')}
+                                  >
+                                    recusar
+                                  </button>
+                                </>
+                              )}
+                              {b.status === 'APROVADO' && (
+                                <button
+                                  className="btn btn-primary"
+                                  style={{ padding: '5px 9px', fontSize: 11 }}
+                                  onClick={() => handleConvertBudget(b.id)}
+                                >
+                                  Converter em venda
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -950,21 +1005,24 @@ export default function ClienteDetailPage() {
                               <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
                             </td>
                             <td>
-                              {canPay && (
-                                <button
-                                  className="btn-link"
-                                  onClick={() =>
-                                    setAddingPaymentFor(addingPaymentFor === s.id ? null : s.id)
-                                  }
-                                >
-                                  {addingPaymentFor === s.id ? 'cancelar' : 'registrar pagamento'}
-                                </button>
-                              )}{' '}
-                              {s.status !== 'CANCELADA' && (
-                                <button className="btn-link" onClick={() => handleCancelSale(s.id)}>
-                                  cancelar venda
-                                </button>
-                              )}
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                {canPay && (
+                                  <button
+                                    className="btn btn-primary"
+                                    style={{ padding: '5px 9px', fontSize: 11 }}
+                                    onClick={() =>
+                                      setAddingPaymentFor(addingPaymentFor === s.id ? null : s.id)
+                                    }
+                                  >
+                                    {addingPaymentFor === s.id ? 'Cancelar' : 'Registrar pagamento'}
+                                  </button>
+                                )}
+                                {s.status !== 'CANCELADA' && (
+                                  <button className="btn-link" style={{ fontSize: 11 }} onClick={() => handleCancelSale(s.id)}>
+                                    cancelar venda
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                           {addingPaymentFor === s.id && (
@@ -1039,8 +1097,12 @@ export default function ClienteDetailPage() {
                       {s.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                     </span>
                     <span />
-                    <button className="btn-link" onClick={() => handleCreateServiceOrder(s.id)}>
-                      abrir OS
+                    <button
+                      className="btn btn-secondary"
+                      style={{ padding: '5px 9px', fontSize: 11 }}
+                      onClick={() => handleCreateServiceOrder(s.id)}
+                    >
+                      Abrir OS
                     </button>
                   </div>
                 ))}
@@ -1083,8 +1145,12 @@ export default function ClienteDetailPage() {
                           <td>{os.deliveredAt ? new Date(os.deliveredAt).toLocaleDateString('pt-BR') : '—'}</td>
                           <td>
                             {next && (
-                              <button className="btn-link" onClick={() => handleAdvanceServiceOrder(os)}>
-                                avançar para {OS_STATUS[next]?.label.toLowerCase()}
+                              <button
+                                className="btn btn-secondary"
+                                style={{ padding: '5px 9px', fontSize: 11 }}
+                                onClick={() => handleAdvanceServiceOrder(os)}
+                              >
+                                Avançar para {OS_STATUS[next]?.label.toLowerCase()}
                               </button>
                             )}
                           </td>
@@ -1119,10 +1185,11 @@ export default function ClienteDetailPage() {
                       </span>
                       <span />
                       <button
-                        className="btn-link"
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 9px', fontSize: 11 }}
                         onClick={() => setOpeningWarrantyFor(openingWarrantyFor === s.id ? null : s.id)}
                       >
-                        {openingWarrantyFor === s.id ? 'cancelar' : 'abrir chamado'}
+                        {openingWarrantyFor === s.id ? 'Cancelar' : 'Abrir chamado'}
                       </button>
                     </div>
                     {openingWarrantyFor === s.id && (
@@ -1195,26 +1262,44 @@ export default function ClienteDetailPage() {
                             <span className={`status ${statusInfo.className}`}>{statusInfo.label}</span>
                           </td>
                           <td>
-                            {w.status === 'ABERTA' && (
-                              <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'EM_ANALISE')}>
-                                analisar
-                              </button>
-                            )}
-                            {w.status === 'EM_ANALISE' && (
-                              <>
-                                <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'APROVADA')}>
-                                  aprovar
-                                </button>{' '}
-                                <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'RECUSADA')}>
-                                  recusar
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {w.status === 'ABERTA' && (
+                                <button
+                                  className="btn btn-secondary"
+                                  style={{ padding: '5px 9px', fontSize: 11 }}
+                                  onClick={() => handleWarrantyStatus(w.id, 'EM_ANALISE')}
+                                >
+                                  Analisar
                                 </button>
-                              </>
-                            )}
-                            {w.status === 'APROVADA' && (
-                              <button className="btn-link" onClick={() => handleWarrantyStatus(w.id, 'CONCLUIDA')}>
-                                concluir
-                              </button>
-                            )}
+                              )}
+                              {w.status === 'EM_ANALISE' && (
+                                <>
+                                  <button
+                                    className="btn btn-primary"
+                                    style={{ padding: '5px 9px', fontSize: 11 }}
+                                    onClick={() => handleWarrantyStatus(w.id, 'APROVADA')}
+                                  >
+                                    Aprovar
+                                  </button>
+                                  <button
+                                    className="btn-link"
+                                    style={{ fontSize: 11 }}
+                                    onClick={() => handleWarrantyStatus(w.id, 'RECUSADA')}
+                                  >
+                                    recusar
+                                  </button>
+                                </>
+                              )}
+                              {w.status === 'APROVADA' && (
+                                <button
+                                  className="btn btn-primary"
+                                  style={{ padding: '5px 9px', fontSize: 11 }}
+                                  onClick={() => handleWarrantyStatus(w.id, 'CONCLUIDA')}
+                                >
+                                  Concluir
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1272,13 +1357,134 @@ export default function ClienteDetailPage() {
         </div>
       )}
 
+      {tab === 'Financeiro' && (
+        <>
+          {creditError && <div className="auth-error" style={{ marginBottom: 16 }}>{creditError}</div>}
+          {!credit && !creditError ? null : credit && (
+            <>
+              <div className="grid grid-3" style={{ marginBottom: 16 }}>
+                <div className="card">
+                  <small className="muted">Limite de crediário</small>
+                  <h3 style={{ fontSize: 18, margin: '4px 0 0' }}>
+                    {credit.creditLimit !== null
+                      ? credit.creditLimit.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                      : 'Sem limite definido'}
+                  </h3>
+                </div>
+                <div className="card">
+                  <small className="muted">Exposição atual</small>
+                  <h3 style={{ fontSize: 18, margin: '4px 0 0' }}>
+                    {credit.exposure.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                  </h3>
+                </div>
+                <div className="card">
+                  <small className="muted">Disponível</small>
+                  <h3 style={{ fontSize: 18, margin: '4px 0 0' }}>
+                    {credit.available !== null
+                      ? credit.available.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                      : '—'}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="card" style={{ marginBottom: 16 }}>
+                <div className="card-title">
+                  <h3>Crediário</h3>
+                  <span className={`status ${credit.creditBlocked ? 'critical' : 'ok'}`}>
+                    {credit.creditBlocked ? 'Bloqueado' : 'Liberado'}
+                  </span>
+                </div>
+                {editingCredit ? (
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="credit-limit">Limite de crediário</label>
+                      <input
+                        id="credit-limit"
+                        type="number"
+                        step="0.01"
+                        placeholder="Sem limite"
+                        value={creditLimitInput}
+                        onChange={(e) => setCreditLimitInput(e.target.value)}
+                      />
+                    </div>
+                    <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <input
+                        id="credit-blocked"
+                        type="checkbox"
+                        checked={creditBlockedInput}
+                        onChange={(e) => setCreditBlockedInput(e.target.checked)}
+                      />
+                      <label htmlFor="credit-blocked" style={{ margin: 0 }}>
+                        Bloquear crediário deste cliente
+                      </label>
+                    </div>
+                    <div className="actions" style={{ marginLeft: 0 }}>
+                      <button className="btn btn-secondary" onClick={() => setEditingCredit(false)}>
+                        Cancelar
+                      </button>
+                      <button className="btn btn-primary" onClick={handleSaveCredit} disabled={savingCredit}>
+                        {savingCredit ? 'Salvando...' : 'Salvar'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button className="btn btn-secondary" onClick={() => setEditingCredit(true)}>
+                    Editar limite / bloqueio
+                  </button>
+                )}
+              </div>
+
+              <div className="card table-card">
+                <div className="card-title" style={{ padding: '14px 16px 0' }}>
+                  <h3>Vendas em aberto</h3>
+                </div>
+                {credit.openSales.length === 0 ? (
+                  <div className="empty-state">Nenhuma venda em aberto.</div>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Total</th>
+                          <th>Saldo</th>
+                          <th>Vencimento</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {credit.openSales.map((os) => (
+                          <tr key={os.id}>
+                            <td>{os.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                            <td>{os.balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                            <td>
+                              {os.dueDate ? new Date(os.dueDate).toLocaleDateString('pt-BR') : '—'}{' '}
+                              {os.overdue && <span className="status critical">vencida</span>}
+                            </td>
+                            <td>
+                              <Link className="btn-link" href={`/dashboard/vendas/${os.id}`}>
+                                ver venda
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
       {tab !== 'Visão geral' &&
         tab !== 'Receitas' &&
         tab !== 'Medidas' &&
         tab !== 'Orçamentos' &&
         tab !== 'Compras' &&
         tab !== 'Atendimentos' &&
-        tab !== 'Documentos' && (
+        tab !== 'Documentos' &&
+        tab !== 'Financeiro' && (
         <div className="card">
           <EmptyState
             illustration="maintenance"

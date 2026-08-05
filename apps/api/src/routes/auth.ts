@@ -185,13 +185,49 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.get('/auth/me', { preHandler: requireAuth }, async (request, reply) => {
     const user = request.currentUser!;
     const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId } });
+    const permissions = Array.from(
+      new Set(user.memberships.flatMap((m) => m.role.permissions.map((rp) => rp.permission.code))),
+    );
     return reply.send({
       user: { id: user.id, name: user.name, email: user.email, isSuperAdmin: user.isSuperAdmin },
       tenant: tenant ? { id: tenant.id, name: tenant.name, plan: tenant.plan, status: tenant.status } : null,
       memberships: user.memberships.map((m) => ({
         unit: { id: m.unit.id, name: m.unit.name, type: m.unit.type },
         role: { id: m.role.id, name: m.role.name },
+        permissions: m.role.permissions.map((rp) => rp.permission.code),
       })),
+      permissions,
     });
+  });
+
+  const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8),
+  });
+
+  app.patch('/auth/password', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const parsed = changePasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const valid = await verifyPassword(user.passwordHash, parsed.data.currentPassword);
+    if (!valid) {
+      return reply.code(400).send({ error: 'senha_atual_incorreta' });
+    }
+
+    const passwordHash = await hashPassword(parsed.data.newPassword);
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      action: 'auth.password_changed',
+      entity: 'User',
+      entityId: user.id,
+    });
+
+    return reply.send({ ok: true });
   });
 }

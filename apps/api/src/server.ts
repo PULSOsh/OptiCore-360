@@ -36,6 +36,7 @@ import { deviceRoutes } from './routes/devices';
 import { devicePdvRoutes } from './routes/device-pdv';
 import { labelRoutes } from './routes/labels';
 import { inventoryRoutes } from './routes/inventory';
+import { userRoutes } from './routes/users';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -80,6 +81,7 @@ async function main() {
   await app.register(devicePdvRoutes);
   await app.register(labelRoutes);
   await app.register(inventoryRoutes);
+  await app.register(userRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

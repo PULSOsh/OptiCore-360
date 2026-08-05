@@ -64,6 +64,29 @@ export function welcomeEmailTemplate(userName: string, companyName: string): str
   );
 }
 
+export function inviteEmailTemplate(
+  userName: string,
+  companyName: string,
+  email: string,
+  tempPassword: string,
+  loginUrl: string,
+): string {
+  return layout(
+    `Você foi convidado(a) para a equipe da ${companyName}`,
+    `<p style="color:#33413c; font-size:14px; line-height:1.6;">
+       Olá, ${userName}. Sua conta no OptiCore 360 foi criada. Use os dados abaixo para o primeiro acesso:
+     </p>
+     <p style="font-size:14px; margin: 16px 0;">
+       <b>E-mail:</b> ${email}<br/>
+       <b>Senha temporária:</b> <code style="background:#eff5f1;padding:2px 6px;border-radius:6px;">${tempPassword}</code>
+     </p>
+     <p style="color:#33413c; font-size:14px; line-height:1.6;">
+       Recomendamos trocar essa senha assim que entrar, em "Minha conta".
+     </p>
+     <a href="${loginUrl}" style="display:inline-block; margin-top:8px; background:#0d3b38; color:#fff; padding:10px 18px; border-radius:10px; text-decoration:none; font-size:13px; font-weight:700;">Acessar o OptiCore 360</a>`,
+  );
+}
+
 const PLAN_LABEL: Record<string, string> = {
   BASICO: 'Básico',
   PROFISSIONAL: 'Profissional',

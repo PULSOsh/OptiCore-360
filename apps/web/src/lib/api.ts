@@ -265,7 +265,42 @@ export interface LoginInput {
 export interface MeResponse {
   user: { id: string; name: string; email: string; isSuperAdmin: boolean };
   tenant: { id: string; name: string; plan: string; status: string } | null;
-  memberships: { unit: { id: string; name: string; type: string }; role: { id: string; name: string } }[];
+  memberships: {
+    unit: { id: string; name: string; type: string };
+    role: { id: string; name: string };
+    permissions: string[];
+  }[];
+  permissions: string[];
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+}
+
+export interface TeamMembership {
+  id: string;
+  unit: { id: string; name: string };
+  role: { id: string; name: string };
+}
+
+export interface TeamUser {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  memberships: TeamMembership[];
+}
+
+export interface InviteUserInput {
+  name: string;
+  email: string;
+  unitId: string;
+  roleId: string;
 }
 
 export interface FrameTransfer {
@@ -1042,6 +1077,33 @@ export const api = {
   listUnits: () => request<{ units: Unit[] }>('/units'),
   createUnit: (input: CreateUnitInput) =>
     request<{ unit: Unit }>('/units', { method: 'POST', body: JSON.stringify(input) }),
+
+  listRoles: () => request<{ roles: Role[] }>('/roles'),
+  listUsers: () => request<{ users: TeamUser[] }>('/users'),
+  inviteUser: (input: InviteUserInput) =>
+    request<{ user: { id: string; name: string; email: string } }>('/users', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateUser: (id: string, input: { name?: string; isActive?: boolean }) =>
+    request<{ user: TeamUser }>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  addMembership: (userId: string, unitId: string, roleId: string) =>
+    request<{ membership: TeamMembership }>(`/users/${userId}/memberships`, {
+      method: 'POST',
+      body: JSON.stringify({ unitId, roleId }),
+    }),
+  updateMembership: (membershipId: string, roleId: string) =>
+    request<{ membership: TeamMembership }>(`/memberships/${membershipId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ roleId }),
+    }),
+  removeMembership: (membershipId: string) =>
+    request<{ ok: boolean }>(`/memberships/${membershipId}`, { method: 'DELETE' }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>('/auth/password', {
+      method: 'PATCH',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 
   listDevices: () => request<{ devices: Device[] }>('/devices'),
   createDevice: (input: CreateDeviceInput) =>

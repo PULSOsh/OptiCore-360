@@ -3,12 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { api, type Notification } from '@/lib/api';
+import { api, ApiError, type Notification, type MeResponse } from '@/lib/api';
 import { MeProvider, useMe } from '@/lib/me-context';
 import { CrumbProvider, useCrumb } from '@/lib/crumb-context';
 import { NAV_SECTIONS } from '@/lib/nav-config';
 import { BrandLogo } from '@/lib/brand/BrandLogo';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
+
+function visibleNavSections(me: MeResponse) {
+  const has = (code?: string) => !code || me.permissions.includes(code);
+  return NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => has(item.permission)),
+  })).filter((section) => section.items.length > 0);
+}
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -214,6 +222,128 @@ function NotificationBell() {
   );
 }
 
+function AccountMenu({ onLogout }: { onLogout: () => void }) {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setShowChangePassword(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  async function handleChangePassword(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setSuccess(false);
+    if (newPassword.length < 8) {
+      setError('A nova senha precisa ter pelo menos 8 caracteres.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setSuccess(true);
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'senha_atual_incorreta'
+          ? 'Senha atual incorreta.'
+          : 'Não foi possível trocar a senha.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function initials(name: string): string {
+    const parts = name.trim().split(/\s+/);
+    const first = parts[0]?.[0] ?? '';
+    const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+    return (first + last).toUpperCase();
+  }
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative' }}>
+      <button
+        className="avatar"
+        style={{ border: 0, cursor: 'pointer' }}
+        title={me.user.name}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {initials(me.user.name)}
+      </button>
+      {open && (
+        <div
+          className="card"
+          style={{ position: 'absolute', top: 48, right: 0, width: 280, zIndex: 70, padding: 16 }}
+        >
+          <b style={{ fontSize: 13 }}>{me.user.name}</b>
+          <div className="muted" style={{ fontSize: 11, marginBottom: 12 }}>
+            {me.user.email}
+          </div>
+
+          {error && <div className="auth-error" style={{ fontSize: 11 }}>{error}</div>}
+          {success && <div className="status ok" style={{ marginBottom: 8, display: 'inline-block' }}>Senha alterada</div>}
+
+          {showChangePassword ? (
+            <form onSubmit={handleChangePassword}>
+              <div className="field">
+                <label style={{ fontSize: 11 }}>Senha atual</label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ marginTop: 8 }}>
+                <label style={{ fontSize: 11 }}>Nova senha</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+              <div className="actions" style={{ marginLeft: 0, marginTop: 10 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowChangePassword(false)}>
+                  Cancelar
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                  {saving ? 'Salvando...' : 'Salvar'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button className="btn btn-secondary" style={{ width: '100%', marginBottom: 8 }} onClick={() => setShowChangePassword(true)}>
+              Trocar senha
+            </button>
+          )}
+
+          <button className="btn-link" style={{ fontSize: 11, marginTop: 8 }} onClick={onLogout}>
+            sair da conta
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   const me = useMe();
   const pathname = usePathname();
@@ -264,7 +394,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <nav className="nav">
-          {NAV_SECTIONS.map((section) => (
+          {visibleNavSections(me).map((section) => (
             <div key={section.section}>
               <div className="nav-section">{section.section}</div>
               {section.items.map((item) => (
@@ -325,9 +455,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <button className="icon-btn" title="Ajuda">
             <OptiCoreIcon name="help" size={20} />
           </button>
-          <div className="avatar" title={me.user.name}>
-            {initials(me.user.name)}
-          </div>
+          <AccountMenu onLogout={handleLogout} />
         </header>
 
         {children}

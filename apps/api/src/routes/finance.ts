@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, ExpenseStatus, SaleStatus } from '@opticore/database';
+import { prisma, ExpenseStatus, SaleStatus, PaymentMethod } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { computeSaleTotals, toNumber } from '../lib/sale-totals';
@@ -170,6 +170,8 @@ export async function financeRoutes(app: FastifyInstance): Promise<void> {
       prisma.salePayment.aggregate({
         _sum: { amount: true },
         where: {
+          // CREDIARIO nao e caixa recebido, e divida do cliente — nao entra no "recebido real".
+          method: { not: PaymentMethod.CREDIARIO },
           createdAt: { gte: monthStart, lt: monthEnd },
           sale: { tenantId: user.tenantId, unitId: { in: unitIds } },
         },

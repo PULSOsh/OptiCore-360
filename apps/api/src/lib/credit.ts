@@ -1,5 +1,5 @@
 import { prisma, SaleStatus, PaymentMethod, type Prisma } from '@opticore/database';
-import { toNumber } from './sale-totals';
+import { computeSaleTotals } from './sale-totals';
 
 type TxClient = Prisma.TransactionClient | typeof prisma;
 
@@ -10,24 +10,27 @@ export class CreditError extends Error {
 }
 
 /**
- * Soma o valor total ja concedido via CREDIARIO (nao o saldo em aberto):
- * pagamentos registram o valor como recebido imediatamente neste sistema,
- * entao o credito concedido nao "some" quando a venda fica com saldo zero.
+ * Saldo em aberto de vendas originadas via CREDIARIO — diminui conforme o
+ * cliente paga de verdade (SalePayment com outro metodo na mesma venda) e
+ * some quando a divida e quitada. Nao e a soma historica de tudo que ja foi
+ * concedido: isso ficaria preso no limite do cliente para sempre.
  */
 export async function getCrediarioExposure(
   client: TxClient,
   tenantId: string,
   customerId: string,
 ): Promise<number> {
-  const payments = await client.salePayment.findMany({
+  const sales = await client.sale.findMany({
     where: {
-      method: PaymentMethod.CREDIARIO,
-      sale: { tenantId, customerId, status: { not: SaleStatus.CANCELADA } },
+      tenantId,
+      customerId,
+      status: { not: SaleStatus.CANCELADA },
+      payments: { some: { method: PaymentMethod.CREDIARIO } },
     },
-    select: { amount: true },
+    include: { items: true, payments: true },
   });
 
-  return payments.reduce((sum, p) => sum + toNumber(p.amount), 0);
+  return sales.reduce((sum, s) => sum + computeSaleTotals(s).balance, 0);
 }
 
 export async function assertCreditAvailable(

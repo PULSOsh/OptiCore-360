@@ -4,10 +4,11 @@ import { prisma, BudgetStatus, SaleStatus, SaleType, PaymentMethod, StockMovemen
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
-import { computeItemsTotal, computeSaleTotals, toNumber } from '../lib/sale-totals';
+import { computeItemsTotal, computeSaleTotals, sumRealPayments } from '../lib/sale-totals';
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 import { createNotification } from '../lib/notifications';
 import { createDirectSale, CouponError, CreditError } from '../lib/sale-creation';
+import { assertCreditAvailable } from '../lib/credit';
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -232,8 +233,23 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     const { payments } = parsed.data;
     const budgetTotal = computeItemsTotal(budget.items);
-    const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
-    const status = paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= budgetTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+    const realPaidTotal = sumRealPayments(payments);
+    const crediarioAmount = payments
+      .filter((p) => p.method === PaymentMethod.CREDIARIO)
+      .reduce((sum, p) => sum + p.amount, 0);
+    const status =
+      realPaidTotal <= 0 ? SaleStatus.ABERTA : realPaidTotal >= budgetTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+
+    if (crediarioAmount > 0) {
+      try {
+        await assertCreditAvailable(prisma, user.tenantId, budget.customerId, crediarioAmount);
+      } catch (err) {
+        if (err instanceof CreditError) {
+          return reply.code(400).send({ error: err.code });
+        }
+        throw err;
+      }
+    }
 
     const { created: sale, lowStockLensIds } = await prisma.$transaction(async (tx) => {
       const created = await tx.sale.create({
@@ -335,14 +351,26 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     const { method, amount, installments, notes } = parsed.data;
 
+    if (method === PaymentMethod.CREDIARIO) {
+      try {
+        await assertCreditAvailable(prisma, user.tenantId, sale.customerId, amount);
+      } catch (err) {
+        if (err instanceof CreditError) {
+          return reply.code(400).send({ error: err.code });
+        }
+        throw err;
+      }
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       await tx.salePayment.create({
         data: { saleId: sale.id, method, amount, installments, notes },
       });
 
       const total = computeSaleTotals(sale).total;
-      const paidSoFar = sale.payments.reduce((sum, p) => sum + toNumber(p.amount), 0) + amount;
-      const nextStatus = paidSoFar >= total ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+      // CREDIARIO nao conta como recebido — venda so fecha quando o cliente paga de verdade.
+      const paidSoFar = sumRealPayments(sale.payments) + (method === PaymentMethod.CREDIARIO ? 0 : amount);
+      const nextStatus = paidSoFar >= total ? SaleStatus.PAGA : paidSoFar > 0 ? SaleStatus.PARCIAL : SaleStatus.ABERTA;
 
       return tx.sale.update({
         where: { id: sale.id },

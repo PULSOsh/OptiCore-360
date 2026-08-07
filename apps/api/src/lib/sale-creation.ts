@@ -1,6 +1,6 @@
 import { prisma, SaleStatus, SaleType, PaymentMethod, StockMovementType, type Prisma } from '@opticore/database';
 import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from './stock';
-import { computeItemsTotal } from './sale-totals';
+import { computeItemsTotal, sumRealPayments } from './sale-totals';
 import { awardLoyaltyPointsForSale } from './loyalty';
 import { applyCoupon, CouponError } from './coupons';
 import { assertCreditAvailable, CreditError } from './credit';
@@ -52,7 +52,7 @@ export async function createDirectSale(params: CreateDirectSaleParams): Promise<
   } = params;
 
   const total = computeItemsTotal(items);
-  const paidTotal = payments.reduce((sum, p) => sum + p.amount, 0);
+  const realPaidTotal = sumRealPayments(payments);
   const crediarioAmount = payments
     .filter((p) => p.method === PaymentMethod.CREDIARIO)
     .reduce((sum, p) => sum + p.amount, 0);
@@ -67,7 +67,7 @@ export async function createDirectSale(params: CreateDirectSaleParams): Promise<
     }
     const discountedTotal = total - couponDiscount;
     const status =
-      paidTotal <= 0 ? SaleStatus.ABERTA : paidTotal >= discountedTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
+      realPaidTotal <= 0 ? SaleStatus.ABERTA : realPaidTotal >= discountedTotal ? SaleStatus.PAGA : SaleStatus.PARCIAL;
 
     if (crediarioAmount > 0) {
       await assertCreditAvailable(tx, tenantId, customerId, crediarioAmount);

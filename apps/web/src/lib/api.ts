@@ -849,6 +849,9 @@ export interface CreateExpenseInput {
 
 export interface FinanceSummary {
   revenueThisMonth: number;
+  receivedThisMonth: number;
+  expensesPaidThisMonth: number;
+  netThisMonth: number;
   receivableOutstanding: number;
   payablePending: number;
   salesCountThisMonth: number;

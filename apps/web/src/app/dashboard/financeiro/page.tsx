@@ -204,11 +204,30 @@ export default function FinanceiroPage() {
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
 
+      <div className="grid grid-3" style={{ marginBottom: 8 }}>
+        <div className="card kpi neu">
+          <span className="kpi-label">Saldo real do mês</span>
+          <div className="kpi-value">{summary ? currency(summary.netThisMonth) : '—'}</div>
+          <span className={`trend ${summary && summary.netThisMonth < 0 ? 'danger' : ''}`}>
+            {summary ? 'Recebido menos despesas pagas' : ''}
+          </span>
+        </div>
+        <div className="card kpi neu">
+          <span className="kpi-label">Recebido no mês</span>
+          <div className="kpi-value">{summary ? currency(summary.receivedThisMonth) : '—'}</div>
+          <span className="trend">{summary ? `${summary.salesCountThisMonth} venda(s) no período` : ''}</span>
+        </div>
+        <div className="card kpi neu">
+          <span className="kpi-label">Despesas pagas no mês</span>
+          <div className="kpi-value">{summary ? currency(summary.expensesPaidThisMonth) : '—'}</div>
+        </div>
+      </div>
+
       <div className="grid grid-3" style={{ marginBottom: 16 }}>
         <div className="card kpi neu">
-          <span className="kpi-label">Faturamento do mês</span>
+          <span className="kpi-label">Faturado no mês (bruto)</span>
           <div className="kpi-value">{summary ? currency(summary.revenueThisMonth) : '—'}</div>
-          <span className="trend">{summary ? `${summary.salesCountThisMonth} venda(s)` : ''}</span>
+          <span className="trend warn">{summary ? 'Inclui vendas ainda não recebidas' : ''}</span>
         </div>
         <div className="card kpi neu">
           <span className="kpi-label">A receber (em aberto)</span>

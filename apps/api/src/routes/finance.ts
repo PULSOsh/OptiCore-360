@@ -142,33 +142,70 @@ export async function financeRoutes(app: FastifyInstance): Promise<void> {
 
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-    const [sales, expenses] = await Promise.all([
+    const [salesThisMonth, openSales, expenses, paymentsThisMonthAgg, expensesPaidThisMonthAgg] = await Promise.all([
       prisma.sale.findMany({
         where: {
           tenantId: user.tenantId,
           unitId: { in: unitIds },
           status: { not: SaleStatus.CANCELADA },
-          createdAt: { gte: monthStart },
+          createdAt: { gte: monthStart, lt: monthEnd },
+        },
+        include: { items: true, payments: true },
+      }),
+      // Saldo em aberto de TODAS as vendas pendentes, não só as criadas este mês —
+      // senão uma venda de meses anteriores ainda não paga some do KPI.
+      prisma.sale.findMany({
+        where: {
+          tenantId: user.tenantId,
+          unitId: { in: unitIds },
+          status: { in: [SaleStatus.ABERTA, SaleStatus.PARCIAL] },
         },
         include: { items: true, payments: true },
       }),
       prisma.expense.findMany({
         where: { tenantId: user.tenantId, unitId: { in: unitIds }, status: { not: ExpenseStatus.CANCELADO } },
       }),
+      prisma.salePayment.aggregate({
+        _sum: { amount: true },
+        where: {
+          createdAt: { gte: monthStart, lt: monthEnd },
+          sale: { tenantId: user.tenantId, unitId: { in: unitIds } },
+        },
+      }),
+      prisma.expense.aggregate({
+        _sum: { amount: true },
+        where: {
+          tenantId: user.tenantId,
+          unitId: { in: unitIds },
+          status: ExpenseStatus.PAGO,
+          paidAt: { gte: monthStart, lt: monthEnd },
+        },
+      }),
     ]);
 
-    const revenueThisMonth = sales.reduce((sum, s) => sum + computeSaleTotals(s).total, 0);
-    const receivableOutstanding = sales.reduce((sum, s) => sum + computeSaleTotals(s).balance, 0);
+    // Faturado (bruto): valor total das vendas do mês, inclui saldo ainda não recebido.
+    const revenueThisMonth = salesThisMonth.reduce((sum, s) => sum + computeSaleTotals(s).total, 0);
+    // Recebido (real): dinheiro que efetivamente entrou no caixa este mês.
+    const receivedThisMonth = toNumber(paymentsThisMonthAgg._sum.amount ?? 0);
+    // Em aberto em qualquer venda não cancelada, de qualquer data — não só deste mês.
+    const receivableOutstanding = openSales.reduce((sum, s) => sum + computeSaleTotals(s).balance, 0);
     const payablePending = expenses
       .filter((e) => e.status !== ExpenseStatus.PAGO)
       .reduce((sum, e) => sum + toNumber(e.amount), 0);
+    const expensesPaidThisMonth = toNumber(expensesPaidThisMonthAgg._sum.amount ?? 0);
+    // Saldo real do mês: o que efetivamente entrou menos o que efetivamente saiu — não conta o que só está "a receber".
+    const netThisMonth = receivedThisMonth - expensesPaidThisMonth;
 
     return reply.send({
       revenueThisMonth,
+      receivedThisMonth,
+      expensesPaidThisMonth,
+      netThisMonth,
       receivableOutstanding,
       payablePending,
-      salesCountThisMonth: sales.length,
+      salesCountThisMonth: salesThisMonth.length,
     });
   });
 }

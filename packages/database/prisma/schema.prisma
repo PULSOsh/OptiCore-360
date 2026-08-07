@@ -222,6 +222,7 @@ model Tenant {
   tasks           Task[]
   devices         Device[]
   inventoryCounts InventoryCount[]
+  installments    Installment[]
 
   @@map("tenants")
 }
@@ -674,6 +675,7 @@ model Sale {
   coupon       Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
   items        SaleItem[]
   payments     SalePayment[]
+  installments Installment[]
   serviceOrder ServiceOrder?
   loyaltyTransactions LoyaltyTransaction[]
   warranties   Warranty[]
@@ -713,10 +715,43 @@ model SalePayment {
 
   createdAt DateTime @default(now())
 
-  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  sale            Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  installmentRows Installment[]
 
   @@index([saleId])
   @@map("sale_payments")
+}
+
+enum InstallmentStatus {
+  PENDENTE
+  PAGO
+}
+
+// Parcela de um pagamento CREDIARIO: quando o cliente escolhe parcelar,
+// o valor financiado (SalePayment.amount) é dividido nessas linhas, cada
+// uma com seu proprio vencimento e status — a venda so fica quitada quando
+// todas as parcelas forem pagas (via pagamento real na venda).
+model Installment {
+  id        String            @id @default(uuid()) @db.Uuid
+  tenantId  String            @db.Uuid
+  saleId    String            @db.Uuid
+  paymentId String            @db.Uuid
+  number    Int
+  amount    Decimal           @db.Decimal(10, 2)
+  dueDate   DateTime
+  status    InstallmentStatus @default(PENDENTE)
+  paidAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sale    Sale        @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  payment SalePayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([saleId])
+  @@index([tenantId, status, dueDate])
+  @@map("installments")
 }
 
 model Lead {

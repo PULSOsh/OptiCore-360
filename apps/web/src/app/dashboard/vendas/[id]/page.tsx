@@ -141,6 +141,30 @@ export default function ComprovanteVendaPage() {
           </div>
         )}
 
+        {sale.installments.length > 0 && (
+          <div style={{ marginTop: 16 }} className="no-print">
+            <small className="muted">Parcelas do crediário</small>
+            {sale.installments.map((inst) => (
+              <div key={inst.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 4 }}>
+                <span>
+                  Parcela {inst.number}/{sale.installments.length} — vence{' '}
+                  {new Date(inst.dueDate).toLocaleDateString('pt-BR')}
+                  {inst.status === 'PAGO' ? (
+                    <span className="status ok" style={{ marginLeft: 6 }}>
+                      paga
+                    </span>
+                  ) : (
+                    <span className="status attention" style={{ marginLeft: 6 }}>
+                      pendente
+                    </span>
+                  )}
+                </span>
+                <span>{currency(Number(inst.amount))}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         <p className="muted" style={{ fontSize: 11, marginTop: 24 }}>
           Comprovante interno gerado pelo OptiCore 360. Não substitui nota fiscal (NF-e/NFC-e).
         </p>

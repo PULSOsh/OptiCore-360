@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, ApiError, type Customer, type CreateSaleItemInput } from '@/lib/api';
+import { api, ApiError, type Customer, type CreateSaleItemInput, type CreatePaymentInput } from '@/lib/api';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 import { useMe } from '@/lib/me-context';
+import { PaymentPlanFields } from '@/lib/payment-plan-fields';
 import { GlassesBlueprint, GLASSES_PART_LABELS, type GlassesPart } from '../glasses-blueprint';
 
 interface ItemRow {
@@ -15,15 +16,6 @@ interface ItemRow {
 }
 
 const emptyItem: ItemRow = { description: '', quantity: '1', unitPrice: '', discount: '0' };
-
-const PAYMENT_METHODS: { value: string; label: string }[] = [
-  { value: 'DINHEIRO', label: 'Dinheiro' },
-  { value: 'CARTAO_CREDITO', label: 'Cartão de crédito' },
-  { value: 'CARTAO_DEBITO', label: 'Cartão de débito' },
-  { value: 'PIX', label: 'Pix' },
-  { value: 'CREDIARIO', label: 'Crediário' },
-  { value: 'BOLETO', label: 'Boleto' },
-];
 
 export default function NovaVendaConsertoPage() {
   const router = useRouter();
@@ -41,8 +33,7 @@ export default function NovaVendaConsertoPage() {
   const [registering, setRegistering] = useState(false);
 
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
-  const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
-  const [paymentAmount, setPaymentAmount] = useState('');
+  const [payments, setPayments] = useState<CreatePaymentInput[]>([]);
   const [createOs, setCreateOs] = useState(true);
   const [expectedDate, setExpectedDate] = useState('');
   const [brokenPart, setBrokenPart] = useState<GlassesPart | null>(null);
@@ -130,9 +121,6 @@ export default function NovaVendaConsertoPage() {
         unitPrice: Number(item.unitPrice) || 0,
         discount: Number(item.discount) || 0,
       }));
-
-      const amount = Number(paymentAmount);
-      const payments = amount > 0 ? [{ method: paymentMethod, amount }] : [];
 
       const { sale } = await api.createDirectSale(selectedCustomer.id, {
         type: 'CONSERTO',
@@ -325,28 +313,7 @@ export default function NovaVendaConsertoPage() {
         <div className="card-title" style={{ marginTop: 20 }}>
           <h3>Pagamento (opcional na abertura)</h3>
         </div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="method">Forma de pagamento</label>
-            <select id="method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="amount">Valor pago agora</label>
-            <input
-              id="amount"
-              type="number"
-              step="0.01"
-              value={paymentAmount}
-              onChange={(e) => setPaymentAmount(e.target.value)}
-            />
-          </div>
-        </div>
+        <PaymentPlanFields total={total} onChange={setPayments} />
 
         <div className="card-title" style={{ marginTop: 20 }}>
           <h3>Acompanhamento</h3>

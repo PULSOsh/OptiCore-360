@@ -4,8 +4,11 @@ import { computeItemsTotal, sumRealPayments } from './sale-totals';
 import { awardLoyaltyPointsForSale } from './loyalty';
 import { applyCoupon, CouponError } from './coupons';
 import { assertCreditAvailable, CreditError } from './credit';
+import { buildInstallmentPlan } from './installments';
 
 export { CouponError, CreditError };
+
+const DEFAULT_INSTALLMENT_DAYS = 30;
 
 export interface DirectSaleItemInput {
   description: string;
@@ -21,6 +24,8 @@ export interface DirectSalePaymentInput {
   amount: number;
   installments: number;
   notes?: string;
+  /** Vencimento da 1a parcela (so relevante quando method = CREDIARIO). Se omitido, usa 30 dias a partir de agora. */
+  firstInstallmentDueDate?: Date;
 }
 
 export interface CreateDirectSaleParams {
@@ -94,17 +99,33 @@ export async function createDirectSale(params: CreateDirectSaleParams): Promise<
             discount: item.discount,
           })),
         },
-        payments: {
-          create: payments.map((p) => ({
-            method: p.method,
-            amount: p.amount,
-            installments: p.installments,
-            notes: p.notes,
-          })),
-        },
       },
-      include: { items: true, payments: true },
+      include: { items: true },
     });
+
+    const createdPayments = [];
+    for (const p of payments) {
+      const paymentRow = await tx.salePayment.create({
+        data: { saleId: created.id, method: p.method, amount: p.amount, installments: p.installments, notes: p.notes },
+      });
+      createdPayments.push(paymentRow);
+
+      if (p.method === PaymentMethod.CREDIARIO) {
+        const firstDue =
+          p.firstInstallmentDueDate ?? new Date(Date.now() + DEFAULT_INSTALLMENT_DAYS * 24 * 60 * 60 * 1000);
+        const plan = buildInstallmentPlan(p.amount, p.installments, firstDue);
+        await tx.installment.createMany({
+          data: plan.map((row) => ({
+            tenantId,
+            saleId: created.id,
+            paymentId: paymentRow.id,
+            number: row.number,
+            amount: row.amount,
+            dueDate: row.dueDate,
+          })),
+        });
+      }
+    }
 
     const lowStockLensIds: string[] = [];
     for (const item of created.items) {
@@ -131,7 +152,7 @@ export async function createDirectSale(params: CreateDirectSaleParams): Promise<
       saleTotal: discountedTotal,
     });
 
-    return { created, lowStockLensIds };
+    return { created: { ...created, payments: createdPayments }, lowStockLensIds };
   });
 
   return { sale: created, lowStockLensIds };

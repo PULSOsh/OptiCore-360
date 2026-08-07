@@ -1,22 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, ApiError, type Frame, type Lens, type Prescription, type CreateSaleItemInput } from '@/lib/api';
+import { api, ApiError, type Frame, type Lens, type Prescription, type CreateSaleItemInput, type CreatePaymentInput } from '@/lib/api';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
+import { PaymentPlanFields } from '@/lib/payment-plan-fields';
 import { OpticalItemRowFields, emptyOpticalItem, type OpticalItemRow } from './optical-item-row';
 
 type ItemRow = OpticalItemRow;
 
 const emptyItem = emptyOpticalItem;
-
-const PAYMENT_METHODS: { value: string; label: string }[] = [
-  { value: 'DINHEIRO', label: 'Dinheiro' },
-  { value: 'CARTAO_CREDITO', label: 'Cartão de crédito' },
-  { value: 'CARTAO_DEBITO', label: 'Cartão de débito' },
-  { value: 'PIX', label: 'Pix' },
-  { value: 'CREDIARIO', label: 'Crediário' },
-  { value: 'BOLETO', label: 'Boleto' },
-];
 
 export function NovaVendaForm({
   customerId,
@@ -31,10 +23,8 @@ export function NovaVendaForm({
   const [frames, setFrames] = useState<Frame[]>([]);
   const [lenses, setLenses] = useState<Lens[]>([]);
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
-  const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
-  const [paymentAmount, setPaymentAmount] = useState('');
+  const [payments, setPayments] = useState<CreatePaymentInput[]>([]);
   const [couponCode, setCouponCode] = useState('');
-  const [dueDate, setDueDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -76,15 +66,10 @@ export function NovaVendaForm({
         discount: Number(item.discount) || 0,
       }));
 
-      const amount = Number(paymentAmount);
-      const payments =
-        amount > 0 ? [{ method: paymentMethod, amount }] : [];
-
       await api.createDirectSale(customerId, {
         items: payloadItems,
         payments,
         couponCode: couponCode.trim() || undefined,
-        dueDate: paymentMethod === 'CREDIARIO' && dueDate ? new Date(dueDate).toISOString() : undefined,
       });
       onCreated();
     } catch (err) {
@@ -137,27 +122,9 @@ export function NovaVendaForm({
       <div className="card-title" style={{ marginTop: 20 }}>
         <h3>Pagamento (opcional na abertura)</h3>
       </div>
-      <div className="form-grid">
-        <div className="field">
-          <label htmlFor="method">Forma de pagamento</label>
-          <select id="method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-            {PAYMENT_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="amount">Valor pago agora</label>
-          <input
-            id="amount"
-            type="number"
-            step="0.01"
-            value={paymentAmount}
-            onChange={(e) => setPaymentAmount(e.target.value)}
-          />
-        </div>
+      <PaymentPlanFields total={total} onChange={setPayments} />
+
+      <div className="form-grid" style={{ marginTop: 8 }}>
         <div className="field">
           <label htmlFor="coupon">Cupom (opcional)</label>
           <input
@@ -167,12 +134,6 @@ export function NovaVendaForm({
             placeholder="BEMVINDO10"
           />
         </div>
-        {paymentMethod === 'CREDIARIO' && (
-          <div className="field">
-            <label htmlFor="dueDate">Vencimento do crediário</label>
-            <input id="dueDate" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </div>
-        )}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>

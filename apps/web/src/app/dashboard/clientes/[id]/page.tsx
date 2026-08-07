@@ -21,6 +21,7 @@ import {
 import { useSetCrumb } from '@/lib/crumb-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
+import { REAL_PAYMENT_METHODS } from '@/lib/payment-plan-fields';
 import { NovaReceitaForm } from './nova-receita-form';
 import { NovaMedidaForm } from './nova-medida-form';
 import { NovoOrcamentoForm } from './novo-orcamento-form';
@@ -158,6 +159,8 @@ export default function ClienteDetailPage() {
   const [editingCredit, setEditingCredit] = useState(false);
   const [creditLimitInput, setCreditLimitInput] = useState('');
   const [creditBlockedInput, setCreditBlockedInput] = useState(false);
+  const [payingInstallmentFor, setPayingInstallmentFor] = useState<string | null>(null);
+  const [payingInstallmentMethod, setPayingInstallmentMethod] = useState('DINHEIRO');
   const [savingCredit, setSavingCredit] = useState(false);
 
   useSetCrumb(customer?.name);
@@ -278,6 +281,19 @@ export default function ClienteDetailPage() {
       reload();
     } catch {
       setBudgetError('Não foi possível converter o orçamento em venda.');
+    }
+  }
+
+  async function handlePayInstallment(installmentId: string, method: string) {
+    setCreditError(null);
+    try {
+      await api.payInstallment(installmentId, { method });
+      const detail = await api.getCustomerCredit(params.id);
+      setCredit(detail);
+      setPayingInstallmentFor(null);
+      reload();
+    } catch {
+      setCreditError('Não foi possível registrar o recebimento da parcela.');
     }
   }
 
@@ -1455,19 +1471,80 @@ export default function ClienteDetailPage() {
                       </thead>
                       <tbody>
                         {credit.openSales.map((os) => (
-                          <tr key={os.id}>
-                            <td>{os.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
-                            <td>{os.balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
-                            <td>
-                              {os.dueDate ? new Date(os.dueDate).toLocaleDateString('pt-BR') : '—'}{' '}
-                              {os.overdue && <span className="status critical">vencida</span>}
-                            </td>
-                            <td>
-                              <Link className="btn-link" href={`/dashboard/vendas/${os.id}`}>
-                                ver venda
-                              </Link>
-                            </td>
-                          </tr>
+                          <Fragment key={os.id}>
+                            <tr>
+                              <td>{os.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                              <td>{os.balance.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                              <td>
+                                {os.installments.length === 0 && (
+                                  <>
+                                    {os.dueDate ? new Date(os.dueDate).toLocaleDateString('pt-BR') : '—'}{' '}
+                                    {os.overdue && <span className="status critical">vencida</span>}
+                                  </>
+                                )}
+                                {os.installments.length > 0 &&
+                                  `${os.installments.filter((i) => i.status === 'PAGO').length}/${os.installments.length} parcelas pagas`}
+                              </td>
+                              <td>
+                                <Link className="btn-link" href={`/dashboard/vendas/${os.id}`}>
+                                  ver venda
+                                </Link>
+                              </td>
+                            </tr>
+                            {os.installments.map((inst) => (
+                              <tr key={inst.id} style={{ background: 'rgba(47,143,130,0.04)' }}>
+                                <td colSpan={2} style={{ fontSize: 12 }}>
+                                  Parcela {inst.number}/{os.installments.length} —{' '}
+                                  {inst.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} — vence{' '}
+                                  {new Date(inst.dueDate).toLocaleDateString('pt-BR')}
+                                  {inst.status === 'PAGO' ? (
+                                    <span className="status ok" style={{ marginLeft: 6 }}>
+                                      paga
+                                    </span>
+                                  ) : inst.overdue ? (
+                                    <span className="status critical" style={{ marginLeft: 6 }}>
+                                      atrasada
+                                    </span>
+                                  ) : (
+                                    <span className="status attention" style={{ marginLeft: 6 }}>
+                                      pendente
+                                    </span>
+                                  )}
+                                </td>
+                                <td colSpan={2}>
+                                  {inst.status !== 'PAGO' &&
+                                    (payingInstallmentFor === inst.id ? (
+                                      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                                        <select
+                                          value={payingInstallmentMethod}
+                                          onChange={(e) => setPayingInstallmentMethod(e.target.value)}
+                                          style={{ height: 28, fontSize: 12 }}
+                                        >
+                                          {REAL_PAYMENT_METHODS.map((m) => (
+                                            <option key={m.value} value={m.value}>
+                                              {m.label}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        <button
+                                          className="btn-link"
+                                          onClick={() => handlePayInstallment(inst.id, payingInstallmentMethod)}
+                                        >
+                                          confirmar
+                                        </button>
+                                        <button className="btn-link" onClick={() => setPayingInstallmentFor(null)}>
+                                          cancelar
+                                        </button>
+                                      </span>
+                                    ) : (
+                                      <button className="btn-link" onClick={() => setPayingInstallmentFor(inst.id)}>
+                                        receber parcela
+                                      </button>
+                                    ))}
+                                </td>
+                              </tr>
+                            ))}
+                          </Fragment>
                         ))}
                       </tbody>
                     </table>

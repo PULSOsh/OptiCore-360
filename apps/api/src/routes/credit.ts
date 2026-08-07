@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, SaleStatus, PaymentMethod } from '@opticore/database';
+import { prisma, SaleStatus, PaymentMethod, InstallmentStatus } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { getCrediarioExposure } from '../lib/credit';
-import { computeSaleTotals } from '../lib/sale-totals';
+import { computeSaleTotals, toNumber } from '../lib/sale-totals';
 
 const updateCreditSchema = z.object({
   creditLimit: z.number().min(0).nullable().optional(),
@@ -17,6 +17,13 @@ function computeRisk(params: { creditBlocked: boolean; creditLimit: number | nul
   if (params.creditLimit != null && params.exposure >= params.creditLimit) return 'LIMITE_ATINGIDO';
   if (params.exposure > 0) return 'EM_USO';
   return 'SEM_USO';
+}
+
+function saleHasOverdue(sale: { dueDate: Date | null; installments: { status: InstallmentStatus; dueDate: Date }[] }, now: Date): boolean {
+  if (sale.installments.length > 0) {
+    return sale.installments.some((i) => i.status === InstallmentStatus.PENDENTE && i.dueDate < now);
+  }
+  return !!sale.dueDate && sale.dueDate < now;
 }
 
 export async function creditRoutes(app: FastifyInstance): Promise<void> {
@@ -39,17 +46,16 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
     const results = await Promise.all(
       customers.map(async (customer) => {
         const exposure = await getCrediarioExposure(prisma, user.tenantId, customer.id);
-        const overdueSales = await prisma.sale.findMany({
+        const crediarioSales = await prisma.sale.findMany({
           where: {
             tenantId: user.tenantId,
             customerId: customer.id,
             status: { not: SaleStatus.CANCELADA },
-            dueDate: { lt: now },
             payments: { some: { method: PaymentMethod.CREDIARIO } },
           },
-          include: { items: true, payments: true },
+          include: { items: true, payments: true, installments: true },
         });
-        const hasOverdue = overdueSales.some((s) => computeSaleTotals(s).balance > 0);
+        const hasOverdue = crediarioSales.some((s) => computeSaleTotals(s).balance > 0 && saleHasOverdue(s, now));
         const creditLimit = customer.creditLimit != null ? Number(customer.creditLimit) : null;
         return {
           id: customer.id,
@@ -84,7 +90,7 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
         status: { not: SaleStatus.CANCELADA },
         payments: { some: { method: PaymentMethod.CREDIARIO } },
       },
-      include: { items: true, payments: true },
+      include: { items: true, payments: true, installments: { orderBy: { number: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -97,7 +103,15 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
         total: s.total,
         balance: s.balance,
         dueDate: s.dueDate,
-        overdue: !!s.dueDate && new Date(s.dueDate) < now,
+        overdue: saleHasOverdue(s, now),
+        installments: s.installments.map((i) => ({
+          id: i.id,
+          number: i.number,
+          amount: toNumber(i.amount),
+          dueDate: i.dueDate,
+          status: i.status,
+          overdue: i.status === InstallmentStatus.PENDENTE && i.dueDate < now,
+        })),
       }));
 
     const exposure = await getCrediarioExposure(prisma, user.tenantId, id);

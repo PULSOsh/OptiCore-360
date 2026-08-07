@@ -1,14 +1,26 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, BudgetStatus, SaleStatus, SaleType, PaymentMethod, StockMovementType, type Prisma } from '@opticore/database';
+import {
+  prisma,
+  BudgetStatus,
+  SaleStatus,
+  SaleType,
+  PaymentMethod,
+  InstallmentStatus,
+  StockMovementType,
+  type Prisma,
+} from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
-import { computeItemsTotal, computeSaleTotals, sumRealPayments } from '../lib/sale-totals';
+import { computeItemsTotal, computeSaleTotals, sumRealPayments, toNumber } from '../lib/sale-totals';
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 import { createNotification } from '../lib/notifications';
 import { createDirectSale, CouponError, CreditError } from '../lib/sale-creation';
 import { assertCreditAvailable } from '../lib/credit';
+import { buildInstallmentPlan } from '../lib/installments';
+
+const SALE_INCLUDE = { items: true, payments: true, installments: true } as const;
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -33,6 +45,14 @@ const paymentSchema = z.object({
   method: z.nativeEnum(PaymentMethod),
   amount: z.number().min(0.01),
   installments: z.number().int().min(1).default(1),
+  notes: z.string().optional(),
+  // Vencimento da 1a parcela — so usado quando method = CREDIARIO.
+  firstInstallmentDueDate: z.string().datetime().optional(),
+});
+
+const payInstallmentSchema = z.object({
+  method: z.nativeEnum(PaymentMethod),
+  amount: z.number().min(0.01).optional(),
   notes: z.string().optional(),
 });
 
@@ -72,7 +92,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     const sales = await prisma.sale.findMany({
       where: { customerId, tenantId: user.tenantId },
-      include: { items: true, payments: true },
+      include: SALE_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
 
@@ -109,7 +129,10 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         soldByUserId: user.id,
         type,
         items,
-        payments,
+        payments: payments.map((p) => ({
+          ...p,
+          firstInstallmentDueDate: p.firstInstallmentDueDate ? new Date(p.firstInstallmentDueDate) : undefined,
+        })),
         couponCode,
         dueDate: dueDate ? new Date(dueDate) : undefined,
       }));
@@ -174,8 +197,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
           : {}),
       },
       include: {
-        items: true,
-        payments: true,
+        ...SALE_INCLUDE,
         customer: { select: { id: true, name: true } },
         soldBy: { select: { id: true, name: true } },
       },
@@ -192,7 +214,12 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     const sale = await prisma.sale.findFirst({
       where: { id, tenantId: user.tenantId },
-      include: { items: { include: { frame: true, lens: true } }, payments: true, customer: true },
+      include: {
+        items: { include: { frame: true, lens: true } },
+        payments: true,
+        installments: { orderBy: { number: 'asc' } },
+        customer: true,
+      },
     });
     if (!sale) {
       return reply.code(404).send({ error: 'nao_encontrado' });
@@ -270,17 +297,34 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
               discount: item.discount,
             })),
           },
-          payments: {
-            create: payments.map((p) => ({
-              method: p.method,
-              amount: p.amount,
-              installments: p.installments,
-              notes: p.notes,
-            })),
-          },
         },
-        include: { items: true, payments: true },
+        include: { items: true },
       });
+
+      const createdPayments = [];
+      for (const p of payments) {
+        const paymentRow = await tx.salePayment.create({
+          data: { saleId: created.id, method: p.method, amount: p.amount, installments: p.installments, notes: p.notes },
+        });
+        createdPayments.push(paymentRow);
+
+        if (p.method === PaymentMethod.CREDIARIO) {
+          const firstDue = p.firstInstallmentDueDate
+            ? new Date(p.firstInstallmentDueDate)
+            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+          const plan = buildInstallmentPlan(p.amount, p.installments, firstDue);
+          await tx.installment.createMany({
+            data: plan.map((row) => ({
+              tenantId: user.tenantId,
+              saleId: created.id,
+              paymentId: paymentRow.id,
+              number: row.number,
+              amount: row.amount,
+              dueDate: row.dueDate,
+            })),
+          });
+        }
+      }
 
       await tx.budget.update({ where: { id: budget.id }, data: { status: BudgetStatus.CONVERTIDO } });
 
@@ -309,7 +353,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         saleTotal: computeItemsTotal(created.items),
       });
 
-      return { created, lowStockLensIds };
+      return { created: { ...created, payments: createdPayments }, lowStockLensIds };
     });
 
     await writeAudit({
@@ -349,7 +393,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(409).send({ error: 'venda_cancelada' });
     }
 
-    const { method, amount, installments, notes } = parsed.data;
+    const { method, amount, installments, notes, firstInstallmentDueDate } = parsed.data;
 
     if (method === PaymentMethod.CREDIARIO) {
       try {
@@ -363,9 +407,26 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.salePayment.create({
+      const paymentRow = await tx.salePayment.create({
         data: { saleId: sale.id, method, amount, installments, notes },
       });
+
+      if (method === PaymentMethod.CREDIARIO) {
+        const firstDue = firstInstallmentDueDate
+          ? new Date(firstInstallmentDueDate)
+          : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const plan = buildInstallmentPlan(amount, installments, firstDue);
+        await tx.installment.createMany({
+          data: plan.map((row) => ({
+            tenantId: user.tenantId,
+            saleId: sale.id,
+            paymentId: paymentRow.id,
+            number: row.number,
+            amount: row.amount,
+            dueDate: row.dueDate,
+          })),
+        });
+      }
 
       const total = computeSaleTotals(sale).total;
       // CREDIARIO nao conta como recebido — venda so fecha quando o cliente paga de verdade.
@@ -375,7 +436,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return tx.sale.update({
         where: { id: sale.id },
         data: { status: nextStatus },
-        include: { items: true, payments: true },
+        include: SALE_INCLUDE,
       });
     });
 
@@ -390,6 +451,69 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return reply.code(201).send({ sale: { ...updated, ...computeSaleTotals(updated) } });
+  });
+
+  app.patch('/installments/:id/pay', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = payInstallmentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const installment = await prisma.installment.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { sale: { include: { items: true, payments: true } } },
+    });
+    if (!installment) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, installment.sale.unitId, 'sale.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+    if (installment.status === InstallmentStatus.PAGO) {
+      return reply.code(409).send({ error: 'parcela_ja_paga' });
+    }
+    if (installment.sale.status === SaleStatus.CANCELADA) {
+      return reply.code(409).send({ error: 'venda_cancelada' });
+    }
+
+    const { method, notes } = parsed.data;
+    const amount = parsed.data.amount ?? toNumber(installment.amount);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.salePayment.create({
+        data: { saleId: installment.saleId, method, amount, installments: 1, notes },
+      });
+
+      await tx.installment.update({
+        where: { id: installment.id },
+        data: { status: InstallmentStatus.PAGO, paidAt: new Date() },
+      });
+
+      const sale = installment.sale;
+      const total = computeSaleTotals(sale).total;
+      const paidSoFar = sumRealPayments(sale.payments) + (method === PaymentMethod.CREDIARIO ? 0 : amount);
+      const nextStatus = paidSoFar >= total ? SaleStatus.PAGA : paidSoFar > 0 ? SaleStatus.PARCIAL : SaleStatus.ABERTA;
+
+      return tx.sale.update({
+        where: { id: sale.id },
+        data: { status: nextStatus },
+        include: SALE_INCLUDE,
+      });
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: installment.sale.unitId,
+      action: 'installment.paid',
+      entity: 'Installment',
+      entityId: installment.id,
+      metadata: { saleId: installment.saleId, method, amount },
+    });
+
+    return reply.send({ sale: { ...updated, ...computeSaleTotals(updated) } });
   });
 
   app.patch('/sales/:id/cancel', { preHandler: requireAuth }, async (request, reply) => {

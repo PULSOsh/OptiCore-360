@@ -240,13 +240,29 @@ export interface CrediarioCustomer {
   risk: string;
 }
 
+export interface CrediarioInstallment {
+  id: string;
+  number: number;
+  amount: number;
+  dueDate: string;
+  status: string;
+  overdue: boolean;
+}
+
 export interface CrediarioDetail {
   creditLimit: number | null;
   creditBlocked: boolean;
   exposure: number;
   available: number | null;
   risk: string;
-  openSales: { id: string; total: number; balance: number; dueDate: string | null; overdue: boolean }[];
+  openSales: {
+    id: string;
+    total: number;
+    balance: number;
+    dueDate: string | null;
+    overdue: boolean;
+    installments: CrediarioInstallment[];
+  }[];
 }
 
 export interface RegisterInput {
@@ -625,6 +641,17 @@ export interface SalePayment {
   createdAt: string;
 }
 
+export interface Installment {
+  id: string;
+  saleId: string;
+  paymentId: string;
+  number: number;
+  amount: string;
+  dueDate: string;
+  status: string;
+  paidAt: string | null;
+}
+
 export interface Sale {
   id: string;
   unitId: string;
@@ -636,6 +663,7 @@ export interface Sale {
   createdAt: string;
   items: SaleItem[];
   payments: SalePayment[];
+  installments: Installment[];
   total: number;
   paid: number;
   balance: number;
@@ -647,6 +675,14 @@ export interface CreatePaymentInput {
   method: string;
   amount: number;
   installments?: number;
+  notes?: string;
+  /** Vencimento da 1a parcela — so relevante quando method = 'CREDIARIO'. */
+  firstInstallmentDueDate?: string;
+}
+
+export interface PayInstallmentInput {
+  method: string;
+  amount?: number;
   notes?: string;
 }
 
@@ -1038,6 +1074,11 @@ export const api = {
   addSalePayment: (saleId: string, input: CreatePaymentInput) =>
     request<{ sale: Sale }>(`/sales/${saleId}/payments`, {
       method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  payInstallment: (installmentId: string, input: PayInstallmentInput) =>
+    request<{ sale: Sale }>(`/installments/${installmentId}/pay`, {
+      method: 'PATCH',
       body: JSON.stringify(input),
     }),
   cancelSale: (saleId: string) =>

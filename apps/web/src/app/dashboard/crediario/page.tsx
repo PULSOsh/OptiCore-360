@@ -8,7 +8,6 @@ import { REAL_PAYMENT_METHODS } from '@/lib/payment-plan-fields';
 const RISK_LABEL: Record<string, string> = {
   BLOQUEADO: 'Bloqueado',
   INADIMPLENTE: 'Inadimplente',
-  LIMITE_ATINGIDO: 'Limite atingido',
   EM_USO: 'Em uso',
   SEM_USO: 'Sem uso',
 };
@@ -16,7 +15,6 @@ const RISK_LABEL: Record<string, string> = {
 const RISK_CLASS: Record<string, string> = {
   BLOQUEADO: 'critical',
   INADIMPLENTE: 'critical',
-  LIMITE_ATINGIDO: 'attention',
   EM_USO: 'info',
   SEM_USO: 'ok',
 };
@@ -28,11 +26,8 @@ function currency(value: number) {
 export default function CrediarioPage() {
   const [customers, setCustomers] = useState<CrediarioCustomer[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [limitInput, setLimitInput] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<CrediarioDetail | null>(null);
-  const [saving, setSaving] = useState(false);
   const [payingInstallmentFor, setPayingInstallmentFor] = useState<string | null>(null);
   const [payingInstallmentMethod, setPayingInstallmentMethod] = useState('DINHEIRO');
 
@@ -52,21 +47,6 @@ export default function CrediarioPage() {
   useEffect(() => {
     reload();
   }, []);
-
-  async function handleSaveLimit(customerId: string) {
-    setSaving(true);
-    setError(null);
-    try {
-      await api.updateCustomerCredit(customerId, { creditLimit: limitInput ? Number(limitInput) : null });
-      setEditingId(null);
-      setLimitInput('');
-      reload();
-    } catch {
-      setError('Não foi possível salvar o limite.');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function handleToggleBlock(customer: CrediarioCustomer) {
     setError(null);
@@ -111,7 +91,7 @@ export default function CrediarioPage() {
       <div className="page-head">
         <div>
           <h1>Crediário</h1>
-          <p>Limite, risco, parcelas em aberto e bloqueio por inadimplência</p>
+          <p>Risco, parcelas em aberto e bloqueio por inadimplência</p>
         </div>
       </div>
 
@@ -122,7 +102,7 @@ export default function CrediarioPage() {
           <EmptyState
             illustration="empty-finance"
             title="Nenhum cliente com crediário ainda"
-            description="Clientes com limite de crédito ou compras via crediário aparecerão aqui."
+            description="Clientes com compras via crediário aparecerão aqui."
           />
         </div>
       ) : (
@@ -133,7 +113,6 @@ export default function CrediarioPage() {
                 <tr>
                   <th>CLIENTE</th>
                   <th>EM ABERTO</th>
-                  <th>LIMITE</th>
                   <th>RISCO</th>
                   <th></th>
                 </tr>
@@ -145,39 +124,10 @@ export default function CrediarioPage() {
                       <td>{c.name}</td>
                       <td>{currency(c.exposure)}</td>
                       <td>
-                        {editingId === c.id ? (
-                          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                            <input
-                              className="input"
-                              type="number"
-                              step="0.01"
-                              style={{ width: 100, height: 32 }}
-                              value={limitInput}
-                              onChange={(e) => setLimitInput(e.target.value)}
-                              placeholder="sem limite"
-                            />
-                            <button className="btn-link" disabled={saving} onClick={() => handleSaveLimit(c.id)}>
-                              salvar
-                            </button>
-                          </div>
-                        ) : (
-                          <span>{c.creditLimit != null ? currency(c.creditLimit) : 'sem limite'}</span>
-                        )}
-                      </td>
-                      <td>
                         <span className={`status ${RISK_CLASS[c.risk] ?? 'info'}`}>{RISK_LABEL[c.risk] ?? c.risk}</span>
                       </td>
                       <td>
-                        <button
-                          className="btn-link"
-                          onClick={() => {
-                            setEditingId(c.id);
-                            setLimitInput(c.creditLimit != null ? String(c.creditLimit) : '');
-                          }}
-                        >
-                          editar limite
-                        </button>
-                        <button className="btn-link" style={{ marginLeft: 8 }} onClick={() => handleToggleBlock(c)}>
+                        <button className="btn-link" onClick={() => handleToggleBlock(c)}>
                           {c.creditBlocked ? 'desbloquear' : 'bloquear'}
                         </button>
                         <button className="btn-link" style={{ marginLeft: 8 }} onClick={() => handleExpand(c.id)}>
@@ -187,7 +137,7 @@ export default function CrediarioPage() {
                     </tr>
                     {expandedId === c.id && detail && (
                       <tr>
-                        <td colSpan={5} style={{ background: 'rgba(47,143,130,0.04)' }}>
+                        <td colSpan={4} style={{ background: 'rgba(47,143,130,0.04)' }}>
                           {detail.openSales.length === 0 ? (
                             <small className="muted">Nenhuma venda em aberto via crediário.</small>
                           ) : (

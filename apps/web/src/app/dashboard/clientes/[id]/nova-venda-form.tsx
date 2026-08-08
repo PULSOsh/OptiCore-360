@@ -83,8 +83,6 @@ export function NovaVendaForm({
         setError('Cupom ainda não está válido.');
       } else if (err instanceof ApiError && err.code === 'cliente_bloqueado') {
         setError('Este cliente está bloqueado para novas compras no crediário.');
-      } else if (err instanceof ApiError && err.code === 'limite_credito_excedido') {
-        setError('Esta venda excede o limite de crediário disponível para o cliente.');
       } else {
         setError('Não foi possível registrar a venda. Verifique os itens informados.');
       }

@@ -48,10 +48,4 @@ export async function assertCreditAvailable(
   if (customer.creditBlocked) {
     throw new CreditError('cliente_bloqueado');
   }
-  if (customer.creditLimit != null) {
-    const exposure = await getCrediarioExposure(client, tenantId, customerId);
-    if (exposure + additionalAmount > Number(customer.creditLimit)) {
-      throw new CreditError('limite_credito_excedido');
-    }
-  }
 }

@@ -234,7 +234,6 @@ export interface CreateTaskInput {
 export interface CrediarioCustomer {
   id: string;
   name: string;
-  creditLimit: number | null;
   creditBlocked: boolean;
   exposure: number;
   risk: string;
@@ -250,10 +249,8 @@ export interface CrediarioInstallment {
 }
 
 export interface CrediarioDetail {
-  creditLimit: number | null;
   creditBlocked: boolean;
   exposure: number;
-  available: number | null;
   risk: string;
   openSales: {
     id: string;
@@ -1285,8 +1282,8 @@ export const api = {
 
   listCrediarioCustomers: () => request<{ customers: CrediarioCustomer[] }>('/crediario/customers'),
   getCustomerCredit: (customerId: string) => request<CrediarioDetail>(`/customers/${customerId}/credit`),
-  updateCustomerCredit: (customerId: string, input: { creditLimit?: number | null; creditBlocked?: boolean }) =>
-    request<{ creditLimit: number | null; creditBlocked: boolean }>(`/customers/${customerId}/credit`, {
+  updateCustomerCredit: (customerId: string, input: { creditBlocked?: boolean }) =>
+    request<{ creditBlocked: boolean }>(`/customers/${customerId}/credit`, {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),

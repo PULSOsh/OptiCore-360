@@ -7,14 +7,12 @@ import { getCrediarioExposure } from '../lib/credit';
 import { computeSaleTotals, toNumber } from '../lib/sale-totals';
 
 const updateCreditSchema = z.object({
-  creditLimit: z.number().min(0).nullable().optional(),
   creditBlocked: z.boolean().optional(),
 });
 
-function computeRisk(params: { creditBlocked: boolean; creditLimit: number | null; exposure: number; hasOverdue: boolean }): string {
+function computeRisk(params: { creditBlocked: boolean; exposure: number; hasOverdue: boolean }): string {
   if (params.creditBlocked) return 'BLOQUEADO';
   if (params.hasOverdue) return 'INADIMPLENTE';
-  if (params.creditLimit != null && params.exposure >= params.creditLimit) return 'LIMITE_ATINGIDO';
   if (params.exposure > 0) return 'EM_USO';
   return 'SEM_USO';
 }
@@ -38,7 +36,7 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
       where: {
         tenantId: user.tenantId,
         unitId: { in: unitIds },
-        OR: [{ creditLimit: { not: null } }, { sales: { some: { payments: { some: { method: PaymentMethod.CREDIARIO } } } } }],
+        OR: [{ creditBlocked: true }, { sales: { some: { payments: { some: { method: PaymentMethod.CREDIARIO } } } } }],
       },
     });
 
@@ -56,14 +54,12 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
           include: { items: true, payments: true, installments: true },
         });
         const hasOverdue = crediarioSales.some((s) => computeSaleTotals(s).balance > 0 && saleHasOverdue(s, now));
-        const creditLimit = customer.creditLimit != null ? Number(customer.creditLimit) : null;
         return {
           id: customer.id,
           name: customer.name,
-          creditLimit,
           creditBlocked: customer.creditBlocked,
           exposure,
-          risk: computeRisk({ creditBlocked: customer.creditBlocked, creditLimit, exposure, hasOverdue }),
+          risk: computeRisk({ creditBlocked: customer.creditBlocked, exposure, hasOverdue }),
         };
       }),
     );
@@ -115,15 +111,12 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
       }));
 
     const exposure = await getCrediarioExposure(prisma, user.tenantId, id);
-    const creditLimit = customer.creditLimit != null ? Number(customer.creditLimit) : null;
     const hasOverdue = openSales.some((s) => s.overdue);
 
     return reply.send({
-      creditLimit,
       creditBlocked: customer.creditBlocked,
       exposure,
-      available: creditLimit != null ? creditLimit - exposure : null,
-      risk: computeRisk({ creditBlocked: customer.creditBlocked, creditLimit, exposure, hasOverdue }),
+      risk: computeRisk({ creditBlocked: customer.creditBlocked, exposure, hasOverdue }),
       openSales,
     });
   });
@@ -160,7 +153,6 @@ export async function creditRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return reply.send({
-      creditLimit: updated.creditLimit != null ? Number(updated.creditLimit) : null,
       creditBlocked: updated.creditBlocked,
     });
   });

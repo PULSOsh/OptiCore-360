@@ -157,7 +157,6 @@ export default function ClienteDetailPage() {
   const [creditError, setCreditError] = useState<string | null>(null);
   const [creditLoaded, setCreditLoaded] = useState(false);
   const [editingCredit, setEditingCredit] = useState(false);
-  const [creditLimitInput, setCreditLimitInput] = useState('');
   const [creditBlockedInput, setCreditBlockedInput] = useState(false);
   const [payingInstallmentFor, setPayingInstallmentFor] = useState<string | null>(null);
   const [payingInstallmentMethod, setPayingInstallmentMethod] = useState('DINHEIRO');
@@ -212,7 +211,6 @@ export default function ClienteDetailPage() {
       .getCustomerCredit(params.id)
       .then((detail) => {
         setCredit(detail);
-        setCreditLimitInput(detail.creditLimit !== null ? String(detail.creditLimit) : '');
         setCreditBlockedInput(detail.creditBlocked);
       })
       .catch((err) => {
@@ -230,7 +228,6 @@ export default function ClienteDetailPage() {
     setSavingCredit(true);
     try {
       await api.updateCustomerCredit(params.id, {
-        creditLimit: creditLimitInput.trim() === '' ? null : Number(creditLimitInput),
         creditBlocked: creditBlockedInput,
       });
       const detail = await api.getCustomerCredit(params.id);
@@ -1382,25 +1379,9 @@ export default function ClienteDetailPage() {
             <>
               <div className="grid grid-3" style={{ marginBottom: 16 }}>
                 <div className="card">
-                  <small className="muted">Limite de crediário</small>
-                  <h3 style={{ fontSize: 18, margin: '4px 0 0' }}>
-                    {credit.creditLimit !== null
-                      ? credit.creditLimit.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-                      : 'Sem limite definido'}
-                  </h3>
-                </div>
-                <div className="card">
                   <small className="muted">Exposição atual</small>
                   <h3 style={{ fontSize: 18, margin: '4px 0 0' }}>
                     {credit.exposure.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                  </h3>
-                </div>
-                <div className="card">
-                  <small className="muted">Disponível</small>
-                  <h3 style={{ fontSize: 18, margin: '4px 0 0' }}>
-                    {credit.available !== null
-                      ? credit.available.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-                      : '—'}
                   </h3>
                 </div>
               </div>
@@ -1414,17 +1395,6 @@ export default function ClienteDetailPage() {
                 </div>
                 {editingCredit ? (
                   <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor="credit-limit">Limite de crediário</label>
-                      <input
-                        id="credit-limit"
-                        type="number"
-                        step="0.01"
-                        placeholder="Sem limite"
-                        value={creditLimitInput}
-                        onChange={(e) => setCreditLimitInput(e.target.value)}
-                      />
-                    </div>
                     <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <input
                         id="credit-blocked"
@@ -1447,7 +1417,7 @@ export default function ClienteDetailPage() {
                   </div>
                 ) : (
                   <button className="btn btn-secondary" onClick={() => setEditingCredit(true)}>
-                    Editar limite / bloqueio
+                    Editar bloqueio
                   </button>
                 )}
               </div>

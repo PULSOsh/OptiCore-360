@@ -11,6 +11,16 @@ export interface OpticalItemRow {
   unitPrice: string;
   discount: string;
   priceTouched: boolean;
+  dnpOd: string;
+  dnpOe: string;
+  alturaOd: string;
+  alturaOe: string;
+  aro: string;
+  ponte: string;
+  diagonalMaior: string;
+  distanciaVertice: string;
+  anguloPantoscopico: string;
+  measurementNotes: string;
 }
 
 export const emptyOpticalItem: OpticalItemRow = {
@@ -21,6 +31,16 @@ export const emptyOpticalItem: OpticalItemRow = {
   unitPrice: '',
   discount: '0',
   priceTouched: false,
+  dnpOd: '',
+  dnpOe: '',
+  alturaOd: '',
+  alturaOe: '',
+  aro: '',
+  ponte: '',
+  diagonalMaior: '',
+  distanciaVertice: '',
+  anguloPantoscopico: '',
+  measurementNotes: '',
 };
 
 function catalogPrice(frame?: Frame, lens?: Lens): number {
@@ -84,6 +104,11 @@ export function OpticalItemRowFields({
     const frame = frames.find((f) => f.id === frameId);
     const lens = lenses.find((l) => l.id === item.lensId);
     const next: Partial<OpticalItemRow> = { frameId };
+    if (frame) {
+      if (!item.aro) next.aro = frame.aro ?? '';
+      if (!item.ponte) next.ponte = frame.ponte ?? '';
+      if (!item.diagonalMaior) next.diagonalMaior = frame.diagonalMaior ?? '';
+    }
     if (!item.priceTouched) {
       const price = catalogPrice(frame, lens);
       next.unitPrice = price > 0 ? String(price) : item.unitPrice;
@@ -169,6 +194,21 @@ export function OpticalItemRowFields({
         </button>
       </div>
 
+      <div className="card" style={{ marginTop: 8, padding: 12, boxShadow: 'none' }}>
+        <b style={{ fontSize: 12 }}>{'Medidas desta arma\u00e7\u00e3o'}</b>
+        <div className="form-grid" style={{ marginTop: 8 }}>
+          <div className="field"><label>DNP OD</label><input type="number" step="0.1" value={item.dnpOd} onChange={(e) => onChange(index, { dnpOd: e.target.value })} /></div>
+          <div className="field"><label>DNP OE</label><input type="number" step="0.1" value={item.dnpOe} onChange={(e) => onChange(index, { dnpOe: e.target.value })} /></div>
+          <div className="field"><label>Altura OD</label><input type="number" step="0.1" value={item.alturaOd} onChange={(e) => onChange(index, { alturaOd: e.target.value })} /></div>
+          <div className="field"><label>Altura OE</label><input type="number" step="0.1" value={item.alturaOe} onChange={(e) => onChange(index, { alturaOe: e.target.value })} /></div>
+          <div className="field"><label>Aro</label><input type="number" step="0.1" value={item.aro} onChange={(e) => onChange(index, { aro: e.target.value })} /></div>
+          <div className="field"><label>Ponte</label><input type="number" step="0.1" value={item.ponte} onChange={(e) => onChange(index, { ponte: e.target.value })} /></div>
+          <div className="field"><label>Diagonal</label><input type="number" step="0.1" value={item.diagonalMaior} onChange={(e) => onChange(index, { diagonalMaior: e.target.value })} /></div>
+          <div className="field"><label>{'Dist\u00e2ncia v\u00e9rtice'}</label><input type="number" step="0.1" value={item.distanciaVertice} onChange={(e) => onChange(index, { distanciaVertice: e.target.value })} /></div>
+          <div className="field"><label>{'\u00c2ngulo pantosc\u00f3pico'}</label><input type="number" step="0.1" value={item.anguloPantoscopico} onChange={(e) => onChange(index, { anguloPantoscopico: e.target.value })} /></div>
+        </div>
+        <div className="field" style={{ marginTop: 8 }}><label>Notas das medidas</label><textarea value={item.measurementNotes} onChange={(e) => onChange(index, { measurementNotes: e.target.value })} /></div>
+      </div>
       {selectedLens && (
         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, paddingLeft: 2 }}>
           Índice {selectedLens.refractiveIndex ? Number(selectedLens.refractiveIndex).toFixed(2) : '—'}

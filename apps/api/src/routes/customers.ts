@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, ConsentStatus } from '@opticore/database';
+import { prisma, ConsentStatus, type Prisma } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 
@@ -28,30 +28,82 @@ const createDependentSchema = z.object({
   relationship: z.string().optional(),
 });
 
+const customerListQuerySchema = z.object({
+  search: z.string().trim().min(1).max(200).optional(),
+  status: z.enum(['active', 'archived', 'all']).default('active'),
+  sort: z.enum(['recent', 'oldest', 'name_asc', 'name_desc']).default('recent'),
+  unitId: z.string().uuid().optional(),
+  createdFrom: z.string().refine((value) => !Number.isNaN(Date.parse(value)), 'data_invalida').optional(),
+  createdTo: z.string().refine((value) => !Number.isNaN(Date.parse(value)), 'data_invalida').optional(),
+});
+
+const customerArchiveSchema = z.object({
+  archived: z.boolean(),
+});
+
+const CUSTOMER_LIST_LIMIT = 100;
+
 export async function customerRoutes(app: FastifyInstance): Promise<void> {
   app.get('/customers', { preHandler: requireAuth }, async (request, reply) => {
     const user = request.currentUser!;
-    if (!user.memberships.some((m) => hasPermission(user, m.unitId, 'customer.view'))) {
+    const allowedUnitIds = user.memberships
+      .filter((membership) => hasPermission(user, membership.unitId, 'customer.view'))
+      .map((membership) => membership.unitId);
+    if (allowedUnitIds.length === 0) {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
-    const unitIds = user.memberships
-      .filter((m) => hasPermission(user, m.unitId, 'customer.view'))
-      .map((m) => m.unitId);
 
-    const query = request.query as { search?: string };
-    const customers = await prisma.customer.findMany({
-      where: {
-        tenantId: user.tenantId,
-        unitId: { in: unitIds },
-        ...(query.search
-          ? { name: { contains: query.search, mode: 'insensitive' as const } }
-          : {}),
-      },
-      orderBy: { name: 'asc' },
-      take: 100,
-    });
+    const parsed = customerListQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+    const { search, status, sort, unitId, createdFrom, createdTo } = parsed.data;
+    if (unitId && !allowedUnitIds.includes(unitId)) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+    const createdToDate = createdTo ? new Date(createdTo) : undefined;
+    if (createdToDate && createdTo && /^\d{4}-\d{2}-\d{2}$/.test(createdTo)) {
+      createdToDate.setUTCHours(23, 59, 59, 999);
+    }
 
-    return reply.send({ customers });
+    const where: Prisma.CustomerWhereInput = {
+      tenantId: user.tenantId,
+      unitId: unitId ?? { in: allowedUnitIds },
+      ...(status === 'active' ? { isActive: true } : status === 'archived' ? { isActive: false } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              { phone: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+              { cpf: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(createdFrom || createdTo
+        ? {
+            createdAt: {
+              ...(createdFrom ? { gte: new Date(createdFrom) } : {}),
+              ...(createdToDate ? { lte: createdToDate } : {}),
+            },
+          }
+        : {}),
+    };
+    const orderBy: Prisma.CustomerOrderByWithRelationInput[] =
+      sort === 'oldest'
+        ? [{ createdAt: 'asc' }, { id: 'asc' }]
+        : sort === 'name_asc'
+          ? [{ name: 'asc' }, { id: 'asc' }]
+          : sort === 'name_desc'
+            ? [{ name: 'desc' }, { id: 'asc' }]
+            : [{ createdAt: 'desc' }, { id: 'desc' }];
+
+    const [customers, total] = await prisma.$transaction([
+      prisma.customer.findMany({ where, orderBy, take: CUSTOMER_LIST_LIMIT }),
+      prisma.customer.count({ where }),
+    ]);
+
+    return reply.send({ customers, total });
   });
 
   app.post('/customers', { preHandler: requireAuth }, async (request, reply) => {
@@ -138,6 +190,41 @@ export async function customerRoutes(app: FastifyInstance): Promise<void> {
       action: 'customer.updated',
       entity: 'Customer',
       entityId: id,
+    });
+
+    return reply.send({ customer });
+  });
+
+  app.patch('/customers/:id/archive', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = customerArchiveSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const existing = await prisma.customer.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!existing) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, existing.unitId, 'customer.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const isActive = !parsed.data.archived;
+    const customer = await prisma.customer.update({
+      where: { id },
+      data: { isActive },
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: existing.unitId,
+      action: parsed.data.archived ? 'customer.archived' : 'customer.restored',
+      entity: 'Customer',
+      entityId: id,
+      metadata: { previousIsActive: existing.isActive, isActive },
     });
 
     return reply.send({ customer });

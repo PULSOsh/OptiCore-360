@@ -19,8 +19,13 @@ import { createNotification } from '../lib/notifications';
 import { createDirectSale, CouponError, CreditError } from '../lib/sale-creation';
 import { assertCreditAvailable } from '../lib/credit';
 import { buildInstallmentPlan } from '../lib/installments';
+import { measurementSchema } from './measurements';
 
-const SALE_INCLUDE = { items: true, payments: true, installments: true } as const;
+const SALE_INCLUDE = {
+  items: { include: { measurement: true } },
+  payments: true,
+  installments: true,
+} as const;
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -67,6 +72,7 @@ const directSaleItemSchema = z.object({
   quantity: z.number().int().min(1).default(1),
   unitPrice: z.number().min(0),
   discount: z.number().min(0).default(0),
+  measurement: measurementSchema.omit({ frameId: true }).optional(),
 });
 
 const createDirectSaleSchema = z.object({
@@ -119,7 +125,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
 
     const { type, items, payments, couponCode, dueDate } = parsed.data;
 
-    let sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
+    let sale: Prisma.SaleGetPayload<{ include: { items: { include: { measurement: true } }; payments: true } }>;
     let lowStockLensIds: string[];
     try {
       ({ sale, lowStockLensIds } = await createDirectSale({
@@ -215,7 +221,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const sale = await prisma.sale.findFirst({
       where: { id, tenantId: user.tenantId },
       include: {
-        items: { include: { frame: true, lens: true } },
+        items: { include: { frame: true, lens: true, measurement: true } },
         payments: true,
         installments: { orderBy: { number: 'asc' } },
         customer: true,
@@ -298,7 +304,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
             })),
           },
         },
-        include: { items: true },
+        include: { items: { include: { measurement: true } } },
       });
 
       const createdPayments = [];

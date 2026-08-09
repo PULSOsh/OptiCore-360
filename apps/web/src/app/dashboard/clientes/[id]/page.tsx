@@ -7,6 +7,7 @@ import {
   api,
   ApiError,
   type CustomerDetail,
+  type Prescription,
   type Measurement,
   type Lens,
   type CompatibilityResult,
@@ -138,6 +139,9 @@ export default function ClienteDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('Visão geral');
   const [showNewPrescription, setShowNewPrescription] = useState(false);
+  const [editingPrescription, setEditingPrescription] = useState<Prescription | null>(null);
+  const [recordActionError, setRecordActionError] = useState<string | null>(null);
+  const [recordActionBusy, setRecordActionBusy] = useState(false);
   const [showNewMeasurement, setShowNewMeasurement] = useState(false);
   const [showNewBudget, setShowNewBudget] = useState(false);
   const [showNewSale, setShowNewSale] = useState(false);
@@ -240,14 +244,40 @@ export default function ClienteDetailPage() {
     }
   }
 
+  async function handleCustomerArchive() {
+    if (!customer || !window.confirm(`${customer.isActive ? 'Arquivar' : 'Restaurar'} este cliente?`)) return;
+    setRecordActionBusy(true); setRecordActionError(null);
+    try { await api.archiveCustomer(customer.id, customer.isActive); await reload(); }
+    catch { setRecordActionError('Falha ao alterar o status do cliente.'); }
+    finally { setRecordActionBusy(false); }
+  }
+
+  async function handlePrescriptionArchive(prescription: Prescription) {
+    const archived = !prescription.archivedAt;
+    if (!window.confirm(`${archived ? 'Arquivar' : 'Restaurar'} esta receita?`)) return;
+    setRecordActionBusy(true); setRecordActionError(null);
+    try { await api.archivePrescription(prescription.id, archived); await reload(); }
+    catch { setRecordActionError('Falha ao alterar o status da receita.'); }
+    finally { setRecordActionBusy(false); }
+  }
+
+  async function handlePrescriptionDelete(prescription: Prescription) {
+    if (!window.confirm('Excluir permanentemente esta receita? Esta operacao nao pode ser desfeita.')) return;
+    setRecordActionBusy(true); setRecordActionError(null);
+    try { await api.deletePrescription(prescription.id); setEditingPrescription(null); await reload(); }
+    catch (err) { setRecordActionError(err instanceof ApiError && err.status === 409 ? 'A receita possui registros relacionados. Arquive-a.' : 'Falha ao excluir a receita.'); }
+    finally { setRecordActionBusy(false); }
+  }
+
+
   async function handleCheckCompatibility() {
-    if (!customer || customer.prescriptions.length === 0) return;
+    if (!customer || !customer.prescriptions.some((prescription) => !prescription.archivedAt)) return;
     setCheckingCompat(true);
     setCompatResult(null);
     try {
       const latestMeasurement = measurements[0];
       const result = await api.checkCompatibility({
-        prescriptionId: customer.prescriptions[0].id,
+        prescriptionId: customer.prescriptions.find((p) => !p.archivedAt)!.id,
         lensId: selectedLensId || undefined,
         frameId: latestMeasurement?.frameId ?? undefined,
         measurementId: latestMeasurement?.id,
@@ -428,7 +458,7 @@ export default function ClienteDetailPage() {
     return null;
   }
 
-  const latestPrescription = customer.prescriptions[0];
+  const latestPrescription = customer.prescriptions.find((p) => !p.archivedAt);
   const today = new Date();
   const memberSince = new Date(customer.createdAt).getFullYear();
   const age = ageFromBirthDate(customer.birthDate);
@@ -468,11 +498,15 @@ export default function ClienteDetailPage() {
             <button className="btn btn-secondary" onClick={() => setShowEditCustomer((v) => !v)}>
               {showEditCustomer ? 'Cancelar edição' : 'Editar cliente'}
             </button>
+            <button className="btn btn-secondary" onClick={handleCustomerArchive} disabled={recordActionBusy}>
+              {customer.isActive ? 'Arquivar cliente' : 'Restaurar cliente'}
+            </button>
           </div>
         </div>
       </div>
 
       {funnelError && <div className="auth-error" style={{ marginBottom: 16 }}>{funnelError}</div>}
+      {recordActionError && <div className="auth-error" role="alert" style={{ marginBottom: 16 }}>{recordActionError}</div>}
 
       {showEditCustomer && (
         <EditarClienteForm
@@ -652,6 +686,14 @@ export default function ClienteDetailPage() {
             />
           )}
 
+          {editingPrescription && <NovaReceitaForm
+            customerId={customer.id}
+            prescription={editingPrescription}
+            onCancel={() => setEditingPrescription(null)}
+            onCreated={() => { setEditingPrescription(null); reload(); }}
+          />}
+
+
           <div className="card table-card">
             {customer.prescriptions.length === 0 ? (
               <EmptyState
@@ -674,6 +716,7 @@ export default function ClienteDetailPage() {
                       <th>Profissional</th>
                       <th>OD</th>
                       <th>OE</th>
+                      <th>Opcoes</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -689,6 +732,14 @@ export default function ClienteDetailPage() {
                           <td>{p.professionalName ?? '—'}</td>
                           <td>{formatEyeFull(p.odSpherical, p.odCylinder, p.odAxis)}</td>
                           <td>{formatEyeFull(p.oeSpherical, p.oeCylinder, p.oeAxis)}</td>
+                          <td><div className="actions" style={{ marginLeft: 0 }}>
+                            <button type="button" className="btn-link" disabled={recordActionBusy || Boolean(p.archivedAt)} onClick={() => setEditingPrescription(p)}>Editar</button>
+                            <button type="button" className="btn-link" disabled={recordActionBusy} onClick={() => handlePrescriptionArchive(p)}>{p.archivedAt ? 'Restaurar' : 'Arquivar'}</button>
+                            <button type="button" className="btn-link" disabled={recordActionBusy} onClick={() => handlePrescriptionDelete(p)}>Excluir</button>
+                            {p.archivedAt && <span className="status attention">arquivada</span>}
+                          </div></td>
+
+
                         </tr>
                       );
                     })}

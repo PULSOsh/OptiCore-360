@@ -4,7 +4,7 @@ import { prisma } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 
-const measurementSchema = z.object({
+export const measurementSchema = z.object({
   frameId: z.string().uuid().optional(),
   dnpOd: z.number().min(0).max(50).optional(),
   dnpOe: z.number().min(0).max(50).optional(),

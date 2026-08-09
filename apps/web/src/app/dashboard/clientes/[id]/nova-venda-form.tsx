@@ -10,6 +10,13 @@ type ItemRow = OpticalItemRow;
 
 const emptyItem = emptyOpticalItem;
 
+function toMeasurement(item: ItemRow) {
+  const values = [item.dnpOd, item.dnpOe, item.alturaOd, item.alturaOe, item.aro, item.ponte, item.diagonalMaior, item.distanciaVertice, item.anguloPantoscopico, item.measurementNotes];
+  if (!values.some(Boolean)) return undefined;
+  const numberOrUndefined = (value: string) => value ? Number(value) : undefined;
+  return { frameId: item.frameId || undefined, dnpOd: numberOrUndefined(item.dnpOd), dnpOe: numberOrUndefined(item.dnpOe), alturaOd: numberOrUndefined(item.alturaOd), alturaOe: numberOrUndefined(item.alturaOe), aro: numberOrUndefined(item.aro), ponte: numberOrUndefined(item.ponte), diagonalMaior: numberOrUndefined(item.diagonalMaior), distanciaVertice: numberOrUndefined(item.distanciaVertice), anguloPantoscopico: numberOrUndefined(item.anguloPantoscopico), notes: item.measurementNotes || undefined };
+}
+
 export function NovaVendaForm({
   customerId,
   prescriptions,
@@ -19,7 +26,7 @@ export function NovaVendaForm({
   prescriptions?: Prescription[];
   onCreated: () => void;
 }) {
-  const activePrescription = prescriptions?.[0] ?? null;
+  const activePrescription = prescriptions?.find((prescription) => !prescription.archivedAt) ?? null;
   const [frames, setFrames] = useState<Frame[]>([]);
   const [lenses, setLenses] = useState<Lens[]>([]);
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
@@ -64,6 +71,7 @@ export function NovaVendaForm({
         quantity: Number(item.quantity) || 1,
         unitPrice: Number(item.unitPrice) || 0,
         discount: Number(item.discount) || 0,
+        measurement: toMeasurement(item),
       }));
 
       await api.createDirectSale(customerId, {

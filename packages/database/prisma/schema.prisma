@@ -182,47 +182,47 @@ enum InventoryItemType {
 }
 
 model Tenant {
-  id           String       @id @default(uuid()) @db.Uuid
-  name         String
-  plan         TenantPlan   @default(BASICO)
-  status       TenantStatus @default(TRIAL)
-  trialEndsAt  DateTime?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  plan        TenantPlan   @default(BASICO)
+  status      TenantStatus @default(TRIAL)
+  trialEndsAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
-  units         Unit[]
-  users         User[]
-  roles         Role[]
-  auditLogs     AuditLog[]
-  customers     Customer[]
-  prescriptions Prescription[]
-  measurements  Measurement[]
-  frames        Frame[]
-  lenses        Lens[]
-  budgets       Budget[]
-  sales         Sale[]
-  leads         Lead[]
-  lensStocks    LensStock[]
-  stockMovements StockMovement[]
-  serviceOrders  ServiceOrder[]
-  suppliers      Supplier[]
-  purchaseOrders PurchaseOrder[]
-  expenses       Expense[]
-  salesGoals     SalesGoal[]
-  commissionRules CommissionRule[]
-  loyaltyAccounts LoyaltyAccount[]
+  units               Unit[]
+  users               User[]
+  roles               Role[]
+  auditLogs           AuditLog[]
+  customers           Customer[]
+  prescriptions       Prescription[]
+  measurements        Measurement[]
+  frames              Frame[]
+  lenses              Lens[]
+  budgets             Budget[]
+  sales               Sale[]
+  leads               Lead[]
+  lensStocks          LensStock[]
+  stockMovements      StockMovement[]
+  serviceOrders       ServiceOrder[]
+  suppliers           Supplier[]
+  purchaseOrders      PurchaseOrder[]
+  expenses            Expense[]
+  salesGoals          SalesGoal[]
+  commissionRules     CommissionRule[]
+  loyaltyAccounts     LoyaltyAccount[]
   loyaltyTransactions LoyaltyTransaction[]
-  warranties      Warranty[]
-  frameTransfers  FrameTransfer[]
-  notifications   Notification[]
-  campaigns       Campaign[]
-  coupons         Coupon[]
-  cashSessions    CashSession[]
-  cashMovements   CashMovement[]
-  tasks           Task[]
-  devices         Device[]
-  inventoryCounts InventoryCount[]
-  installments    Installment[]
+  warranties          Warranty[]
+  frameTransfers      FrameTransfer[]
+  notifications       Notification[]
+  campaigns           Campaign[]
+  coupons             Coupon[]
+  cashSessions        CashSession[]
+  cashMovements       CashMovement[]
+  tasks               Task[]
+  devices             Device[]
+  inventoryCounts     InventoryCount[]
+  installments        Installment[]
 
   @@map("tenants")
 }
@@ -236,30 +236,30 @@ model Unit {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  memberships Membership[]
-  auditLogs   AuditLog[]
-  customers   Customer[]
-  frames      Frame[]
-  budgets     Budget[]
-  sales       Sale[]
-  leads       Lead[]
-  lensStocks     LensStock[]
-  stockMovements StockMovement[]
-  serviceOrders  ServiceOrder[]
-  purchaseOrders PurchaseOrder[]
-  expenses       Expense[]
-  salesGoals     SalesGoal[]
-  warranties     Warranty[]
-  frameTransfersFrom FrameTransfer[] @relation("FrameTransferFromUnit")
-  frameTransfersTo   FrameTransfer[] @relation("FrameTransferToUnit")
+  tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships        Membership[]
+  auditLogs          AuditLog[]
+  customers          Customer[]
+  frames             Frame[]
+  budgets            Budget[]
+  sales              Sale[]
+  leads              Lead[]
+  lensStocks         LensStock[]
+  stockMovements     StockMovement[]
+  serviceOrders      ServiceOrder[]
+  purchaseOrders     PurchaseOrder[]
+  expenses           Expense[]
+  salesGoals         SalesGoal[]
+  warranties         Warranty[]
+  frameTransfersFrom FrameTransfer[]  @relation("FrameTransferFromUnit")
+  frameTransfersTo   FrameTransfer[]  @relation("FrameTransferToUnit")
   notifications      Notification[]
-  campaigns           Campaign[]
-  coupons             Coupon[]
-  cashSessions        CashSession[]
-  tasks               Task[]
-  devices             Device[]
-  inventoryCounts     InventoryCount[]
+  campaigns          Campaign[]
+  coupons            Coupon[]
+  cashSessions       CashSession[]
+  tasks              Task[]
+  devices            Device[]
+  inventoryCounts    InventoryCount[]
 
   @@index([tenantId])
   @@map("units")
@@ -279,18 +279,18 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  memberships    Membership[]
-  auditLogs      AuditLog[]
-  stockMovements StockMovement[]
-  sales          Sale[]
-  frameTransfersRequested FrameTransfer[] @relation("FrameTransferRequestedBy")
-  frameTransfersReceived  FrameTransfer[] @relation("FrameTransferReceivedBy")
-  cashSessionsOpened      CashSession[]   @relation("CashSessionOpenedBy")
-  cashSessionsClosed      CashSession[]   @relation("CashSessionClosedBy")
+  tenant                  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships             Membership[]
+  auditLogs               AuditLog[]
+  stockMovements          StockMovement[]
+  sales                   Sale[]
+  frameTransfersRequested FrameTransfer[]  @relation("FrameTransferRequestedBy")
+  frameTransfersReceived  FrameTransfer[]  @relation("FrameTransferReceivedBy")
+  cashSessionsOpened      CashSession[]    @relation("CashSessionOpenedBy")
+  cashSessionsClosed      CashSession[]    @relation("CashSessionClosedBy")
   cashMovements           CashMovement[]
-  tasksAssigned           Task[]          @relation("TaskAssignedTo")
-  tasksCreated            Task[]          @relation("TaskCreatedBy")
+  tasksAssigned           Task[]           @relation("TaskAssignedTo")
+  tasksCreated            Task[]           @relation("TaskCreatedBy")
   devicesCreated          Device[]
   inventoryCountsStarted  InventoryCount[] @relation("InventoryCountStartedBy")
   inventoryCountsApproved InventoryCount[] @relation("InventoryCountApprovedBy")
@@ -307,10 +307,10 @@ model Role {
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  permissions     RolePermission[]
-  memberships     Membership[]
-  commissionRule  CommissionRule?
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permissions    RolePermission[]
+  memberships    Membership[]
+  commissionRule CommissionRule?
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -318,8 +318,8 @@ model Role {
 }
 
 model Permission {
-  id          String @id @default(uuid()) @db.Uuid
-  code        String @unique
+  id          String  @id @default(uuid()) @db.Uuid
+  code        String  @unique
   description String?
 
   roles RolePermission[]
@@ -355,9 +355,9 @@ model Membership {
 }
 
 model Customer {
-  id        String   @id @default(uuid()) @db.Uuid
-  tenantId  String   @db.Uuid
-  unitId    String   @db.Uuid
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid
+  unitId    String    @db.Uuid
   name      String
   cpf       String?
   birthDate DateTime?
@@ -365,7 +365,7 @@ model Customer {
   email     String?
   address   String?
   notes     String?
-  isActive  Boolean  @default(true)
+  isActive  Boolean   @default(true)
 
   personalDataConsent ConsentStatus @default(NAO_INFORMADO)
   clinicalDataConsent ConsentStatus @default(NAO_INFORMADO)
@@ -377,18 +377,18 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  unit          Unit           @relation(fields: [unitId], references: [id])
-  dependents    Dependent[]
-  prescriptions Prescription[]
-  measurements  Measurement[]
-  budgets       Budget[]
-  sales         Sale[]
-  leads         Lead[]
-  serviceOrders ServiceOrder[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit           Unit            @relation(fields: [unitId], references: [id])
+  dependents     Dependent[]
+  prescriptions  Prescription[]
+  measurements   Measurement[]
+  budgets        Budget[]
+  sales          Sale[]
+  leads          Lead[]
+  serviceOrders  ServiceOrder[]
   loyaltyAccount LoyaltyAccount?
-  warranties    Warranty[]
-  tasks         Task[]
+  warranties     Warranty[]
+  tasks          Task[]
 
   @@index([tenantId, unitId])
   @@index([tenantId, name])
@@ -419,29 +419,34 @@ model Prescription {
   issuedAt         DateTime
   expiresAt        DateTime?
   notes            String?
+  archivedAt       DateTime?
+  supersedesId     String?   @db.Uuid
 
-  odSpherical  Decimal? @db.Decimal(4, 2)
-  odCylinder   Decimal? @db.Decimal(4, 2)
-  odAxis       Int?
-  odAddition   Decimal? @db.Decimal(4, 2)
-  odPrism      Decimal? @db.Decimal(4, 2)
-  odPrismBase  String?
+  odSpherical Decimal? @db.Decimal(4, 2)
+  odCylinder  Decimal? @db.Decimal(4, 2)
+  odAxis      Int?
+  odAddition  Decimal? @db.Decimal(4, 2)
+  odPrism     Decimal? @db.Decimal(4, 2)
+  odPrismBase String?
 
-  oeSpherical  Decimal? @db.Decimal(4, 2)
-  oeCylinder   Decimal? @db.Decimal(4, 2)
-  oeAxis       Int?
-  oeAddition   Decimal? @db.Decimal(4, 2)
-  oePrism      Decimal? @db.Decimal(4, 2)
-  oePrismBase  String?
+  oeSpherical Decimal? @db.Decimal(4, 2)
+  oeCylinder  Decimal? @db.Decimal(4, 2)
+  oeAxis      Int?
+  oeAddition  Decimal? @db.Decimal(4, 2)
+  oePrism     Decimal? @db.Decimal(4, 2)
+  oePrismBase String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  budgets  Budget[]
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer     Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  budgets      Budget[]
+  supersedes   Prescription?  @relation("PrescriptionVersions", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy Prescription[] @relation("PrescriptionVersions")
 
   @@index([tenantId, customerId])
+  @@index([supersedesId])
   @@map("prescriptions")
 }
 
@@ -451,9 +456,10 @@ model Measurement {
   customerId String  @db.Uuid
   frameId    String? @db.Uuid
 
+  saleItemId         String?  @unique @db.Uuid
   dnpOd              Decimal? @db.Decimal(4, 1)
   dnpOe              Decimal? @db.Decimal(4, 1)
-  dnpBinocular        Decimal? @db.Decimal(4, 1)
+  dnpBinocular       Decimal? @db.Decimal(4, 1)
   alturaOd           Decimal? @db.Decimal(4, 1)
   alturaOe           Decimal? @db.Decimal(4, 1)
   aro                Decimal? @db.Decimal(4, 1)
@@ -470,36 +476,38 @@ model Measurement {
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   frame    Frame?   @relation(fields: [frameId], references: [id], onDelete: SetNull)
 
+  saleItem SaleItem? @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
+
   @@index([tenantId, customerId])
   @@map("measurements")
 }
 
 model Frame {
-  id       String        @id @default(uuid()) @db.Uuid
-  tenantId String        @db.Uuid
-  unitId   String        @db.Uuid
-  code     String
-  brand    String
-  model    String?
-  material FrameMaterial @default(OUTRO)
-  color    String?
-  price    Decimal?      @db.Decimal(10, 2)
-  aro      Decimal?      @db.Decimal(4, 1)
-  ponte    Decimal?      @db.Decimal(4, 1)
-  diagonalMaior Decimal? @db.Decimal(4, 1)
-  status   FrameStatus   @default(DISPONIVEL)
-  location String?
-  notes    String?
+  id            String        @id @default(uuid()) @db.Uuid
+  tenantId      String        @db.Uuid
+  unitId        String        @db.Uuid
+  code          String
+  brand         String
+  model         String?
+  material      FrameMaterial @default(OUTRO)
+  color         String?
+  price         Decimal?      @db.Decimal(10, 2)
+  aro           Decimal?      @db.Decimal(4, 1)
+  ponte         Decimal?      @db.Decimal(4, 1)
+  diagonalMaior Decimal?      @db.Decimal(4, 1)
+  status        FrameStatus   @default(DISPONIVEL)
+  location      String?
+  notes         String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  unit         Unit          @relation(fields: [unitId], references: [id])
-  measurements Measurement[]
-  budgetItems  BudgetItem[]
-  saleItems    SaleItem[]
-  transfers    FrameTransfer[]
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit                Unit                 @relation(fields: [unitId], references: [id])
+  measurements        Measurement[]
+  budgetItems         BudgetItem[]
+  saleItems           SaleItem[]
+  transfers           FrameTransfer[]
   inventoryCountItems InventoryCountItem[]
 
   @@unique([tenantId, code])
@@ -508,15 +516,15 @@ model Frame {
 }
 
 model FrameTransfer {
-  id               String              @id @default(uuid()) @db.Uuid
-  tenantId         String              @db.Uuid
-  frameId          String              @db.Uuid
-  fromUnitId       String              @db.Uuid
-  toUnitId         String              @db.Uuid
-  status           FrameTransferStatus @default(EM_TRANSITO)
-  notes            String?
-  requestedByUserId String?            @db.Uuid
-  receivedByUserId  String?            @db.Uuid
+  id                String              @id @default(uuid()) @db.Uuid
+  tenantId          String              @db.Uuid
+  frameId           String              @db.Uuid
+  fromUnitId        String              @db.Uuid
+  toUnitId          String              @db.Uuid
+  status            FrameTransferStatus @default(EM_TRANSITO)
+  notes             String?
+  requestedByUserId String?             @db.Uuid
+  receivedByUserId  String?             @db.Uuid
   receivedAt        DateTime?
 
   createdAt DateTime @default(now())
@@ -535,31 +543,31 @@ model FrameTransfer {
 }
 
 model Lens {
-  id           String     @id @default(uuid()) @db.Uuid
-  tenantId     String     @db.Uuid
-  manufacturer String
-  line         String
-  design       LensDesign @default(MONOFOCAL)
-  material     String?
-  price        Decimal?   @db.Decimal(10, 2)
-  refractiveIndex Decimal? @db.Decimal(3, 2)
-  treatments   String[]
-  rangeSphericalMin Decimal? @db.Decimal(4, 2)
-  rangeSphericalMax Decimal? @db.Decimal(4, 2)
-  rangeCylinderMin  Decimal? @db.Decimal(4, 2)
-  rangeCylinderMax  Decimal? @db.Decimal(4, 2)
-  notes        String?
-  isActive     Boolean    @default(true)
+  id                String     @id @default(uuid()) @db.Uuid
+  tenantId          String     @db.Uuid
+  manufacturer      String
+  line              String
+  design            LensDesign @default(MONOFOCAL)
+  material          String?
+  price             Decimal?   @db.Decimal(10, 2)
+  refractiveIndex   Decimal?   @db.Decimal(3, 2)
+  treatments        String[]
+  rangeSphericalMin Decimal?   @db.Decimal(4, 2)
+  rangeSphericalMax Decimal?   @db.Decimal(4, 2)
+  rangeCylinderMin  Decimal?   @db.Decimal(4, 2)
+  rangeCylinderMax  Decimal?   @db.Decimal(4, 2)
+  notes             String?
+  isActive          Boolean    @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  budgetItems    BudgetItem[]
-  saleItems      SaleItem[]
-  stocks             LensStock[]
-  stockMovements     StockMovement[]
-  purchaseOrderItems PurchaseOrderItem[]
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  budgetItems         BudgetItem[]
+  saleItems           SaleItem[]
+  stocks              LensStock[]
+  stockMovements      StockMovement[]
+  purchaseOrderItems  PurchaseOrderItem[]
   inventoryCountItems InventoryCountItem[]
 
   @@index([tenantId])
@@ -631,14 +639,14 @@ model Budget {
 }
 
 model BudgetItem {
-  id          String   @id @default(uuid()) @db.Uuid
-  budgetId    String   @db.Uuid
+  id          String  @id @default(uuid()) @db.Uuid
+  budgetId    String  @db.Uuid
   description String
-  frameId     String?  @db.Uuid
-  lensId      String?  @db.Uuid
-  quantity    Int      @default(1)
-  unitPrice   Decimal  @db.Decimal(10, 2)
-  discount    Decimal  @default(0) @db.Decimal(10, 2)
+  frameId     String? @db.Uuid
+  lensId      String? @db.Uuid
+  quantity    Int     @default(1)
+  unitPrice   Decimal @db.Decimal(10, 2)
+  discount    Decimal @default(0) @db.Decimal(10, 2)
 
   createdAt DateTime @default(now())
 
@@ -651,34 +659,34 @@ model BudgetItem {
 }
 
 model Sale {
-  id            String     @id @default(uuid()) @db.Uuid
-  tenantId      String     @db.Uuid
-  unitId        String     @db.Uuid
-  customerId    String     @db.Uuid
-  budgetId      String?    @unique @db.Uuid
-  soldByUserId  String?    @db.Uuid
-  couponId      String?    @db.Uuid
-  couponDiscount Decimal   @default(0) @db.Decimal(10, 2)
-  status        SaleStatus @default(ABERTA)
-  type          SaleType   @default(VENDA)
-  dueDate       DateTime?
-  notes         String?
+  id             String     @id @default(uuid()) @db.Uuid
+  tenantId       String     @db.Uuid
+  unitId         String     @db.Uuid
+  customerId     String     @db.Uuid
+  budgetId       String?    @unique @db.Uuid
+  soldByUserId   String?    @db.Uuid
+  couponId       String?    @db.Uuid
+  couponDiscount Decimal    @default(0) @db.Decimal(10, 2)
+  status         SaleStatus @default(ABERTA)
+  type           SaleType   @default(VENDA)
+  dueDate        DateTime?
+  notes          String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  unit         Unit          @relation(fields: [unitId], references: [id])
-  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  soldBy       User?         @relation(fields: [soldByUserId], references: [id], onDelete: SetNull)
-  budget       Budget?       @relation(fields: [budgetId], references: [id])
-  coupon       Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  items        SaleItem[]
-  payments     SalePayment[]
-  installments Installment[]
-  serviceOrder ServiceOrder?
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit                Unit                 @relation(fields: [unitId], references: [id])
+  customer            Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  soldBy              User?                @relation(fields: [soldByUserId], references: [id], onDelete: SetNull)
+  budget              Budget?              @relation(fields: [budgetId], references: [id])
+  coupon              Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  items               SaleItem[]
+  payments            SalePayment[]
+  installments        Installment[]
+  serviceOrder        ServiceOrder?
   loyaltyTransactions LoyaltyTransaction[]
-  warranties   Warranty[]
+  warranties          Warranty[]
 
   @@index([tenantId, customerId])
   @@index([tenantId, unitId])
@@ -686,20 +694,22 @@ model Sale {
 }
 
 model SaleItem {
-  id          String   @id @default(uuid()) @db.Uuid
-  saleId      String   @db.Uuid
+  id          String  @id @default(uuid()) @db.Uuid
+  saleId      String  @db.Uuid
   description String
-  frameId     String?  @db.Uuid
-  lensId      String?  @db.Uuid
-  quantity    Int      @default(1)
-  unitPrice   Decimal  @db.Decimal(10, 2)
-  discount    Decimal  @default(0) @db.Decimal(10, 2)
+  frameId     String? @db.Uuid
+  lensId      String? @db.Uuid
+  quantity    Int     @default(1)
+  unitPrice   Decimal @db.Decimal(10, 2)
+  discount    Decimal @default(0) @db.Decimal(10, 2)
 
   createdAt DateTime @default(now())
 
   sale  Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
   frame Frame? @relation(fields: [frameId], references: [id])
   lens  Lens?  @relation(fields: [lensId], references: [id])
+
+  measurement Measurement?
 
   @@index([saleId])
   @@map("sale_items")
@@ -852,8 +862,8 @@ model Coupon {
 }
 
 model Supplier {
-  id          String   @id @default(uuid()) @db.Uuid
-  tenantId    String   @db.Uuid
+  id          String  @id @default(uuid()) @db.Uuid
+  tenantId    String  @db.Uuid
   name        String
   contactName String?
   phone       String?
@@ -909,12 +919,12 @@ model PurchaseOrderItem {
 }
 
 model SalesGoal {
-  id           String   @id @default(uuid()) @db.Uuid
-  tenantId     String   @db.Uuid
-  unitId       String   @db.Uuid
+  id           String  @id @default(uuid()) @db.Uuid
+  tenantId     String  @db.Uuid
+  unitId       String  @db.Uuid
   year         Int
   month        Int
-  targetAmount Decimal  @db.Decimal(10, 2)
+  targetAmount Decimal @db.Decimal(10, 2)
   notes        String?
 
   createdAt DateTime @default(now())
@@ -929,10 +939,10 @@ model SalesGoal {
 }
 
 model LoyaltyAccount {
-  id            String   @id @default(uuid()) @db.Uuid
-  tenantId      String   @db.Uuid
-  customerId    String   @unique @db.Uuid
-  pointsBalance Int      @default(0)
+  id            String @id @default(uuid()) @db.Uuid
+  tenantId      String @db.Uuid
+  customerId    String @unique @db.Uuid
+  pointsBalance Int    @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1028,30 +1038,30 @@ model Warranty {
 }
 
 model ServiceOrder {
-  id             String             @id @default(uuid()) @db.Uuid
-  tenantId       String             @db.Uuid
-  unitId         String             @db.Uuid
-  customerId     String             @db.Uuid
-  saleId         String?            @unique @db.Uuid
-  source         String             @default("NATIVE")
-  sourceRecordId String?
-  sourcePayload  Json?
-  status         ServiceOrderStatus   @default(AGUARDANDO_LABORATORIO)
-  workflow       ServiceOrderWorkflow @default(MONTAGEM)
-  openedAt       DateTime?
-  expectedDate   DateTime?
-  deliveredAt    DateTime?
+  id               String               @id @default(uuid()) @db.Uuid
+  tenantId         String               @db.Uuid
+  unitId           String               @db.Uuid
+  customerId       String               @db.Uuid
+  saleId           String?              @unique @db.Uuid
+  source           String               @default("NATIVE")
+  sourceRecordId   String?
+  sourcePayload    Json?
+  status           ServiceOrderStatus   @default(AGUARDANDO_LABORATORIO)
+  workflow         ServiceOrderWorkflow @default(MONTAGEM)
+  openedAt         DateTime?
+  expectedDate     DateTime?
+  deliveredAt      DateTime?
   legacyType       String?
   legacySaleStatus String?
   legacyStage      String?
   professional     String?
   laboratory       String?
   drawer           String?
-  totalAmount      Decimal? @db.Decimal(12, 2)
-  adjustmentAmount Decimal? @db.Decimal(12, 2)
-  netAmount        Decimal? @db.Decimal(12, 2)
-  advanceAmount    Decimal? @db.Decimal(12, 2)
-  receivableAmount Decimal? @db.Decimal(12, 2)
+  totalAmount      Decimal?             @db.Decimal(12, 2)
+  adjustmentAmount Decimal?             @db.Decimal(12, 2)
+  netAmount        Decimal?             @db.Decimal(12, 2)
+  advanceAmount    Decimal?             @db.Decimal(12, 2)
+  receivableAmount Decimal?             @db.Decimal(12, 2)
   notes            String?
   brokenPart       String?
   resolutionNotes  String?
@@ -1059,16 +1069,16 @@ model ServiceOrder {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  unit     Unit     @relation(fields: [unitId], references: [id])
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  sale     Sale?    @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit     Unit               @relation(fields: [unitId], references: [id])
+  customer Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sale     Sale?              @relation(fields: [saleId], references: [id], onDelete: SetNull)
   items    ServiceOrderItem[]
 
+  @@unique([tenantId, source, sourceRecordId])
   @@index([tenantId, customerId])
   @@index([tenantId, unitId])
   @@index([tenantId, status, expectedDate])
-  @@unique([tenantId, source, sourceRecordId])
   @@map("service_orders")
 }
 
@@ -1142,16 +1152,16 @@ model InventoryCount {
 }
 
 model InventoryCountItem {
-  id               String             @id @default(uuid()) @db.Uuid
-  inventoryCountId String             @db.Uuid
+  id               String            @id @default(uuid()) @db.Uuid
+  inventoryCountId String            @db.Uuid
   itemType         InventoryItemType
-  frameId          String?            @db.Uuid
-  lensId           String?            @db.Uuid
+  frameId          String?           @db.Uuid
+  lensId           String?           @db.Uuid
   expectedQuantity Int
   countedQuantity  Int?
   divergence       Int?
   scannedAt        DateTime?
-  scannedByUserId  String?            @db.Uuid
+  scannedByUserId  String?           @db.Uuid
 
   inventoryCount InventoryCount @relation(fields: [inventoryCountId], references: [id], onDelete: Cascade)
   frame          Frame?         @relation(fields: [frameId], references: [id])
@@ -1216,25 +1226,25 @@ enum CashMovementType {
 }
 
 model CashSession {
-  id             String            @id @default(uuid()) @db.Uuid
-  tenantId       String            @db.Uuid
-  unitId         String            @db.Uuid
-  status         CashSessionStatus @default(ABERTO)
-  openingAmount  Decimal           @db.Decimal(10, 2)
-  openedByUserId String            @db.Uuid
-  openedAt       DateTime          @default(now())
-  closedByUserId String?           @db.Uuid
-  closedAt       DateTime?
+  id               String            @id @default(uuid()) @db.Uuid
+  tenantId         String            @db.Uuid
+  unitId           String            @db.Uuid
+  status           CashSessionStatus @default(ABERTO)
+  openingAmount    Decimal           @db.Decimal(10, 2)
+  openedByUserId   String            @db.Uuid
+  openedAt         DateTime          @default(now())
+  closedByUserId   String?           @db.Uuid
+  closedAt         DateTime?
   expectedByMethod Json?
   countedByMethod  Json?
-  divergenceTotal  Decimal?        @db.Decimal(10, 2)
+  divergenceTotal  Decimal?          @db.Decimal(10, 2)
   divergenceNotes  String?
 
-  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  unit       Unit           @relation(fields: [unitId], references: [id])
-  openedBy   User           @relation("CashSessionOpenedBy", fields: [openedByUserId], references: [id])
-  closedBy   User?          @relation("CashSessionClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
-  movements  CashMovement[]
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  unit      Unit           @relation(fields: [unitId], references: [id])
+  openedBy  User           @relation("CashSessionOpenedBy", fields: [openedByUserId], references: [id])
+  closedBy  User?          @relation("CashSessionClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  movements CashMovement[]
 
   @@index([tenantId, unitId])
   @@map("cash_sessions")
@@ -1266,16 +1276,16 @@ enum TaskStatus {
 }
 
 model Task {
-  id              String     @id @default(uuid()) @db.Uuid
-  tenantId        String     @db.Uuid
-  unitId          String     @db.Uuid
-  title           String
-  description     String?
-  status          TaskStatus @default(PENDENTE)
-  dueDate         DateTime?
-  assignedToUserId String?   @db.Uuid
-  createdByUserId String     @db.Uuid
-  customerId      String?    @db.Uuid
+  id               String     @id @default(uuid()) @db.Uuid
+  tenantId         String     @db.Uuid
+  unitId           String     @db.Uuid
+  title            String
+  description      String?
+  status           TaskStatus @default(PENDENTE)
+  dueDate          DateTime?
+  assignedToUserId String?    @db.Uuid
+  createdByUserId  String     @db.Uuid
+  customerId       String?    @db.Uuid
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

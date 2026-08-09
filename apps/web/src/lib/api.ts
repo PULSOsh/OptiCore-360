@@ -401,6 +401,8 @@ export interface Dependent {
 
 export interface Prescription {
   id: string;
+  archivedAt?: string | null;
+  supersedesId?: string | null;
   professionalName: string | null;
   issuedAt: string;
   expiresAt: string | null;
@@ -434,6 +436,15 @@ export interface CreateCustomerInput {
   email?: string;
   address?: string;
   notes?: string;
+}
+
+export interface ListCustomerFilters {
+  search?: string;
+  status?: 'active' | 'archived' | 'all';
+  sort?: 'recent' | 'oldest' | 'name_asc' | 'name_desc';
+  unitId?: string;
+  createdFrom?: string;
+  createdTo?: string;
 }
 
 export type UpdateCustomerInput = Partial<Omit<CreateCustomerInput, 'unitId'>>;
@@ -627,6 +638,7 @@ export interface SaleItem {
   discount: string;
   frame?: Frame | null;
   lens?: Lens | null;
+  measurement?: Measurement | null;
 }
 
 export interface SalePayment {
@@ -694,6 +706,7 @@ export interface CreateSaleItemInput {
   quantity?: number;
   unitPrice: number;
   discount?: number;
+  measurement?: CreateMeasurementInput;
 }
 
 export interface CreateDirectSaleInput {
@@ -738,6 +751,38 @@ export interface CreateLeadInput {
   source?: string;
   estimatedValue?: number;
   notes?: string;
+}
+
+export type LeadImportRow = Record<string, string>;
+
+export interface LeadImportInput {
+  unitId: string;
+  stage?: string;
+  source?: string;
+  rows: LeadImportRow[];
+}
+
+export interface LeadImportPreviewRow {
+  [key: string]: string | number | boolean | string[] | undefined;
+  rowNumber?: number;
+  valid?: boolean;
+  errors?: string[];
+}
+
+export interface LeadImportPreview {
+  total: number;
+  valid: number;
+  invalid: number;
+  duplicates?: number;
+  rows: LeadImportPreviewRow[];
+}
+
+export interface LeadImportResult {
+  batchId: string;
+  created: number;
+  skipped: number;
+  invalid: number;
+  errors?: { row?: number; message: string }[];
 }
 
 export interface ServiceOrderItem {
@@ -979,17 +1024,41 @@ export const api = {
 
   listCustomers: (search?: string) =>
     request<{ customers: Customer[] }>(`/customers${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  listCustomersFiltered: (filters: ListCustomerFilters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return request<{ customers: Customer[]; total: number }>(`/customers${query ? `?${query}` : ''}`);
+  },
   createCustomer: (input: CreateCustomerInput) =>
     request<{ customer: Customer }>('/customers', { method: 'POST', body: JSON.stringify(input) }),
   getCustomer: (id: string) => request<{ customer: CustomerDetail }>(`/customers/${id}`),
   updateCustomer: (id: string, input: UpdateCustomerInput) =>
     request<{ customer: Customer }>(`/customers/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+  archiveCustomer: (id: string, archived: boolean) =>
+    request<{ customer: Customer }>(`/customers/${id}/archive`, {
+      method: 'PATCH', body: JSON.stringify({ archived }),
+    }),
+
 
   createPrescription: (customerId: string, input: CreatePrescriptionInput) =>
     request<{ prescription: Prescription }>(`/customers/${customerId}/prescriptions`, {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  updatePrescription: (id: string, input: Partial<CreatePrescriptionInput>) =>
+    request<{ prescription: Prescription; versioned?: boolean }>(`/prescriptions/${id}`, {
+      method: 'PATCH', body: JSON.stringify(input),
+    }),
+  archivePrescription: (id: string, archived: boolean) =>
+    request<{ prescription: Prescription }>(`/prescriptions/${id}/archive`, {
+      method: 'PATCH', body: JSON.stringify({ archived }),
+    }),
+  deletePrescription: (id: string) =>
+    request<{ deleted: boolean }>(`/prescriptions/${id}`, { method: 'DELETE' }),
+
 
   listMeasurements: (customerId: string) =>
     request<{ measurements: Measurement[] }>(`/customers/${customerId}/measurements`),
@@ -1085,6 +1154,10 @@ export const api = {
   listCustomerLeads: (customerId: string) => request<{ leads: Lead[] }>(`/customers/${customerId}/leads`),
   createLead: (input: CreateLeadInput) =>
     request<{ lead: Lead }>('/leads', { method: 'POST', body: JSON.stringify(input) }),
+  previewLeadImport: (input: LeadImportInput) =>
+    request<LeadImportPreview>('/leads/import/preview', { method: 'POST', body: JSON.stringify(input) }),
+  importLeads: (input: LeadImportInput) =>
+    request<LeadImportResult>('/leads/import', { method: 'POST', body: JSON.stringify(input) }),
   createLeadFromCustomer: (input: CreateLeadFromCustomerInput) =>
     request<{ lead: Lead }>('/leads/from-customer', { method: 'POST', body: JSON.stringify(input) }),
   updateLead: (id: string, input: UpdateLeadInput) =>

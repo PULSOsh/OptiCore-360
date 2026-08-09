@@ -10,6 +10,20 @@ export { CouponError, CreditError };
 
 const DEFAULT_INSTALLMENT_DAYS = 30;
 
+export interface MeasurementSnapshotInput {
+  dnpOd?: number;
+  dnpOe?: number;
+  dnpBinocular?: number;
+  alturaOd?: number;
+  alturaOe?: number;
+  aro?: number;
+  ponte?: number;
+  diagonalMaior?: number;
+  distanciaVertice?: number;
+  anguloPantoscopico?: number;
+  notes?: string;
+}
+
 export interface DirectSaleItemInput {
   description: string;
   frameId?: string;
@@ -17,6 +31,7 @@ export interface DirectSaleItemInput {
   quantity: number;
   unitPrice: number;
   discount: number;
+  measurement?: MeasurementSnapshotInput;
 }
 
 export interface DirectSalePaymentInput {
@@ -41,7 +56,7 @@ export interface CreateDirectSaleParams {
 }
 
 export async function createDirectSale(params: CreateDirectSaleParams): Promise<{
-  sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
+  sale: Prisma.SaleGetPayload<{ include: { items: { include: { measurement: true } }; payments: true } }>;
   lowStockLensIds: string[];
 }> {
   const {
@@ -78,7 +93,7 @@ export async function createDirectSale(params: CreateDirectSaleParams): Promise<
       await assertCreditAvailable(tx, tenantId, customerId, crediarioAmount);
     }
 
-    const created = await tx.sale.create({
+    const saleRow = await tx.sale.create({
       data: {
         tenantId,
         unitId,
@@ -89,19 +104,33 @@ export async function createDirectSale(params: CreateDirectSaleParams): Promise<
         dueDate,
         status,
         type,
-        items: {
-          create: items.map((item) => ({
-            description: item.description,
-            frameId: item.frameId,
-            lensId: item.lensId,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            discount: item.discount,
-          })),
-        },
       },
-      include: { items: true },
     });
+    const createdItems = [];
+    for (const item of items) {
+      const { measurement, ...saleItemData } = item;
+      const createdItem = await tx.saleItem.create({
+        data: {
+          saleId: saleRow.id,
+          ...saleItemData,
+          ...(measurement
+            ? {
+                measurement: {
+                  create: {
+                    tenantId,
+                    customerId,
+                    ...measurement,
+                    frameId: item.frameId,
+                  },
+                },
+              }
+            : {}),
+        },
+        include: { measurement: true },
+      });
+      createdItems.push(createdItem);
+    }
+    const created = { ...saleRow, items: createdItems };
 
     const createdPayments = [];
     for (const p of payments) {

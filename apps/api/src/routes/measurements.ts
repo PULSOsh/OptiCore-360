@@ -19,6 +19,8 @@ export const measurementSchema = z.object({
   notes: z.string().optional(),
 });
 
+const updateMeasurementSchema = measurementSchema.partial();
+
 export async function measurementRoutes(app: FastifyInstance): Promise<void> {
   app.get('/customers/:customerId/measurements', { preHandler: requireAuth }, async (request, reply) => {
     const user = request.currentUser!;
@@ -71,5 +73,76 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return reply.code(201).send({ measurement });
+  });
+
+  app.patch('/measurements/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = updateMeasurementSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'dados_invalidos', details: parsed.error.flatten() });
+    }
+
+    const current = await prisma.measurement.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { customer: true },
+    });
+    if (!current) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, current.customer.unitId, 'measurement.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    if (parsed.data.frameId) {
+      const frame = await prisma.frame.findFirst({ where: { id: parsed.data.frameId, tenantId: user.tenantId } });
+      if (!frame || !hasPermission(user, frame.unitId, 'frame.view')) {
+        return reply.code(400).send({ error: 'armacao_invalida' });
+      }
+    }
+
+    const measurement = await prisma.measurement.update({
+      where: { id: current.id },
+      data: parsed.data,
+      include: { frame: true },
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: current.customer.unitId,
+      action: 'measurement.updated',
+      entity: 'Measurement',
+      entityId: measurement.id,
+    });
+
+    return reply.send({ measurement });
+  });
+
+  app.delete('/measurements/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const current = await prisma.measurement.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { customer: true },
+    });
+    if (!current) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, current.customer.unitId, 'measurement.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    await prisma.measurement.delete({ where: { id: current.id } });
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: current.customer.unitId,
+      action: 'measurement.deleted',
+      entity: 'Measurement',
+      entityId: current.id,
+    });
+
+    return reply.send({ deleted: true });
   });
 }

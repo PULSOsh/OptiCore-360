@@ -89,7 +89,7 @@ export async function commissionRoutes(app: FastifyInstance): Promise<void> {
         unitId: { in: unitIds },
         status: { not: SaleStatus.CANCELADA },
         soldByUserId: canViewAll ? { not: null } : user.id,
-        createdAt: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) },
+        saleDate: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) },
       },
       include: {
         items: true,

@@ -1,19 +1,33 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type Frame } from '@/lib/api';
+import { api, type Frame, type Measurement } from '@/lib/api';
 
-export function NovaMedidaForm({ customerId, onCreated }: { customerId: string; onCreated: () => void }) {
+export function NovaMedidaForm({
+  customerId,
+  measurement,
+  onCreated,
+  onCancel,
+}: {
+  customerId: string;
+  measurement?: Measurement;
+  onCreated: () => void;
+  onCancel?: () => void;
+}) {
+  const editing = Boolean(measurement);
   const [frames, setFrames] = useState<Frame[]>([]);
-  const [frameId, setFrameId] = useState('');
-  const [dnpOd, setDnpOd] = useState('');
-  const [dnpOe, setDnpOe] = useState('');
-  const [alturaOd, setAlturaOd] = useState('');
-  const [alturaOe, setAlturaOe] = useState('');
-  const [aro, setAro] = useState('');
-  const [ponte, setPonte] = useState('');
-  const [diagonalMaior, setDiagonalMaior] = useState('');
-  const [distanciaVertice, setDistanciaVertice] = useState('');
+  const [frameId, setFrameId] = useState(() => measurement?.frameId ?? '');
+  const [dnpOd, setDnpOd] = useState(() => measurement?.dnpOd ?? '');
+  const [dnpOe, setDnpOe] = useState(() => measurement?.dnpOe ?? '');
+  const [dnpBinocular, setDnpBinocular] = useState(() => measurement?.dnpBinocular ?? '');
+  const [alturaOd, setAlturaOd] = useState(() => measurement?.alturaOd ?? '');
+  const [alturaOe, setAlturaOe] = useState(() => measurement?.alturaOe ?? '');
+  const [aro, setAro] = useState(() => measurement?.aro ?? '');
+  const [ponte, setPonte] = useState(() => measurement?.ponte ?? '');
+  const [diagonalMaior, setDiagonalMaior] = useState(() => measurement?.diagonalMaior ?? '');
+  const [distanciaVertice, setDistanciaVertice] = useState(() => measurement?.distanciaVertice ?? '');
+  const [anguloPantoscopico, setAnguloPantoscopico] = useState(() => measurement?.anguloPantoscopico ?? '');
+  const [notes, setNotes] = useState(() => measurement?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -29,17 +43,25 @@ export function NovaMedidaForm({ customerId, onCreated }: { customerId: string; 
     setError(null);
     setLoading(true);
     try {
-      await api.createMeasurement(customerId, {
+      const input = {
         frameId: frameId || undefined,
         dnpOd: dnpOd ? Number(dnpOd) : undefined,
         dnpOe: dnpOe ? Number(dnpOe) : undefined,
+        dnpBinocular: dnpBinocular ? Number(dnpBinocular) : undefined,
         alturaOd: alturaOd ? Number(alturaOd) : undefined,
         alturaOe: alturaOe ? Number(alturaOe) : undefined,
         aro: aro ? Number(aro) : undefined,
         ponte: ponte ? Number(ponte) : undefined,
         diagonalMaior: diagonalMaior ? Number(diagonalMaior) : undefined,
         distanciaVertice: distanciaVertice ? Number(distanciaVertice) : undefined,
-      });
+        anguloPantoscopico: anguloPantoscopico ? Number(anguloPantoscopico) : undefined,
+        notes: notes || undefined,
+      };
+      if (measurement) {
+        await api.updateMeasurement(measurement.id, input);
+      } else {
+        await api.createMeasurement(customerId, input);
+      }
       onCreated();
     } catch {
       setError('Não foi possível salvar as medidas.');
@@ -53,7 +75,7 @@ export function NovaMedidaForm({ customerId, onCreated }: { customerId: string; 
       {error && <div className="auth-error">{error}</div>}
 
       <div className="card-title">
-        <h3>Medidas de centragem</h3>
+        <h3>{editing ? 'Editar medidas de centragem' : 'Medidas de centragem'}</h3>
       </div>
 
       <div className="form-grid">
@@ -75,6 +97,10 @@ export function NovaMedidaForm({ customerId, onCreated }: { customerId: string; 
         <div className="field">
           <label htmlFor="dnpOe">DNP monocular OE (mm)</label>
           <input id="dnpOe" type="number" step="0.5" value={dnpOe} onChange={(e) => setDnpOe(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="dnpBinocular">DNP binocular (mm)</label>
+          <input id="dnpBinocular" type="number" step="0.5" value={dnpBinocular} onChange={(e) => setDnpBinocular(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="alturaOd">Altura OD (mm)</label>
@@ -112,11 +138,25 @@ export function NovaMedidaForm({ customerId, onCreated }: { customerId: string; 
             onChange={(e) => setDistanciaVertice(e.target.value)}
           />
         </div>
+        <div className="field">
+          <label htmlFor="anguloPantoscopico">Ângulo pantoscópico (°)</label>
+          <input id="anguloPantoscopico" type="number" step="0.5" value={anguloPantoscopico} onChange={(e) => setAnguloPantoscopico(e.target.value)} />
+        </div>
+      </div>
+
+      <div className="field" style={{ marginTop: 16 }}>
+        <label htmlFor="measurement-notes">Observações das medidas</label>
+        <textarea id="measurement-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
 
       <div className="actions" style={{ marginLeft: 0, marginTop: 16 }}>
+        {onCancel && (
+          <button className="btn btn-secondary" type="button" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
         <button className="btn btn-primary" type="submit" disabled={loading}>
-          {loading ? 'Salvando...' : 'Salvar medidas'}
+          {loading ? 'Salvando...' : editing ? 'Salvar alterações' : 'Salvar medidas'}
         </button>
       </div>
     </form>

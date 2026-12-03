@@ -351,6 +351,19 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { crumb } = useCrumb();
   const [commandOpen, setCommandOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [valuesHidden, setValuesHidden] = useState(false);
+
+  useEffect(() => {
+    setValuesHidden(window.localStorage.getItem('opticore-values-hidden') === 'true');
+  }, []);
+
+  function toggleValuesHidden() {
+    setValuesHidden((current) => {
+      const next = !current;
+      window.localStorage.setItem('opticore-values-hidden', String(next));
+      return next;
+    });
+  }
 
   useEffect(() => {
     function handleKeydown(e: KeyboardEvent) {
@@ -380,7 +393,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const unit = me.memberships[0]?.unit;
 
   return (
-    <div className="app">
+    <div className={`app ${valuesHidden ? 'values-hidden' : ''}`}>
       <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <Link href="/dashboard" className="brand">
           <BrandLogo variant="horizontal" className="brand-logo-img brand-logo-full" />
@@ -452,6 +465,15 @@ function Shell({ children }: { children: React.ReactNode }) {
             <span className="key">⌘ K</span>
           </button>
           <NotificationBell />
+          <button
+            className={`icon-btn privacy-toggle ${valuesHidden ? 'active' : ''}`}
+            title={valuesHidden ? 'Mostrar valores' : 'Ocultar valores'}
+            aria-label={valuesHidden ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}
+            aria-pressed={valuesHidden}
+            onClick={toggleValuesHidden}
+          >
+            <OptiCoreIcon name="eye" size={20} />
+          </button>
           <button className="icon-btn" title="Ajuda">
             <OptiCoreIcon name="help" size={20} />
           </button>

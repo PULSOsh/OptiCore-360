@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type CashSession, type CashResumoPorTipo } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
 import { EmptyState } from '@/lib/brand/EmptyState';
@@ -16,9 +16,28 @@ const METHOD_LABELS: Record<string, string> = {
 };
 
 const METHODS = Object.keys(METHOD_LABELS);
+const CASH_METHODS = METHODS.filter((method) => method !== 'CREDIARIO');
+const AUTOMATIC_METHODS = CASH_METHODS.filter((method) => method !== 'DINHEIRO');
 
 function currency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function dateTime(value: string | null | undefined) {
+  if (!value) return '—';
+  return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function sum(values: number[]) {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+function paymentBreakdown(summary: CashResumoPorTipo['VENDA'] | undefined) {
+  if (!summary) return 'Carregando...';
+  const entries = Object.entries(summary.porMetodo)
+    .filter(([, amount]) => amount > 0)
+    .map(([method, amount]) => `${METHOD_LABELS[method] ?? method}: ${currency(amount)}`);
+  return entries.length > 0 ? entries.join(' · ') : 'Nenhum recebimento nesta sessão';
 }
 
 function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }) {
@@ -27,27 +46,35 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
   const [resumoPorTipo, setResumoPorTipo] = useState<CashResumoPorTipo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
 
-  const [showOpen, setShowOpen] = useState(false);
+  const [panel, setPanel] = useState<'open' | 'movement' | 'close' | 'assisted-close' | null>(null);
   const [openingAmount, setOpeningAmount] = useState('');
 
-  const [showMovement, setShowMovement] = useState(false);
   const [movementType, setMovementType] = useState('SUPRIMENTO');
   const [movementAmount, setMovementAmount] = useState('');
   const [movementReason, setMovementReason] = useState('');
 
-  const [showClose, setShowClose] = useState(false);
-  const [counted, setCounted] = useState<Record<string, string>>({});
+  const [countedCash, setCountedCash] = useState('');
   const [closeNotes, setCloseNotes] = useState('');
+  const [assistedConfirmed, setAssistedConfirmed] = useState(false);
+  const cancelledPaymentCount = (resumoPorTipo?.VENDA.cancelledCount ?? 0) + (resumoPorTipo?.CONSERTO.cancelledCount ?? 0);
+  const cancelledPaymentAmount = (resumoPorTipo?.VENDA.cancelledAmount ?? 0) + (resumoPorTipo?.CONSERTO.cancelledAmount ?? 0);
 
   async function reload() {
+    setRefreshing(true);
     try {
       const res = await api.getCurrentCashSession(unitId);
       setSession(res.session);
       setExpected(res.expectedByMethod ?? {});
       setResumoPorTipo(res.resumoPorTipo ?? null);
+      setError(null);
+      setInitialLoadComplete(true);
     } catch {
-      setError('Não foi possível carregar o caixa desta unidade.');
+      setError('Não foi possível carregar o caixa desta unidade. Tente atualizar a página.');
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -63,13 +90,16 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
     try {
       await api.openCashSession(unitId, Number(openingAmount) || 0);
       setOpeningAmount('');
-      setShowOpen(false);
-      reload();
+      setPanel(null);
+      await reload();
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
-        setError('Você não tem permissão para abrir o caixa.');
+        setError('Você não tem permissão para abrir o caixa desta unidade.');
+      } else if (err instanceof ApiError && err.code === 'caixa_ja_aberto') {
+        setError('Este caixa já foi aberto por outra pessoa. Atualizei a situação para você.');
+        await reload();
       } else {
-        setError('Não foi possível abrir o caixa.');
+        setError('Não foi possível abrir o caixa. Confira o valor inicial e tente novamente.');
       }
     } finally {
       setLoading(false);
@@ -82,41 +112,48 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
     setError(null);
     setLoading(true);
     try {
-      await api.addCashMovement(session.id, movementType, Number(movementAmount) || 0, movementReason || undefined);
+      await api.addCashMovement(session.id, movementType, Number(movementAmount) || 0, movementReason.trim() || undefined);
       setMovementAmount('');
       setMovementReason('');
-      setShowMovement(false);
-      reload();
-    } catch {
-      setError('Não foi possível registrar a movimentação.');
+      setPanel(null);
+      await reload();
+    } catch (err) {
+      if (err instanceof ApiError && (err.code === 'caixa_fechado' || err.code === 'caixa_ja_fechado')) {
+        setPanel(null);
+        setError('Este caixa foi fechado por outra pessoa. Atualizei a situação para você.');
+        await reload();
+      } else {
+        setError('Não foi possível registrar o movimento. Confira o valor e tente novamente.');
+      }
     } finally {
       setLoading(false);
     }
   }
 
-  // Só o dinheiro físico precisa ser contado à mão — as outras formas o sistema já confirmou
-  // (cartão/pix/etc. não passam pela gaveta). Pré-preenchemos com o valor esperado, e o operador
-  // só ajusta se perceber alguma diferença de verdade.
-  function openCloseTray() {
-    const initial: Record<string, string> = {};
-    for (const method of METHODS) {
-      if (method === 'DINHEIRO') continue;
-      const exp = expected[method] ?? 0;
-      if (exp > 0) initial[method] = String(exp);
-    }
-    setCounted(initial);
+  const openTooLong = Boolean(session && Date.now() - new Date(session.openedAt).getTime() > 24 * 60 * 60 * 1000);
+
+  function openClosePanel() {
+    setCountedCash(String(expected.DINHEIRO ?? 0));
     setCloseNotes('');
-    setShowClose(true);
+    setAssistedConfirmed(false);
+    setError(null);
+    setPanel(openTooLong ? 'assisted-close' : 'close');
   }
 
-  const visibleMethods = METHODS.filter((m) => m === 'DINHEIRO' || (expected[m] ?? 0) > 0);
-
-  const divergenceTotal = METHODS.reduce((sum, method) => {
-    const countedValue = Number(counted[method]) || 0;
-    const expectedValue = expected[method] ?? 0;
-    return sum + (countedValue - expectedValue);
-  }, 0);
+  const expectedCash = expected.DINHEIRO ?? 0;
+  const openingAmountNumber = Number(session?.openingAmount ?? 0);
+  const movementIn = sum((session?.movements ?? []).filter((movement) => movement.type === 'SUPRIMENTO').map((movement) => Number(movement.amount)));
+  const movementOut = sum((session?.movements ?? []).filter((movement) => movement.type === 'SANGRIA').map((movement) => Number(movement.amount)));
+  const movementNet = movementIn - movementOut;
+  const cashSales = expectedCash - openingAmountNumber - movementNet;
+  const otherSales = sum(AUTOMATIC_METHODS.map((method) => expected[method] ?? 0));
+  const receivedTotal = cashSales + otherSales;
+  const grossReceivedTotal = (resumoPorTipo?.VENDA.total ?? 0) + (resumoPorTipo?.CONSERTO.total ?? 0);
+  const refundedTotal = (resumoPorTipo?.VENDA.refunded ?? 0) + (resumoPorTipo?.CONSERTO.refunded ?? 0);
+  const countedCashNumber = Number(countedCash) || 0;
+  const divergenceTotal = countedCashNumber - expectedCash;
   const hasDivergence = Math.abs(divergenceTotal) > 0.01;
+  const automaticMethodsWithValue = AUTOMATIC_METHODS.filter((method) => (expected[method] ?? 0) > 0);
 
   async function handleClose(event: React.FormEvent) {
     event.preventDefault();
@@ -124,17 +161,54 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
     setError(null);
     setLoading(true);
     try {
-      const payload = METHODS.map((method) => ({ method, amount: Number(counted[method]) || 0 }));
-      await api.closeCashSession(session.id, payload, closeNotes || undefined);
-      setShowClose(false);
-      setCounted({});
+      await api.closeCashSession(
+        session.id,
+        CASH_METHODS.map((method) => ({ method, amount: method === 'DINHEIRO' ? countedCashNumber : expected[method] ?? 0 })),
+        closeNotes.trim() || undefined,
+      );
+      setPanel(null);
+      setCountedCash('');
       setCloseNotes('');
-      reload();
+      await reload();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'justificativa_obrigatoria') {
-        setError('Há divergência entre o valor contado e o esperado. Informe uma justificativa para fechar o caixa.');
+        setError('O valor contado está diferente do sistema. Explique a diferença para concluir o fechamento.');
+      } else if (err instanceof ApiError && err.code === 'fechamento_assistido_obrigatorio') {
+        setAssistedConfirmed(false);
+        setPanel('assisted-close');
+        setError('Este caixa passou de 24 horas. Use o fechamento assistido para preservar os valores históricos.');
+      } else if (err instanceof ApiError && err.code === 'caixa_ja_fechado') {
+        setPanel(null);
+        setError('Este caixa já foi fechado por outra pessoa. Atualizei a situação para você.');
+        await reload();
       } else {
-        setError('Não foi possível fechar o caixa.');
+        setError('Não foi possível fechar o caixa. Atualize a tela e tente novamente.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAssistedClose(event: React.FormEvent) {
+    event.preventDefault();
+    if (!session || !assistedConfirmed) return;
+    setError(null);
+    setLoading(true);
+    try {
+      await api.assistedCloseCashSession(session.id);
+      setPanel(null);
+      setAssistedConfirmed(false);
+      await reload();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'caixa_nao_antigo') {
+        setPanel('close');
+        setError('Este caixa ainda não passou de 24 horas. Faça a conferência normal.');
+      } else if (err instanceof ApiError && err.code === 'caixa_ja_fechado') {
+        setPanel(null);
+        setError('Este caixa já foi fechado por outra pessoa. Atualizei a situação para você.');
+        await reload();
+      } else {
+        setError('Não foi possível concluir o fechamento assistido. Atualize a tela e tente novamente.');
       }
     } finally {
       setLoading(false);
@@ -142,330 +216,394 @@ function CashUnitCard({ unitId, unitName }: { unitId: string; unitName: string }
   }
 
   return (
-    <div className="card" style={{ marginBottom: 20 }}>
-      <div className="card-title">
-        <h3>{unitName}</h3>
-        {session ? <span className="status ok">Caixa aberto</span> : <span className="status attention">Caixa fechado</span>}
+    <section className="cash-unit-card" aria-labelledby={`cash-unit-${unitId}`}>
+      <div className="cash-unit-head">
+        <div>
+          <h2 id={`cash-unit-${unitId}`}>{unitName}</h2>
+          <p>
+            {session
+              ? `Aberto por ${session.openedBy?.name ?? 'equipe'} em ${dateTime(session.openedAt)}`
+              : 'Nenhuma sessão aberta nesta unidade'}
+          </p>
+        </div>
+        <span className={`status ${session ? (openTooLong ? 'attention' : 'ok') : 'attention'}`}>
+          {session ? (openTooLong ? 'Fechamento pendente' : 'Caixa aberto') : 'Caixa fechado'}
+        </span>
       </div>
 
-      {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="auth-error cash-error" role="alert">{error}</div>}
 
-      {!session ? (
-        <>
-          <p className="muted" style={{ fontSize: 13, margin: '4px 0 12px' }}>
-            Nenhum caixa aberto nesta unidade. Abra informando quanto tem em dinheiro na gaveta pra começar o dia.
-          </p>
-          {showOpen ? (
-            <form onSubmit={handleOpen} className="item-row-grid" style={{ '--item-cols': '1fr auto auto' } as React.CSSProperties}>
-              <div className="field">
-                <label>Valor de abertura (dinheiro na gaveta)</label>
-                <input
-                  autoFocus
-                  type="number"
-                  step="0.01"
-                  required
-                  value={openingAmount}
-                  onChange={(e) => setOpeningAmount(e.target.value)}
-                />
-              </div>
-              <button className="btn btn-secondary" type="button" style={{ width: 'auto' }} onClick={() => setShowOpen(false)}>
-                Cancelar
-              </button>
-              <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: 'auto' }}>
-                {loading ? 'Abrindo...' : 'Confirmar abertura'}
-              </button>
-            </form>
-          ) : (
-            <button className="btn btn-primary" onClick={() => setShowOpen(true)} style={{ width: 'auto' }}>
+      {session && openTooLong && (
+        <div className="auth-error" style={{ marginBottom: 16 }} role="status">
+          Este caixa está aberto há mais de 24 horas. O fechamento assistido exige sua confirmação e preserva os valores históricos sem recalculá-los.
+        </div>
+      )}
+
+      {refreshing && !initialLoadComplete ? (
+        <div className="cash-loading" role="status">Carregando situação do caixa…</div>
+      ) : error && !session ? (
+        <div className="cash-closed-state cash-load-error">
+          <div>
+            <strong>Não foi possível consultar este caixa</strong>
+            <p>Por segurança, a abertura fica bloqueada até confirmar a situação atual da unidade.</p>
+          </div>
+          <button className="btn btn-secondary" type="button" onClick={reload} disabled={refreshing}>
+            {refreshing ? 'Consultando…' : 'Tentar novamente'}
+          </button>
+        </div>
+      ) : !session ? (
+        <div className="cash-closed-state">
+          <div>
+            <strong>Comece o movimento do dia</strong>
+            <p>Informe apenas o dinheiro que já está na gaveta. A partir da abertura, o sistema acompanha as vendas desta unidade.</p>
+          </div>
+          {panel !== 'open' && (
+            <button className="btn btn-primary" type="button" onClick={() => setPanel('open')}>
               <OptiCoreIcon name="cash" size={16} aria-hidden="true" /> Abrir caixa
             </button>
           )}
-        </>
+        </div>
       ) : (
         <>
-          <div style={{ fontSize: 13, marginBottom: 8 }} className="muted">
-            Aberto por {session.openedBy?.name} em {new Date(session.openedAt).toLocaleString('pt-BR')} · valor inicial{' '}
-            {currency(Number(session.openingAmount))}
+          <div className="cash-balance-banner">
+            <div>
+              <span>Saldo esperado em dinheiro</span>
+              <strong className="sensitive-value">{currency(expectedCash)}</strong>
+              <small>Valor que deve estar na gaveta agora</small>
+            </div>
+            <div className="cash-balance-meta">
+              <span>Valor inicial</span>
+              <b className="sensitive-value">{currency(openingAmountNumber)}</b>
+            </div>
           </div>
 
-          {resumoPorTipo && (
-            <div className="grid grid-2" style={{ marginBottom: 12 }}>
-              <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', padding: 10 }}>
-                <small className="muted">Vendas de loja</small>
-                <h3 style={{ margin: '4px 0 0', fontSize: 15 }}>{currency(resumoPorTipo.VENDA.total)}</h3>
-              </div>
-              <div className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', padding: 10 }}>
-                <small className="muted">Vendas de conserto</small>
-                <h3 style={{ margin: '4px 0 0', fontSize: 15 }}>{currency(resumoPorTipo.CONSERTO.total)}</h3>
+          <div className="cash-summary-grid" aria-label={`Resumo do caixa de ${unitName}`}>
+            <div className="cash-summary-item">
+              <span>Líquido registrado no caixa</span>
+              <strong className="sensitive-value">{currency(receivedTotal)}</strong>
+              <small className="sensitive-value">{currency(grossReceivedTotal)} em pagamentos − {currency(refundedTotal)} em devoluções</small>
+            </div>
+            <div className="cash-summary-item">
+              <span>Dinheiro líquido esperado</span>
+              <strong className="sensitive-value">{currency(cashSales)}</strong>
+              <small>Pagamentos em espécie menos devoluções em espécie</small>
+            </div>
+            <div className="cash-summary-item">
+              <span>Movimentos</span>
+              <strong className={`${movementNet < 0 ? 'cash-negative ' : ''}sensitive-value`}>{currency(movementNet)}</strong>
+              <small className="sensitive-value">{movementIn > 0 || movementOut > 0 ? `${currency(movementIn)} em suprimentos · ${currency(movementOut)} em sangrias` : 'Nenhum registrado'}</small>
+            </div>
+          </div>
+
+          <div className="cash-origin-breakdown" aria-label={`Recebimentos por origem de ${unitName}`}>
+            <div className="cash-origin-heading">
+              <div>
+                <h3>Pagamentos brutos por origem</h3>
+                <p>Devoluções são mostradas separadamente e abatidas apenas do líquido.</p>
               </div>
             </div>
-          )}
+            <div className="cash-origin-grid">
+              <div className="cash-origin-card optical">
+                <div><span>Óculos e lentes</span><small className="sensitive-value">{paymentBreakdown(resumoPorTipo?.VENDA)}</small></div>
+                <strong className="sensitive-value">{currency(resumoPorTipo?.VENDA.total ?? 0)}</strong>
+                <small className="sensitive-value">Devoluções: {currency(resumoPorTipo?.VENDA.refunded ?? 0)} · líquido: {currency(resumoPorTipo?.VENDA.netTotal ?? 0)}</small>
+              </div>
+              <div className="cash-origin-card repair">
+                <div><span>Consertos</span><small className="sensitive-value">{paymentBreakdown(resumoPorTipo?.CONSERTO)}</small></div>
+                <strong className="sensitive-value">{currency(resumoPorTipo?.CONSERTO.total ?? 0)}</strong>
+                <small className="sensitive-value">Devoluções: {currency(resumoPorTipo?.CONSERTO.refunded ?? 0)} · líquido: {currency(resumoPorTipo?.CONSERTO.netTotal ?? 0)}</small>
+              </div>
+            </div>
+            {cancelledPaymentCount > 0 && (
+              <p className="muted" role="status" style={{ margin: '10px 0 0', fontSize: 12 }}>
+                <strong className="sensitive-value">{currency(cancelledPaymentAmount)}</strong> em {cancelledPaymentCount} pagamento(s) de operações canceladas estão incluídos nos pagamentos brutos deste caixa. Confira se a devolução já foi registrada na conciliação manual.
+              </p>
+            )}
+          </div>
 
           {session.movements && session.movements.length > 0 && (
-            <div style={{ marginBottom: 12 }}>
-              <small className="muted">Sangrias e suprimentos de hoje</small>
-              {session.movements.map((m) => (
-                <div key={m.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-                  <span>
-                    {m.type === 'SUPRIMENTO' ? '↑ Suprimento' : '↓ Sangria'}
-                    {m.reason ? ` · ${m.reason}` : ''}
-                  </span>
-                  <b>{currency(Number(m.amount))}</b>
+            <div className="cash-movement-list">
+              <div className="cash-section-heading">
+                <div>
+                  <h3>Movimentos registrados</h3>
+                  <p>Entradas e retiradas feitas fora das vendas.</p>
+                </div>
+                <span>{session.movements.length} registro{session.movements.length === 1 ? '' : 's'}</span>
+              </div>
+              {session.movements.map((movement) => (
+                <div key={movement.id} className="cash-movement-row">
+                  <span className={`cash-movement-dot ${movement.type === 'SUPRIMENTO' ? 'in' : 'out'}`} aria-hidden="true" />
+                  <div>
+                    <strong>{movement.type === 'SUPRIMENTO' ? 'Suprimento' : 'Sangria'}</strong>
+                    <small>{movement.reason || 'Sem motivo informado'} · {dateTime(movement.createdAt)}</small>
+                  </div>
+                  <b className={`${movement.type === 'SUPRIMENTO' ? 'cash-positive' : 'cash-negative'} sensitive-value`}>
+                    {movement.type === 'SUPRIMENTO' ? '+' : '−'} {currency(Number(movement.amount))}
+                  </b>
                 </div>
               ))}
             </div>
           )}
 
-          {!showMovement && !showClose && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-              <button className="btn btn-secondary" onClick={() => setShowMovement(true)}>
-                <OptiCoreIcon name="cash" size={16} aria-hidden="true" /> Sangria / suprimento
+          {panel === null && (
+            <div className="cash-action-bar">
+              <button className="btn btn-secondary" type="button" onClick={() => setPanel('movement')}>
+                <OptiCoreIcon name="cash" size={16} aria-hidden="true" /> Registrar movimento
               </button>
-              <button className="btn btn-primary" onClick={openCloseTray}>
-                Fechar caixa
+              <button className="btn btn-primary" type="button" onClick={openClosePanel}>
+                {openTooLong ? 'Revisar fechamento assistido' : 'Conferir e fechar caixa'}
               </button>
             </div>
           )}
 
-          {showMovement && (
-            <form
-              onSubmit={handleAddMovement}
-              className="card"
-              style={{ boxShadow: 'none', border: '1px solid var(--border)', marginTop: 8 }}
-            >
-              <div className="card-title">
-                <h3 style={{ fontSize: 13 }}>Registrar sangria ou suprimento</h3>
+          {panel === 'movement' && (
+            <form onSubmit={handleAddMovement} className="cash-form">
+              <div className="cash-form-heading">
+                <div>
+                  <h3>Registrar movimento</h3>
+                  <p>Use para colocar ou retirar dinheiro da gaveta sem criar uma venda.</p>
+                </div>
+                <button className="btn-link" type="button" onClick={() => setPanel(null)}>Voltar</button>
               </div>
-              <div className="item-row-grid" style={{ '--item-cols': '1fr 1fr 1fr' } as React.CSSProperties}>
+              <div className="cash-movement-choice" role="radiogroup" aria-label="Tipo de movimento">
+                <button type="button" className={movementType === 'SUPRIMENTO' ? 'selected in' : 'in'} onClick={() => setMovementType('SUPRIMENTO')} role="radio" aria-checked={movementType === 'SUPRIMENTO'}>
+                  <strong>Suprimento</strong>
+                  <span>Entrar dinheiro na gaveta</span>
+                </button>
+                <button type="button" className={movementType === 'SANGRIA' ? 'selected out' : 'out'} onClick={() => setMovementType('SANGRIA')} role="radio" aria-checked={movementType === 'SANGRIA'}>
+                  <strong>Sangria</strong>
+                  <span>Retirar dinheiro da gaveta</span>
+                </button>
+              </div>
+              <div className="cash-form-grid">
                 <div className="field">
-                  <label>Tipo</label>
-                  <select value={movementType} onChange={(e) => setMovementType(e.target.value)}>
-                    <option value="SUPRIMENTO">Suprimento (entrada)</option>
-                    <option value="SANGRIA">Sangria (saída)</option>
-                  </select>
+                  <label htmlFor={`movement-amount-${unitId}`}>Valor</label>
+                  <input id={`movement-amount-${unitId}`} autoFocus type="number" min="0.01" step="0.01" required value={movementAmount} onChange={(event) => setMovementAmount(event.target.value)} />
                 </div>
                 <div className="field">
-                  <label>Valor</label>
-                  <input
-                    autoFocus
-                    type="number"
-                    step="0.01"
-                    required
-                    value={movementAmount}
-                    onChange={(e) => setMovementAmount(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Motivo (opcional)</label>
-                  <input value={movementReason} onChange={(e) => setMovementReason(e.target.value)} />
+                  <label htmlFor={`movement-reason-${unitId}`}>Motivo <span>(recomendado)</span></label>
+                  <input id={`movement-reason-${unitId}`} value={movementReason} placeholder={movementType === 'SUPRIMENTO' ? 'Ex.: troco inicial' : 'Ex.: retirada para depósito'} onChange={(event) => setMovementReason(event.target.value)} />
                 </div>
               </div>
-              <div className="actions" style={{ marginLeft: 0, marginTop: 8 }}>
-                <button className="btn btn-secondary" type="button" onClick={() => setShowMovement(false)}>
-                  Cancelar
-                </button>
-                <button className="btn btn-primary" type="submit" disabled={loading}>
-                  {loading ? 'Registrando...' : 'Registrar'}
-                </button>
+              <div className="cash-form-actions">
+                <button className="btn btn-secondary" type="button" onClick={() => setPanel(null)}>Cancelar</button>
+                <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? 'Registrando…' : `Registrar ${movementType === 'SUPRIMENTO' ? 'suprimento' : 'sangria'}`}</button>
               </div>
             </form>
           )}
 
-          {showClose && (
-            <form onSubmit={handleClose} className="card" style={{ boxShadow: 'none', border: '1px solid var(--border)', marginTop: 8 }}>
-              <div className="card-title">
-                <h3 style={{ fontSize: 13 }}>Conferência de fechamento</h3>
-              </div>
-              <p className="muted" style={{ fontSize: 12, margin: '0 0 10px' }}>
-                Só o <b>dinheiro</b> precisa ser contado na gaveta — as outras formas o sistema já confirmou sozinho.
-                Ajuste algum valor abaixo só se notar uma diferença de verdade (ex.: máquina de cartão com erro).
-              </p>
-              <div className="table-scroll">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Forma</th>
-                      <th>Sistema calculou</th>
-                      <th>Você contou</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleMethods.map((method) => (
-                      <tr key={method}>
-                        <td>
-                          {METHOD_LABELS[method]}
-                          {method === 'DINHEIRO' && (
-                            <span className="status attention" style={{ marginLeft: 6, fontSize: 9 }}>
-                              contar
-                            </span>
-                          )}
-                        </td>
-                        <td>{currency(expected[method] ?? 0)}</td>
-                        <td style={{ maxWidth: 140 }}>
-                          <input
-                            className="input"
-                            type="number"
-                            step="0.01"
-                            autoFocus={method === 'DINHEIRO'}
-                            placeholder={method === 'DINHEIRO' ? '0,00' : undefined}
-                            value={counted[method] ?? ''}
-                            onChange={(e) => setCounted((prev) => ({ ...prev, [method]: e.target.value }))}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {panel === 'assisted-close' && (
+            <form onSubmit={handleAssistedClose} className="cash-form cash-close-form">
+              <div className="cash-form-heading">
+                <div>
+                  <h3>Fechamento assistido</h3>
+                  <p>Este caixa está aberto há mais de 24 horas e precisa de uma confirmação explícita.</p>
+                </div>
+                <button className="btn-link" type="button" onClick={() => setPanel(null)}>Voltar</button>
               </div>
 
-              <div
-                className="card"
-                style={{
-                  boxShadow: 'none',
-                  marginTop: 12,
-                  padding: 12,
-                  background: hasDivergence ? 'rgba(201, 94, 94, 0.08)' : 'rgba(46, 139, 104, 0.08)',
-                  border: `1px solid ${hasDivergence ? 'var(--danger)' : 'var(--success)'}`,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: hasDivergence ? 'var(--danger)' : 'var(--success)' }}>
-                    {hasDivergence ? 'Há divergência' : 'Confere ✓'}
-                  </span>
-                  <b style={{ fontSize: 16, color: hasDivergence ? 'var(--danger)' : 'var(--success)' }}>
-                    {currency(divergenceTotal)}
-                  </b>
+              <div className="cash-close-step">
+                <div className="cash-close-step-number">!</div>
+                <div>
+                  <strong>Preservar os valores históricos</strong>
+                  <span>O sistema vai apenas encerrar a sessão. Não vai recalcular nem alterar valor inicial, recebimentos, conferência ou divergência.</span>
                 </div>
+              </div>
+
+              <label className="cash-assisted-confirmation">
+                <input type="checkbox" required checked={assistedConfirmed} onChange={(event) => setAssistedConfirmed(event.target.checked)} />
+                <span>Conferi a situação deste caixa e autorizo o fechamento assistido sem informar novos valores.</span>
+              </label>
+
+              <div className="cash-form-actions">
+                <button className="btn btn-secondary" type="button" onClick={() => setPanel(null)}>Cancelar</button>
+                <button className="btn btn-primary" type="submit" disabled={loading || !assistedConfirmed}>{loading ? 'Fechando…' : 'Confirmar fechamento assistido'}</button>
+              </div>
+            </form>
+          )}
+
+          {panel === 'close' && (
+            <form onSubmit={handleClose} className="cash-form cash-close-form">
+              <div className="cash-form-heading">
+                <div>
+                  <h3>Conferir e fechar caixa</h3>
+                  <p>O fechamento é simples: confira o dinheiro físico e revise os demais recebimentos.</p>
+                </div>
+                <button className="btn-link" type="button" onClick={() => setPanel(null)}>Voltar</button>
+              </div>
+
+              <div className="cash-close-step">
+                <div className="cash-close-step-number">1</div>
+                <div>
+                  <strong>Conte o dinheiro da gaveta</strong>
+                  <span>Inclua notas e moedas. O sistema espera <span className="sensitive-value">{currency(expectedCash)}</span>.</span>
+                </div>
+                <div className="field">
+                  <label htmlFor={`counted-cash-${unitId}`}>Valor contado</label>
+                  <input id={`counted-cash-${unitId}`} autoFocus type="number" min="0" step="0.01" required value={countedCash} onChange={(event) => setCountedCash(event.target.value)} />
+                </div>
+              </div>
+
+              <div className="cash-close-step">
+                <div className="cash-close-step-number">2</div>
+                <div className="cash-close-automatic">
+                  <strong>Outros meios conferidos pelo sistema</strong>
+                  <span>Pix, cartões e boleto não precisam ser contados na gaveta.</span>
+                  {automaticMethodsWithValue.length > 0 ? (
+                    <div className="cash-automatic-list">
+                      {automaticMethodsWithValue.map((method) => (
+                        <div key={method}><span>{METHOD_LABELS[method]}</span><b className="sensitive-value">{currency(expected[method] ?? 0)}</b></div>
+                      ))}
+                    </div>
+                  ) : (
+                    <small>Nenhum recebimento em outros meios nesta sessão.</small>
+                  )}
+                </div>
+              </div>
+
+              <div className={`cash-divergence ${hasDivergence ? 'has-difference' : 'matches'}`} aria-live="polite">
+                <div>
+                  <span>{hasDivergence ? 'Diferença encontrada' : 'Conferência pronta'}</span>
+                  <strong className={hasDivergence ? 'sensitive-value' : undefined}>{hasDivergence ? currency(divergenceTotal) : 'Tudo confere'}</strong>
+                </div>
+                <small>{hasDivergence ? 'Informe o motivo abaixo para fechar.' : 'O valor contado está igual ao esperado.'}</small>
               </div>
 
               {hasDivergence && (
-                <div className="field" style={{ marginTop: 12 }}>
-                  <label>Justificativa da divergência (obrigatória)</label>
-                  <textarea
-                    autoFocus
-                    required
-                    placeholder="Ex.: troco emprestado pra outra unidade, erro de máquina, etc."
-                    value={closeNotes}
-                    onChange={(e) => setCloseNotes(e.target.value)}
-                  />
+                <div className="field">
+                  <label htmlFor={`close-notes-${unitId}`}>Motivo da diferença</label>
+                  <textarea id={`close-notes-${unitId}`} autoFocus required placeholder="Ex.: diferença de troco, erro de máquina ou retirada não registrada" value={closeNotes} onChange={(event) => setCloseNotes(event.target.value)} />
                 </div>
               )}
 
-              <div className="actions" style={{ marginLeft: 0, marginTop: 12 }}>
-                <button className="btn btn-secondary" type="button" onClick={() => setShowClose(false)}>
-                  Cancelar
-                </button>
-                <button className="btn btn-primary" type="submit" disabled={loading}>
-                  {loading ? 'Fechando...' : 'Confirmar fechamento'}
-                </button>
+              <div className="cash-form-actions">
+                <button className="btn btn-secondary" type="button" onClick={() => setPanel(null)}>Cancelar</button>
+                <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? 'Fechando…' : 'Confirmar fechamento'}</button>
               </div>
             </form>
           )}
         </>
       )}
-    </div>
+
+      {panel === 'open' && !session && (
+        <form onSubmit={handleOpen} className="cash-form cash-opening-form">
+          <div className="cash-form-heading">
+            <div>
+              <h3>Abrir caixa</h3>
+              <p>Informe o valor em dinheiro que já está na gaveta antes da primeira venda.</p>
+            </div>
+            <button className="btn-link" type="button" onClick={() => setPanel(null)}>Cancelar</button>
+          </div>
+          <div className="cash-opening-field field">
+            <label htmlFor={`opening-amount-${unitId}`}>Dinheiro inicial na gaveta</label>
+            <div className="cash-money-input">
+              <span>R$</span>
+              <input id={`opening-amount-${unitId}`} autoFocus type="number" min="0" step="0.01" required value={openingAmount} onChange={(event) => setOpeningAmount(event.target.value)} />
+            </div>
+            <small>Esse valor não é uma venda; ele será o ponto de partida da conferência.</small>
+          </div>
+          <div className="cash-form-actions">
+            <button className="btn btn-secondary" type="button" onClick={() => setPanel(null)}>Cancelar</button>
+            <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? 'Abrindo…' : 'Abrir caixa para hoje'}</button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 
 function HistoricoCaixa() {
   const [sessions, setSessions] = useState<CashSession[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<'TODOS' | 'ABERTO' | 'FECHADO'>('TODOS');
+  const [unitFilter, setUnitFilter] = useState('TODAS');
+
+  async function loadHistory() {
+    setLoading(true);
+    try {
+      const response = await api.listCashSessions();
+      setSessions(response.sessions);
+      setError(null);
+    } catch {
+      setError('Não foi possível carregar o histórico de caixa. Atualize a página e tente novamente.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    api
-      .listCashSessions()
-      .then((r) => setSessions(r.sessions))
-      .catch(() => setError('Não foi possível carregar o histórico de caixa.'));
+    loadHistory();
   }, []);
 
-  if (error) return <div className="auth-error">{error}</div>;
+  const units = useMemo(() => Array.from(new Map(sessions.map((session) => [session.unitId, session.unit?.name ?? session.unitId])).entries()), [sessions]);
+  const filteredSessions = sessions.filter((session) => {
+    const matchesStatus = statusFilter === 'TODOS' || session.status === statusFilter;
+    const matchesUnit = unitFilter === 'TODAS' || session.unitId === unitFilter;
+    return matchesStatus && matchesUnit;
+  });
+
+  if (loading) return <div className="card cash-loading" role="status">Carregando histórico…</div>;
+  if (error) return <div className="auth-error" role="alert">{error} <button className="btn-link" type="button" onClick={loadHistory}>Tentar novamente</button></div>;
   if (sessions.length === 0) {
-    return (
-      <div className="card">
-        <EmptyState illustration="no-data" title="Nenhuma sessão de caixa ainda" description="O histórico aparece aqui após a primeira abertura." />
-      </div>
-    );
+    return <div className="card"><EmptyState illustration="no-data" title="Nenhum fechamento registrado" description="O histórico aparece aqui depois que uma unidade abrir o caixa pela primeira vez." /></div>;
   }
 
   return (
-    <div className="card table-card">
-      <div className="table-scroll">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Status</th>
-              <th>Abertura</th>
-              <th>Fechamento</th>
-              <th>Valor inicial</th>
-              <th>Divergência</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sessions.map((s) => {
-              const divergence = s.divergenceTotal !== null && s.divergenceTotal !== undefined ? Number(s.divergenceTotal) : null;
-              return (
-                <tr key={s.id}>
-                  <td>
-                    <span className={`status ${s.status === 'ABERTO' ? 'ok' : 'info'}`}>
-                      {s.status === 'ABERTO' ? 'Aberto' : 'Fechado'}
-                    </span>
-                  </td>
-                  <td>
-                    {new Date(s.openedAt).toLocaleString('pt-BR')} · {s.openedBy?.name ?? '—'}
-                  </td>
-                  <td>{s.closedAt ? new Date(s.closedAt).toLocaleString('pt-BR') : '—'}</td>
-                  <td>{currency(Number(s.openingAmount))}</td>
-                  <td>
-                    {divergence === null ? (
-                      '—'
-                    ) : (
-                      <span style={{ color: Math.abs(divergence) > 0.01 ? 'var(--danger)' : 'var(--success)', fontWeight: 700 }}>
-                        {currency(divergence)}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <section className="cash-history">
+      <div className="cash-history-head">
+        <div><h2>Histórico de caixas</h2><p>Consulte aberturas, fechamentos e diferenças das últimas sessões.</p></div>
+        <span>{filteredSessions.length} sessão{filteredSessions.length === 1 ? '' : 'ões'}</span>
       </div>
-    </div>
+      <div className="cash-history-filters" aria-label="Filtros do histórico">
+        <div className="cash-filter-group" role="group" aria-label="Filtrar por status">
+          {(['TODOS', 'ABERTO', 'FECHADO'] as const).map((status) => (
+            <button key={status} className={statusFilter === status ? 'active' : ''} type="button" aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>{status === 'TODOS' ? 'Todos' : status === 'ABERTO' ? 'Em aberto' : 'Fechados'}</button>
+          ))}
+        </div>
+        {units.length > 1 && (
+          <label className="cash-unit-filter"><span>Unidade</span><select value={unitFilter} onChange={(event) => setUnitFilter(event.target.value)}><option value="TODAS">Todas as unidades</option>{units.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        )}
+      </div>
+      {filteredSessions.length === 0 ? (
+        <div className="cash-history-empty">Nenhuma sessão corresponde aos filtros escolhidos.</div>
+      ) : (
+        <div className="table-scroll">
+          <table className="table cash-history-table">
+            <thead><tr><th>Unidade</th><th>Status</th><th>Abertura</th><th>Fechamento</th><th>Valor inicial</th><th>Diferença</th></tr></thead>
+            <tbody>
+              {filteredSessions.map((session) => {
+                const divergence = session.divergenceTotal !== null && session.divergenceTotal !== undefined ? Number(session.divergenceTotal) : null;
+                return (
+                  <tr key={session.id}>
+                    <td><strong>{session.unit?.name ?? 'Unidade'}</strong><small>{session.openedBy?.name ?? '—'}</small></td>
+                    <td><span className={`status ${session.status === 'ABERTO' ? 'ok' : 'info'}`}>{session.status === 'ABERTO' ? 'Em aberto' : 'Fechado'}</span></td>
+                    <td>{dateTime(session.openedAt)}</td><td>{dateTime(session.closedAt)}</td><td className="sensitive-value">{currency(Number(session.openingAmount))}</td>
+                    <td>{divergence === null ? '—' : <span className={`${Math.abs(divergence) > 0.01 ? 'cash-negative' : 'cash-positive'} sensitive-value`}>{currency(divergence)}</span>}{session.divergenceNotes && <small className="cash-history-note">{session.divergenceNotes}</small>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
 export default function CaixaPage() {
   const me = useMe();
-  const units = me.memberships.map((m) => m.unit);
+  const units = me.memberships.map((membership) => membership.unit);
   const [view, setView] = useState<'atual' | 'historico'>('atual');
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Caixa</h1>
-          <p>Abertura, sangria, suprimento e fechamento com conferência por forma de pagamento</p>
-        </div>
+      <div className="page-head cash-page-head"><div><h1>Caixa da loja</h1><p>Abra, acompanhe e feche o movimento de cada unidade em poucos passos.</p></div></div>
+      <div className="cash-view-tabs" role="tablist" aria-label="Visão do caixa">
+        <button className={view === 'atual' ? 'active' : ''} type="button" role="tab" aria-selected={view === 'atual'} onClick={() => setView('atual')}>Caixas em andamento</button>
+        <button className={view === 'historico' ? 'active' : ''} type="button" role="tab" aria-selected={view === 'historico'} onClick={() => setView('historico')}>Histórico de fechamentos</button>
       </div>
-
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        <span className={`chip ${view === 'atual' ? 'active' : ''}`} onClick={() => setView('atual')}>
-          Sessão atual
-        </span>
-        <span className={`chip ${view === 'historico' ? 'active' : ''}`} onClick={() => setView('historico')}>
-          Histórico
-        </span>
-      </div>
-
-      {view === 'historico' ? (
-        <HistoricoCaixa />
-      ) : units.length === 0 ? (
-        <div className="card">
-          <EmptyState illustration="no-data" title="Nenhuma unidade disponível" description="Cadastre uma unidade para abrir o caixa." />
-        </div>
-      ) : (
-        units.map((u) => <CashUnitCard key={u.id} unitId={u.id} unitName={u.name} />)
-      )}
+      {view === 'historico' ? <HistoricoCaixa /> : units.length === 0 ? <div className="card"><EmptyState illustration="no-data" title="Nenhuma unidade disponível" description="Cadastre uma unidade para abrir o caixa." /></div> : <div className="cash-unit-list">{units.map((unit) => <CashUnitCard key={unit.id} unitId={unit.id} unitName={unit.name} />)}</div>}
     </>
   );
 }

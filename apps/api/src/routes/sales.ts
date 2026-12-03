@@ -16,16 +16,13 @@ import { applyLensStockMovement, LOW_STOCK_THRESHOLD } from '../lib/stock';
 import { computeItemsTotal, computeSaleTotals, sumRealPayments, toNumber } from '../lib/sale-totals';
 import { awardLoyaltyPointsForSale, reverseLoyaltyPointsForSale } from '../lib/loyalty';
 import { createNotification } from '../lib/notifications';
-import { createDirectSale, CouponError, CreditError } from '../lib/sale-creation';
+import { createDirectSale, inferSaleType, CouponError, CreditError } from '../lib/sale-creation';
 import { assertCreditAvailable } from '../lib/credit';
 import { buildInstallmentPlan } from '../lib/installments';
-import { measurementSchema } from './measurements';
+import { isValidCalendarDate, shiftCalendarDay, startOfBusinessDay } from '../lib/business-calendar';
 
-const SALE_INCLUDE = {
-  items: { include: { measurement: true } },
-  payments: true,
-  installments: true,
-} as const;
+const SALE_INCLUDE = { items: true, payments: true, installments: true } as const;
+const saleDateSchema = z.string().refine(isValidCalendarDate, 'data_invalida');
 
 async function notifyLowStockLenses(
   tenantId: string,
@@ -63,6 +60,7 @@ const payInstallmentSchema = z.object({
 
 const convertBudgetSchema = z.object({
   payments: z.array(paymentSchema).default([]),
+  saleDate: saleDateSchema.optional(),
 });
 
 const directSaleItemSchema = z.object({
@@ -72,7 +70,6 @@ const directSaleItemSchema = z.object({
   quantity: z.number().int().min(1).default(1),
   unitPrice: z.number().min(0),
   discount: z.number().min(0).default(0),
-  measurement: measurementSchema.omit({ frameId: true }).optional(),
 });
 
 const createDirectSaleSchema = z.object({
@@ -81,7 +78,24 @@ const createDirectSaleSchema = z.object({
   payments: z.array(paymentSchema).default([]),
   couponCode: z.string().optional(),
   dueDate: z.string().datetime().optional(),
+  saleDate: saleDateSchema.optional(),
 });
+
+function toSaleDate(value?: string): Date | undefined {
+  return value ? new Date(`${value}T12:00:00.000Z`) : undefined;
+}
+
+function toSaleBoundary(value: string | undefined, endOfDay: boolean): Date | undefined {
+  if (!value) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    if (!isValidCalendarDate(value)) return new Date(NaN);
+    const boundary = startOfBusinessDay(endOfDay ? shiftCalendarDay(value, 1) : value);
+    return endOfDay ? new Date(boundary.getTime() - 1) : boundary;
+  }
+  const date = new Date(value);
+  if (endOfDay) date.setHours(23, 59, 59, 999);
+  return date;
+}
 
 export async function saleRoutes(app: FastifyInstance): Promise<void> {
   app.get('/customers/:customerId/sales', { preHandler: requireAuth }, async (request, reply) => {
@@ -99,7 +113,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const sales = await prisma.sale.findMany({
       where: { customerId, tenantId: user.tenantId },
       include: SALE_INCLUDE,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { saleDate: 'desc' },
     });
 
     return reply.send({
@@ -123,9 +137,9 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
-    const { type, items, payments, couponCode, dueDate } = parsed.data;
+    const { type, items, payments, couponCode, dueDate, saleDate } = parsed.data;
 
-    let sale: Prisma.SaleGetPayload<{ include: { items: { include: { measurement: true } }; payments: true } }>;
+    let sale: Prisma.SaleGetPayload<{ include: { items: true; payments: true } }>;
     let lowStockLensIds: string[];
     try {
       ({ sale, lowStockLensIds } = await createDirectSale({
@@ -134,6 +148,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
         customerId,
         soldByUserId: user.id,
         type,
+        saleDate: toSaleDate(saleDate),
         items,
         payments: payments.map((p) => ({
           ...p,
@@ -179,39 +194,48 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       sellerId?: string;
     };
     const type = query.type === SaleType.CONSERTO ? SaleType.CONSERTO : query.type === SaleType.VENDA ? SaleType.VENDA : undefined;
-    const unitId = query.unitId && unitIds.includes(query.unitId) ? query.unitId : undefined;
-    const from = query.from ? new Date(query.from) : undefined;
-    const to = query.to ? new Date(query.to) : undefined;
-    if (to) to.setHours(23, 59, 59, 999);
+    if (query.unitId && !unitIds.includes(query.unitId)) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+    const unitId = query.unitId;
+    const from = toSaleBoundary(query.from, false);
+    const to = toSaleBoundary(query.to, true);
+    if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) || (from && to && from > to)) {
+      return reply.code(400).send({ error: 'periodo_invalido' });
+    }
 
-    const sales = await prisma.sale.findMany({
-      where: {
-        tenantId: user.tenantId,
-        unitId: unitId ? unitId : { in: unitIds },
-        ...(type ? { type } : {}),
-        ...(query.sellerId ? { soldByUserId: query.sellerId } : {}),
-        ...(from || to
-          ? {
-              createdAt: {
-                ...(from ? { gte: from } : {}),
-                ...(to ? { lte: to } : {}),
-              },
-            }
-          : {}),
-        ...(query.search
-          ? { customer: { name: { contains: query.search, mode: 'insensitive' as const } } }
-          : {}),
-      },
-      include: {
-        ...SALE_INCLUDE,
-        customer: { select: { id: true, name: true } },
-        soldBy: { select: { id: true, name: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 300,
-    });
+    const where = {
+      tenantId: user.tenantId,
+      unitId: unitId ? unitId : { in: unitIds },
+      ...(type ? { type } : {}),
+      ...(query.sellerId ? { soldByUserId: query.sellerId } : {}),
+      ...(from || to
+        ? {
+            saleDate: {
+              ...(from ? { gte: from } : {}),
+              ...(to ? { lte: to } : {}),
+            },
+          }
+        : {}),
+      ...(query.search
+        ? { customer: { name: { contains: query.search, mode: 'insensitive' as const } } }
+        : {}),
+    };
+    const [sales, totalCount] = await Promise.all([
+      prisma.sale.findMany({
+        where,
+        include: {
+          ...SALE_INCLUDE,
+          customer: { select: { id: true, name: true } },
+          soldBy: { select: { id: true, name: true } },
+        },
+        orderBy: { saleDate: 'desc' },
+        take: 300,
+      }),
+      prisma.sale.count({ where }),
+    ]);
 
-    return reply.send({ sales: sales.map((s) => ({ ...s, ...computeSaleTotals(s) })) });
+    return reply.send({ sales: sales.map((s) => ({ ...s, ...computeSaleTotals(s) })), totalCount });
   });
 
   app.get('/sales/:id', { preHandler: requireAuth }, async (request, reply) => {
@@ -221,7 +245,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     const sale = await prisma.sale.findFirst({
       where: { id, tenantId: user.tenantId },
       include: {
-        items: { include: { frame: true, lens: true, measurement: true } },
+        items: { include: { frame: true, lens: true } },
         payments: true,
         installments: { orderBy: { number: 'asc' } },
         customer: true,
@@ -235,6 +259,45 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
     }
 
     return reply.send({ sale: { ...sale, ...computeSaleTotals(sale) } });
+  });
+
+  app.patch('/sales/:id/date', { preHandler: requireAuth }, async (request, reply) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const parsed = z
+      .object({
+        saleDate: saleDateSchema,
+      })
+      .safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'data_venda_invalida', details: parsed.error.flatten() });
+    }
+
+    const sale = await prisma.sale.findFirst({ where: { id, tenantId: user.tenantId } });
+    if (!sale) {
+      return reply.code(404).send({ error: 'nao_encontrado' });
+    }
+    if (!hasPermission(user, sale.unitId, 'sale.manage')) {
+      return reply.code(403).send({ error: 'sem_permissao' });
+    }
+
+    const updated = await prisma.sale.update({
+      where: { id: sale.id },
+      data: { saleDate: toSaleDate(parsed.data.saleDate) },
+      include: SALE_INCLUDE,
+    });
+
+    await writeAudit({
+      tenantId: user.tenantId,
+      userId: user.id,
+      unitId: sale.unitId,
+      action: 'sale.date_changed',
+      entity: 'Sale',
+      entityId: sale.id,
+      metadata: { from: sale.saleDate.toISOString(), to: updated.saleDate.toISOString() },
+    });
+
+    return reply.send({ sale: { ...updated, ...computeSaleTotals(updated) } });
   });
 
   app.post('/budgets/:id/convert', { preHandler: requireAuth }, async (request, reply) => {
@@ -264,7 +327,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(409).send({ error: 'orcamento_ja_convertido' });
     }
 
-    const { payments } = parsed.data;
+    const { payments, saleDate } = parsed.data;
     const budgetTotal = computeItemsTotal(budget.items);
     const realPaidTotal = sumRealPayments(payments);
     const crediarioAmount = payments
@@ -292,6 +355,8 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
           customerId: budget.customerId,
           budgetId: budget.id,
           soldByUserId: user.id,
+          type: inferSaleType(budget.items),
+          saleDate: toSaleDate(saleDate),
           status,
           items: {
             create: budget.items.map((item) => ({
@@ -304,7 +369,7 @@ export async function saleRoutes(app: FastifyInstance): Promise<void> {
             })),
           },
         },
-        include: { items: { include: { measurement: true } } },
+        include: { items: true },
       });
 
       const createdPayments = [];

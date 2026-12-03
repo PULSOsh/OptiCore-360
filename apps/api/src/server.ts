@@ -19,6 +19,8 @@ import { stockRoutes } from './routes/stock';
 import { serviceOrderRoutes } from './routes/service-orders';
 import { purchaseRoutes } from './routes/purchases';
 import { financeRoutes } from './routes/finance';
+import { paymentReconciliationRoutes } from './routes/payment-reconciliation';
+import { biRoutes } from './routes/bi';
 import { goalRoutes } from './routes/goals';
 import { commissionRoutes } from './routes/commissions';
 import { loyaltyRoutes } from './routes/loyalty';
@@ -37,6 +39,7 @@ import { devicePdvRoutes } from './routes/device-pdv';
 import { labelRoutes } from './routes/labels';
 import { inventoryRoutes } from './routes/inventory';
 import { userRoutes } from './routes/users';
+import { operationsRoutes } from './routes/operations';
 
 async function main() {
   const app = Fastify({ logger: true });
@@ -64,6 +67,8 @@ async function main() {
   await app.register(serviceOrderRoutes);
   await app.register(purchaseRoutes);
   await app.register(financeRoutes);
+  await app.register(paymentReconciliationRoutes);
+  await app.register(biRoutes);
   await app.register(goalRoutes);
   await app.register(commissionRoutes);
   await app.register(loyaltyRoutes);
@@ -82,6 +87,7 @@ async function main() {
   await app.register(labelRoutes);
   await app.register(inventoryRoutes);
   await app.register(userRoutes);
+  await app.register(operationsRoutes);
 
   await app.listen({ port: env.port, host: '0.0.0.0' });
 }

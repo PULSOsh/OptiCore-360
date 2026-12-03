@@ -81,9 +81,9 @@ export default function MetasPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Metas comerciais</h1>
+          <h1>Metas de vendas</h1>
           <p>
-            {MONTH_NAMES[now.getMonth()]} de {now.getFullYear()}
+            Venda de óculos e lentes · {MONTH_NAMES[now.getMonth()]} de {now.getFullYear()}
           </p>
         </div>
       </div>
@@ -107,7 +107,7 @@ export default function MetasPage() {
                 {editingUnitId === g.unitId ? (
                   <div className="form-grid">
                     <div className="field" style={{ gridColumn: 'span 2' }}>
-                      <label>Meta do mês</label>
+                      <label>Meta de venda de óculos e lentes</label>
                       <input
                         type="number"
                         step="0.01"
@@ -159,7 +159,7 @@ export default function MetasPage() {
                           />
                         </div>
                         <small className="muted" style={{ display: 'block', marginTop: 6 }}>
-                          {pct}% atingido
+                          {pct}% atingido · consertos e recebimentos antigos não entram
                         </small>
                       </>
                     ) : (

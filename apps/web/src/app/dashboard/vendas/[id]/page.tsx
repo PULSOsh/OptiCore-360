@@ -32,6 +32,9 @@ export default function ComprovanteVendaPage() {
   useSetCrumb('Comprovante');
   const [sale, setSale] = useState<Sale | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editingDate, setEditingDate] = useState(false);
+  const [saleDateDraft, setSaleDateDraft] = useState('');
+  const [savingDate, setSavingDate] = useState(false);
 
   useEffect(() => {
     api
@@ -39,6 +42,26 @@ export default function ComprovanteVendaPage() {
       .then((r) => setSale(r.sale))
       .catch(() => setError('Não foi possível carregar o comprovante.'));
   }, [params.id]);
+
+  function dateInputValue(value: string): string {
+    const date = new Date(value);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    return local.toISOString().slice(0, 10);
+  }
+
+  async function saveSaleDate() {
+    if (!saleDateDraft) return;
+    setSavingDate(true);
+    try {
+      const response = await api.updateSaleDate(params.id, saleDateDraft);
+      setSale(response.sale);
+      setEditingDate(false);
+    } catch {
+      setError('Não foi possível alterar a data da venda.');
+    } finally {
+      setSavingDate(false);
+    }
+  }
 
   if (error) {
     return <div className="auth-error">{error}</div>;
@@ -70,8 +93,36 @@ export default function ComprovanteVendaPage() {
           </div>
           <div style={{ textAlign: 'right' }}>
             <small className="muted" style={{ display: 'block' }}>
-              {new Date(sale.createdAt).toLocaleString('pt-BR')}
+              Data da venda: {new Date(sale.saleDate).toLocaleDateString('pt-BR')}
             </small>
+            <div className="no-print" style={{ margin: '6px 0' }}>
+              {editingDate ? (
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="date"
+                    value={saleDateDraft}
+                    onChange={(event) => setSaleDateDraft(event.target.value)}
+                    aria-label="Data da venda"
+                  />
+                  <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => void saveSaleDate()} disabled={savingDate}>
+                    {savingDate ? 'Salvando...' : 'Salvar'}
+                  </button>
+                  <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setEditingDate(false)} disabled={savingDate}>
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="btn-link"
+                  onClick={() => {
+                    setSaleDateDraft(dateInputValue(sale.saleDate));
+                    setEditingDate(true);
+                  }}
+                >
+                  alterar data da venda
+                </button>
+              )}
+            </div>
             <span className="status ok">{SALE_STATUS_LABELS[sale.status] ?? sale.status}</span>
           </div>
         </div>

@@ -120,6 +120,7 @@ export interface CashMovement {
 export interface CashSession {
   id: string;
   unitId: string;
+  unit?: { name: string };
   status: string;
   openingAmount: string;
   openedAt: string;
@@ -205,8 +206,8 @@ export interface InventoryCount {
 }
 
 export interface CashResumoPorTipo {
-  VENDA: { total: number; porMetodo: Record<string, number> };
-  CONSERTO: { total: number; porMetodo: Record<string, number> };
+  VENDA: { total: number; porMetodo: Record<string, number>; refunded: number; refundsPorMetodo: Record<string, number>; netTotal: number; cancelledCount?: number; cancelledAmount?: number };
+  CONSERTO: { total: number; porMetodo: Record<string, number>; refunded: number; refundsPorMetodo: Record<string, number>; netTotal: number; cancelledCount?: number; cancelledAmount?: number };
 }
 
 export interface Task {
@@ -469,6 +470,8 @@ export interface CreatePrescriptionInput {
 
 export interface Measurement {
   id: string;
+  tenantId: string;
+  customerId: string;
   frameId: string | null;
   dnpOd: string | null;
   dnpOe: string | null;
@@ -669,6 +672,7 @@ export interface Sale {
   status: string;
   type: string;
   notes: string | null;
+  saleDate: string;
   createdAt: string;
   items: SaleItem[];
   payments: SalePayment[];
@@ -697,6 +701,27 @@ export interface PayInstallmentInput {
 
 export interface ConvertBudgetInput {
   payments?: CreatePaymentInput[];
+  saleDate?: string;
+}
+
+export interface OperationsHealth {
+  generatedAt: string;
+  cash: { open: number; requiringAttention: number };
+  serviceOrders: {
+    open: number;
+    overdue: number;
+    withoutDeadline: number;
+    overdueItems: Array<{
+      id: string;
+      status: string;
+      workflow: string;
+      expectedDate: string | null;
+      customer: { name: string };
+      unit: { name: string };
+    }>;
+  };
+  customers: { withoutPhone: number; withoutConsent: number };
+  sales: { openOrPartial: number };
 }
 
 export interface CreateSaleItemInput {
@@ -715,6 +740,7 @@ export interface CreateDirectSaleInput {
   payments?: CreatePaymentInput[];
   couponCode?: string;
   dueDate?: string;
+  saleDate?: string;
 }
 
 export interface ListSalesFilters {
@@ -795,9 +821,12 @@ export interface ServiceOrderItem {
 
 export interface ServiceOrder {
   id: string;
+  tenantId: string;
   unitId: string;
   customerId: string;
   saleId: string | null;
+  frameId: string | null;
+  measurementId: string | null;
   source: string;
   sourceRecordId: string | null;
   status: string;
@@ -811,25 +840,52 @@ export interface ServiceOrder {
   receivableAmount: number | null;
   professional: string | null;
   laboratory: string | null;
+  drawer: string | null;
   notes: string | null;
   brokenPart: string | null;
   resolutionNotes: string | null;
+  archivedAt: string | null;
   createdAt: string;
   items?: ServiceOrderItem[];
-  sale?: { id: string; type: string; status: string; items: SaleItem[]; payments?: SalePayment[] } | null;
+  sale?: { id: string; type: string; status: string; notes: string | null; items: SaleItem[]; payments?: SalePayment[] } | null;
   customer?: { id: string; name: string; phone?: string | null; email?: string | null };
+  prescription?: Prescription | null;
+  frame?: Frame | null;
+  measurement?: Measurement | null;
 }
 
 export interface UpdateServiceOrderInput {
-  notes?: string;
-  resolutionNotes?: string;
+  notes?: string | null;
+  resolutionNotes?: string | null;
   brokenPart?: string | null;
+  laboratory?: string | null;
+  professional?: string | null;
+  drawer?: string | null;
+  expectedDate?: string | null;
 }
 
 export interface CreateServiceOrderInput {
   expectedDate?: string;
   notes?: string;
   brokenPart?: string;
+}
+
+export interface CreateManufacturingSheetInput {
+  prescriptionId: string;
+  frameId: string;
+  measurementId: string;
+  saleId?: string;
+  expectedDate: string;
+  notes?: string;
+}
+
+export interface UpdateManufacturingSheetInput {
+  prescriptionId: string;
+  frameId: string;
+  measurementId: string;
+  saleId?: string | null;
+  expectedDate?: string | null;
+  notes?: string | null;
 }
 
 export interface Warranty {
@@ -926,13 +982,237 @@ export interface CreateExpenseInput {
 }
 
 export interface FinanceSummary {
+  period: { month: string; unitId: string | null };
   revenueThisMonth: number;
   receivedThisMonth: number;
+  refundsThisMonth: number;
+  netReceivedThisMonth: number;
   expensesPaidThisMonth: number;
   netThisMonth: number;
   receivableOutstanding: number;
   payablePending: number;
   salesCountThisMonth: number;
+  operationsCountThisMonth: number;
+  paymentExceptions: { count: number; amount: number };
+  byType: {
+    VENDA: { revenue: number; received: number; refunded: number; receivedFromPeriod: number; receivedFromOtherPeriods: number; receivedFromCancelled: number; salesCount: number };
+    CONSERTO: { revenue: number; received: number; refunded: number; receivedFromPeriod: number; receivedFromOtherPeriods: number; receivedFromCancelled: number; salesCount: number };
+  };
+}
+
+export interface FinanceSummaryFilters {
+  month?: string;
+  unitId?: string;
+}
+
+export type ReconciliationStatus = 'PENDENTE' | 'CONCILIADO';
+export type RefundKind = 'ESTORNO' | 'DEVOLUCAO';
+export type RefundablePaymentMethod = 'DINHEIRO' | 'CARTAO_CREDITO' | 'CARTAO_DEBITO' | 'PIX' | 'BOLETO';
+
+export interface ReconciliationState {
+  status: ReconciliationStatus;
+  at: string | null;
+  reference: string | null;
+  byUserId: string | null;
+}
+
+export interface PaymentRefund {
+  id: string;
+  paymentId: string;
+  unitId: string;
+  saleId: string | null;
+  saleType: 'VENDA' | 'CONSERTO' | null;
+  saleStatus: string | null;
+  amount: number;
+  method: RefundablePaymentMethod;
+  kind: RefundKind;
+  occurredAt: string;
+  createdAt: string;
+  reason: string;
+  reference: string | null;
+  createdByUserId: string;
+  status: 'ATIVO' | 'ANULADO';
+  reconciledAt: string | null;
+  reconciliationReference: string | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+  reconciliation: ReconciliationState;
+  void: { at: string; reason: string | null; byUserId: string | null } | null;
+}
+
+export interface ReconciliationPayment {
+  id: string;
+  saleId: string;
+  unitId: string;
+  saleType: 'VENDA' | 'CONSERTO';
+  saleStatus: string;
+  method: RefundablePaymentMethod;
+  amount: number;
+  createdAt: string;
+  sale: { id: string; status: string; type: 'VENDA' | 'CONSERTO'; saleDate: string; customer: { name: string } };
+  reconciledAt: string | null;
+  reconciliationReference: string | null;
+  reconciliation: ReconciliationState;
+  activeRefundAmount: number;
+  remainingRefundable: number;
+  activeRefundedAmount: number;
+  remainingRefundableAmount: number;
+  refunds: PaymentRefund[];
+}
+
+export interface FinanceReconciliationFilters {
+  mode?: 'month' | 'unresolved';
+  month?: string;
+  unitId?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface FinanceReconciliation {
+  period: {
+    mode: 'month' | 'unresolved';
+    month: string | null;
+    unitId: string | null;
+    timeZone: string;
+    refundDateBasis: 'createdAt';
+  };
+  totalCount: number;
+  totalCountIsExact?: boolean;
+  pagination: { limit: number; offset: number; paymentTotalCount: number; refundTotalCount: number; truncated?: boolean; scanLimit?: number };
+  payments: ReconciliationPayment[];
+  refunds: PaymentRefund[];
+  summary: { paymentsRegistered: number; refundsRegisteredActive: number; netRegistered: number } | null;
+}
+
+export interface RegisterPaymentRefundInput {
+  idempotencyKey: string;
+  amount: number;
+  method: RefundablePaymentMethod;
+  kind: RefundKind;
+  occurredAt: string;
+  reason: string;
+  reference: string;
+}
+
+export interface BiDashboardFilters {
+  from?: string;
+  to?: string;
+  focusDate?: string;
+  unitId?: string;
+}
+
+export interface BiTrendPoint {
+  key: string;
+  label: string;
+  revenue: number;
+  goalRevenue: number;
+  received: number;
+  refunds: number;
+  netReceived: number;
+  expenses: number;
+  purchases: number;
+  salesCount: number;
+  estimatedResult: number;
+}
+
+export interface BiUnitMetric {
+  unitId: string;
+  unitName: string;
+  revenue: number;
+  goalRevenue: number;
+  received: number;
+  refunds: number;
+  netReceived: number;
+  expenses: number;
+  purchases: number;
+  pendingExpenses: number;
+  salesCount: number;
+  target: number;
+  estimatedResult: number;
+  cashResult: number;
+  averageTicket: number;
+  achievementPercent: number | null;
+  marginPercent: number | null;
+  newCustomers: number;
+  activeCustomers: number;
+  serviceOrders: number;
+  newLeads: number;
+  wonLeads: number;
+  stockAlerts: number;
+}
+
+export interface BiDashboard {
+  period: { from: string; to: string };
+  focusDate: string;
+  selectedUnitId: string | null;
+  units: { id: string; name: string; type: string }[];
+  summary: {
+    revenue: number;
+    goalRevenue: number;
+    received: number;
+    refunds: number;
+    netReceived: number;
+    expenses: number;
+    purchases: number;
+    pendingExpenses: number;
+    salesCount: number;
+    target: number;
+    estimatedResult: number;
+    cashResult: number;
+    averageTicket: number;
+    achievementPercent: number | null;
+    marginPercent: number | null;
+    newCustomers: number;
+    activeCustomers: number;
+    serviceOrders: number;
+    newLeads: number;
+    wonLeads: number;
+    stockAlerts: number;
+  };
+  trend: BiTrendPoint[];
+  unitMetrics: BiUnitMetric[];
+  sellers: { userId: string | null; userName: string; total: number; salesCount: number }[];
+  salesByType: { type: string; total: number; salesCount: number }[];
+  topProducts: { description: string; quantity: number; total: number }[];
+  expenseCategories: { category: string; total: number }[];
+  serviceOrderStatuses: { status: string; total: number }[];
+  leads: { total: number; won: number; estimatedValue: number; wonEstimatedValue: number };
+  customers: { new: number; active: number; existing: number };
+  receivables: {
+    overdue: number;
+    dueIn7Days: number;
+    dueIn8To30Days: number;
+    dueAfter30Days: number;
+    withoutDueDate: number;
+    total: number;
+    items: { customerName: string; unitName: string; saleDate: string; dueDate: string | null; balance: number; daysUntilDue: number | null }[];
+  };
+  lowStock: { unitId: string; unitName: string; quantity: number; label: string }[];
+  today: {
+    date: string;
+    revenue: number;
+    received: number;
+    refunds: number;
+    netReceived: number;
+    salesCount: number;
+    averageTicket: number;
+    opticalRevenue: number;
+    opticalSalesCount: number;
+    opticalAverageTicket: number;
+    serviceOrders: number;
+    peakHour: { hour: number; label: string; revenue: number; salesCount: number } | null;
+    opticalPeakHour: { hour: number; label: string; revenue: number; salesCount: number; opticalRevenue: number; opticalSalesCount: number } | null;
+    byHour: { hour: number; label: string; revenue: number; salesCount: number; opticalRevenue: number; opticalSalesCount: number }[];
+    topProducts: { description: string; quantity: number; total: number }[];
+    opticalTopProducts: { description: string; quantity: number; total: number }[];
+  };
+  dailyPerformance: { date: string; revenue: number; salesCount: number; opticalRevenue: number; opticalSalesCount: number }[];
+  weekdayPerformance: { weekday: number; label: string; revenue: number; salesCount: number; opticalRevenue: number; opticalSalesCount: number }[];
+  hourPerformance: { hour: number; label: string; revenue: number; salesCount: number; opticalRevenue: number; opticalSalesCount: number }[];
+  activityNote: string;
+  paymentMix: { method: string; total: number }[];
+  paymentExceptions: { count: number; amount: number };
+  dataQuality: { estimatedMargin: boolean; note: string };
 }
 
 export interface PurchaseOrderItem {
@@ -1016,6 +1296,8 @@ export interface UpdateLeadInput {
 export const api = {
   generateLabelsPdf,
 
+  getOperationsHealth: () => request<OperationsHealth>('/operations/health'),
+
   register: (input: RegisterInput) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
   login: (input: LoginInput) => request('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
@@ -1067,6 +1349,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  updateMeasurement: (id: string, input: Partial<CreateMeasurementInput>) =>
+    request<{ measurement: Measurement }>(`/measurements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+  deleteMeasurement: (id: string) => request<{ deleted: boolean }>(`/measurements/${id}`, { method: 'DELETE' }),
 
   listFrames: (search?: string) =>
     request<{ frames: Frame[] }>(`/frames${search ? `?search=${encodeURIComponent(search)}` : ''}`),
@@ -1124,9 +1412,14 @@ export const api = {
     if (filters.to) params.set('to', filters.to);
     if (filters.sellerId) params.set('sellerId', filters.sellerId);
     const query = params.toString();
-    return request<{ sales: Sale[] }>(`/sales${query ? `?${query}` : ''}`);
+    return request<{ sales: Sale[]; totalCount: number }>(`/sales${query ? `?${query}` : ''}`);
   },
   getSale: (id: string) => request<{ sale: Sale }>(`/sales/${id}`),
+  updateSaleDate: (saleId: string, saleDate: string) =>
+    request<{ sale: Sale }>(`/sales/${saleId}/date`, {
+      method: 'PATCH',
+      body: JSON.stringify({ saleDate }),
+    }),
   createDirectSale: (customerId: string, input: CreateDirectSaleInput) =>
     request<{ sale: Sale }>(`/customers/${customerId}/sales`, {
       method: 'POST',
@@ -1174,6 +1467,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  createManufacturingSheet: (customerId: string, input: CreateManufacturingSheetInput) =>
+    request<{ serviceOrder: ServiceOrder }>(`/customers/${customerId}/manufacturing-sheets`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateManufacturingSheet: (id: string, input: UpdateManufacturingSheetInput) =>
+    request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/manufacturing-sheet`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+  archiveManufacturingSheet: (id: string, archived: boolean) =>
+    request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/manufacturing-sheet/archive`, {
+      method: 'PATCH',
+      body: JSON.stringify({ archived }),
+    }),
+  deleteManufacturingSheet: (id: string) =>
+    request<{ deleted: boolean }>(`/service-orders/${id}/manufacturing-sheet`, { method: 'DELETE' }),
   updateServiceOrderStatus: (id: string, status: string) =>
     request<{ serviceOrder: ServiceOrder }>(`/service-orders/${id}/status`, {
       method: 'PATCH',
@@ -1280,7 +1590,48 @@ export const api = {
   updateExpenseStatus: (id: string, status: string) =>
     request<{ expense: Expense }>(`/expenses/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   listReceivables: () => request<{ receivables: Sale[] }>('/finance/receivables'),
-  getFinanceSummary: () => request<FinanceSummary>('/finance/summary'),
+  getFinanceSummary: (filters: FinanceSummaryFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.month) params.set('month', filters.month);
+    if (filters.unitId) params.set('unitId', filters.unitId);
+    const query = params.toString();
+    return request<FinanceSummary>(`/finance/summary${query ? `?${query}` : ''}`);
+  },
+  getFinanceReconciliation: (filters: FinanceReconciliationFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.mode) params.set('mode', filters.mode);
+    if (filters.month && filters.mode !== 'unresolved') params.set('month', filters.month);
+    if (filters.unitId) params.set('unitId', filters.unitId);
+    if (filters.limit !== undefined) params.set('limit', String(filters.limit));
+    if (filters.offset !== undefined) params.set('offset', String(filters.offset));
+    const query = params.toString();
+    return request<FinanceReconciliation>(`/finance/reconciliation${query ? `?${query}` : ''}`);
+  },
+  registerPaymentRefund: (paymentId: string, input: RegisterPaymentRefundInput) =>
+    request<{ refund: PaymentRefund; payment: Pick<ReconciliationPayment, 'id' | 'activeRefundAmount' | 'remainingRefundable'> }>(
+      `/finance/payments/${encodeURIComponent(paymentId)}/refunds`, { method: 'POST', body: JSON.stringify(input) },
+    ),
+  reconcilePayment: (paymentId: string, reference: string) =>
+    request<{ payment: ReconciliationPayment }>(`/finance/payments/${encodeURIComponent(paymentId)}/reconcile`, {
+      method: 'POST', body: JSON.stringify({ reference }),
+    }),
+  reconcilePaymentRefund: (refundId: string, reference: string) =>
+    request<{ refund: PaymentRefund }>(`/finance/refunds/${encodeURIComponent(refundId)}/reconcile`, {
+      method: 'POST', body: JSON.stringify({ reference }),
+    }),
+  voidPaymentRefund: (refundId: string, reason: string) =>
+    request<{ refund: PaymentRefund; payment: Pick<ReconciliationPayment, 'id' | 'activeRefundAmount' | 'remainingRefundable'> }>(
+      `/finance/refunds/${encodeURIComponent(refundId)}/void`, { method: 'POST', body: JSON.stringify({ reason }) },
+    ),
+  getBiDashboard: (filters: BiDashboardFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.from) params.set('from', filters.from);
+    if (filters.to) params.set('to', filters.to);
+    if (filters.focusDate) params.set('focusDate', filters.focusDate);
+    if (filters.unitId) params.set('unitId', filters.unitId);
+    const query = params.toString();
+    return request<BiDashboard>(`/bi/dashboard${query ? `?${query}` : ''}`);
+  },
 
   listPurchaseOrders: () => request<{ purchaseOrders: PurchaseOrder[] }>('/purchase-orders'),
   createPurchaseOrder: (input: CreatePurchaseOrderInput) =>
@@ -1345,6 +1696,11 @@ export const api = {
     request<{ session: CashSession; resumoPorTipo?: CashResumoPorTipo }>(`/cash-sessions/${sessionId}/close`, {
       method: 'PATCH',
       body: JSON.stringify({ counted, notes }),
+    }),
+  assistedCloseCashSession: (sessionId: string) =>
+    request<{ session: CashSession }>(`/cash-sessions/${sessionId}/assisted-close`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmation: true }),
     }),
 
   listTasks: () => request<{ tasks: Task[] }>('/tasks'),

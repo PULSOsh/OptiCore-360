@@ -73,6 +73,11 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    section: 'Business Intelligence',
+    icon: 'chart',
+    items: [{ label: 'BI da empresa', href: '/dashboard/bi', permission: 'bi.view' }],
+  },
+  {
     section: 'Configurações',
     icon: 'settings',
     items: [

@@ -1,5 +1,7 @@
 import { prisma, Prisma } from '@opticore/database';
 
+type AuditClient = Prisma.TransactionClient | typeof prisma;
+
 interface AuditInput {
   tenantId: string;
   userId?: string | null;
@@ -10,8 +12,8 @@ interface AuditInput {
   metadata?: Record<string, unknown>;
 }
 
-export async function writeAudit(input: AuditInput): Promise<void> {
-  await prisma.auditLog.create({
+export async function writeAudit(input: AuditInput, client: AuditClient = prisma): Promise<void> {
+  await client.auditLog.create({
     data: {
       tenantId: input.tenantId,
       userId: input.userId ?? null,

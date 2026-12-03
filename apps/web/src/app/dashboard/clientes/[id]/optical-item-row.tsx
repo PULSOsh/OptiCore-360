@@ -11,16 +11,6 @@ export interface OpticalItemRow {
   unitPrice: string;
   discount: string;
   priceTouched: boolean;
-  dnpOd: string;
-  dnpOe: string;
-  alturaOd: string;
-  alturaOe: string;
-  aro: string;
-  ponte: string;
-  diagonalMaior: string;
-  distanciaVertice: string;
-  anguloPantoscopico: string;
-  measurementNotes: string;
 }
 
 export const emptyOpticalItem: OpticalItemRow = {
@@ -31,17 +21,25 @@ export const emptyOpticalItem: OpticalItemRow = {
   unitPrice: '',
   discount: '0',
   priceTouched: false,
-  dnpOd: '',
-  dnpOe: '',
-  alturaOd: '',
-  alturaOe: '',
-  aro: '',
-  ponte: '',
-  diagonalMaior: '',
-  distanciaVertice: '',
-  anguloPantoscopico: '',
-  measurementNotes: '',
 };
+
+function lensIndex(lens: Lens): string {
+  return lens.refractiveIndex ? Number(lens.refractiveIndex).toFixed(2) : 'Sem índice';
+}
+
+function lensOptionLabel(lens: Lens): string {
+  return `Índice ${lensIndex(lens)}${lens.material?.trim() ? ` · ${lens.material.trim()}` : ''}`;
+}
+
+function sortLenses(a: Lens, b: Lens): number {
+  const nameCompare = `${a.manufacturer} ${a.line}`.localeCompare(`${b.manufacturer} ${b.line}`, 'pt-BR');
+  if (nameCompare !== 0) return nameCompare;
+  return (Number(a.refractiveIndex) || 0) - (Number(b.refractiveIndex) || 0);
+}
+
+function lensGroupLabel(lens: Lens): string {
+  return `${lens.manufacturer} ${lens.line}`.trim() || 'Lente sem identificação';
+}
 
 function catalogPrice(frame?: Frame, lens?: Lens): number {
   return (frame?.price ? Number(frame.price) : 0) + (lens?.price ? Number(lens.price) : 0);
@@ -99,16 +97,22 @@ export function OpticalItemRowFields({
   const selectedFrame = frames.find((f) => f.id === item.frameId);
   const selectedLens = lenses.find((l) => l.id === item.lensId);
   const warning = selectedLens ? prescriptionMismatch(selectedLens, prescription) : null;
+  const orderedLenses = [...lenses].sort(sortLenses);
+  const lensGroups = orderedLenses.reduce<{ key: string; label: string; lenses: Lens[] }[]>((groups, lens) => {
+    const label = lensGroupLabel(lens);
+    const current = groups.find((group) => group.label === label);
+    if (current) {
+      current.lenses.push(lens);
+    } else {
+      groups.push({ key: lens.id, label, lenses: [lens] });
+    }
+    return groups;
+  }, []);
 
   function handleFrameChange(frameId: string) {
     const frame = frames.find((f) => f.id === frameId);
     const lens = lenses.find((l) => l.id === item.lensId);
     const next: Partial<OpticalItemRow> = { frameId };
-    if (frame) {
-      if (!item.aro) next.aro = frame.aro ?? '';
-      if (!item.ponte) next.ponte = frame.ponte ?? '';
-      if (!item.diagonalMaior) next.diagonalMaior = frame.diagonalMaior ?? '';
-    }
     if (!item.priceTouched) {
       const price = catalogPrice(frame, lens);
       next.unitPrice = price > 0 ? String(price) : item.unitPrice;
@@ -149,15 +153,23 @@ export function OpticalItemRowFields({
             ))}
           </select>
         </div>
-        <div className="field">
-          <label>Lente</label>
-          <select value={item.lensId} onChange={(e) => handleLensChange(e.target.value)}>
+        <div className="field lens-picker">
+          <label htmlFor={`lens-${index}`}>Lente</label>
+          <select
+            id={`lens-${index}`}
+            value={item.lensId}
+            aria-label={`Escolher lente e índice do item ${index + 1}`}
+            onChange={(e) => handleLensChange(e.target.value)}
+          >
             <option value="">—</option>
-            {lenses.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.manufacturer} {l.line}
-                {l.price ? ` · ${Number(l.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}
-              </option>
+            {lensGroups.map((group) => (
+              <optgroup key={group.key} label={group.label}>
+                {group.lenses.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {lensOptionLabel(l)}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
@@ -194,39 +206,17 @@ export function OpticalItemRowFields({
         </button>
       </div>
 
-      <div className="card" style={{ marginTop: 8, padding: 12, boxShadow: 'none' }}>
-        <b style={{ fontSize: 12 }}>{'Medidas desta arma\u00e7\u00e3o'}</b>
-        <div className="form-grid" style={{ marginTop: 8 }}>
-          <div className="field"><label>DNP OD</label><input type="number" step="0.1" value={item.dnpOd} onChange={(e) => onChange(index, { dnpOd: e.target.value })} /></div>
-          <div className="field"><label>DNP OE</label><input type="number" step="0.1" value={item.dnpOe} onChange={(e) => onChange(index, { dnpOe: e.target.value })} /></div>
-          <div className="field"><label>Altura OD</label><input type="number" step="0.1" value={item.alturaOd} onChange={(e) => onChange(index, { alturaOd: e.target.value })} /></div>
-          <div className="field"><label>Altura OE</label><input type="number" step="0.1" value={item.alturaOe} onChange={(e) => onChange(index, { alturaOe: e.target.value })} /></div>
-          <div className="field"><label>Aro</label><input type="number" step="0.1" value={item.aro} onChange={(e) => onChange(index, { aro: e.target.value })} /></div>
-          <div className="field"><label>Ponte</label><input type="number" step="0.1" value={item.ponte} onChange={(e) => onChange(index, { ponte: e.target.value })} /></div>
-          <div className="field"><label>Diagonal</label><input type="number" step="0.1" value={item.diagonalMaior} onChange={(e) => onChange(index, { diagonalMaior: e.target.value })} /></div>
-          <div className="field"><label>{'Dist\u00e2ncia v\u00e9rtice'}</label><input type="number" step="0.1" value={item.distanciaVertice} onChange={(e) => onChange(index, { distanciaVertice: e.target.value })} /></div>
-          <div className="field"><label>{'\u00c2ngulo pantosc\u00f3pico'}</label><input type="number" step="0.1" value={item.anguloPantoscopico} onChange={(e) => onChange(index, { anguloPantoscopico: e.target.value })} /></div>
-        </div>
-        <div className="field" style={{ marginTop: 8 }}><label>Notas das medidas</label><textarea value={item.measurementNotes} onChange={(e) => onChange(index, { measurementNotes: e.target.value })} /></div>
-      </div>
       {selectedLens && (
-        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, paddingLeft: 2 }}>
-          Índice {selectedLens.refractiveIndex ? Number(selectedLens.refractiveIndex).toFixed(2) : '—'}
-          {' · '}
-          Tratamentos: {selectedLens.treatments.length > 0 ? selectedLens.treatments.join(', ') : 'nenhum'}
-          {' · '}
-          Faixa esférica:{' '}
-          {selectedLens.rangeSphericalMin && selectedLens.rangeSphericalMax
-            ? `${Number(selectedLens.rangeSphericalMin)} a ${Number(selectedLens.rangeSphericalMax)}`
-            : '—'}
-          {selectedLens.rangeCylinderMin && selectedLens.rangeCylinderMax && (
-            <>
-              {' · '}cilíndrica: {Number(selectedLens.rangeCylinderMin)} a {Number(selectedLens.rangeCylinderMax)}
-            </>
-          )}
+        <div aria-live="polite">
+          <div className="lens-selection-summary">
+            <OptiCoreIcon name="lens" size={16} aria-hidden="true" />
+            <strong>{lensGroupLabel(selectedLens)}</strong>
+            <span className="lens-index-badge">Índice {lensIndex(selectedLens)}</span>
+          </div>
           {warning && (
-            <div className="status attention" style={{ display: 'inline-block', marginTop: 6 }}>
-              ⚠ {warning} — confira antes de finalizar
+            <div className="lens-selection-warning" role="alert">
+              <OptiCoreIcon name="warning" size={14} aria-hidden="true" />
+              <span>{warning} — confira antes de finalizar.</span>
             </div>
           )}
         </div>

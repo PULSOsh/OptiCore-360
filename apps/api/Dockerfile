@@ -28,4 +28,4 @@ COPY --from=build /app/packages/database/node_modules ./packages/database/node_m
 
 WORKDIR /app/apps/api
 EXPOSE 4000
-CMD ["sh", "-c", "node ../../packages/database/node_modules/prisma/build/index.js db push --skip-generate --schema=../../packages/database/prisma/schema.prisma && node ../../packages/database/node_modules/tsx/dist/cli.mjs ../../packages/database/prisma/backfill-permissions.ts && node dist/server.js"]
+CMD ["sh", "-c", "node ../../packages/database/node_modules/prisma/build/index.js db execute --file=../../packages/database/prisma/migrations/20260816000000_add_sale_date/migration.sql --schema=../../packages/database/prisma/schema.prisma && node ../../packages/database/node_modules/prisma/build/index.js db push --skip-generate --schema=../../packages/database/prisma/schema.prisma && node ../../packages/database/node_modules/tsx/dist/cli.mjs ../../packages/database/prisma/backfill-permissions.ts && node dist/server.js"]

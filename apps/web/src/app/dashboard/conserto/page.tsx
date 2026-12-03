@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type ServiceOrder } from '@/lib/api';
+import { api, ApiError, type ServiceOrder } from '@/lib/api';
 import { OptiCoreIcon } from '@/lib/brand/OptiCoreIcon';
 import { useMe } from '@/lib/me-context';
 import { ResumoCaixaConsertoWidget } from '../caixa/resumo-conserto-widget';
@@ -26,6 +26,10 @@ function isOverdue(order: ServiceOrder): boolean {
   if (!order.expectedDate) return false;
   if (order.status === 'ENTREGUE' || order.status === 'CANCELADA') return false;
   return new Date(order.expectedDate).getTime() < Date.now();
+}
+
+function isStaleServiceOrderError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 409);
 }
 
 export default function ConsertoPage() {
@@ -63,22 +67,26 @@ export default function ConsertoPage() {
   async function handleAdvance(order: ServiceOrder) {
     const next = nextStage(order.status);
     if (!next) return;
+    if (next === 'ENTREGUE' && !window.confirm('Confirma a entrega deste conserto ao cliente? Essa ação não poderá ser desfeita.')) return;
     setError(null);
     try {
       await api.updateServiceOrderStatus(order.id, next);
-      reload();
-    } catch {
+      await reload();
+    } catch (err) {
       setError('Não foi possível mover o conserto.');
+      if (isStaleServiceOrderError(err)) await reload();
     }
   }
 
   async function handleCancel(order: ServiceOrder) {
+    if (!window.confirm('Confirma o cancelamento deste conserto? Essa ação não poderá ser desfeita.')) return;
     setError(null);
     try {
       await api.updateServiceOrderStatus(order.id, 'CANCELADA');
-      reload();
-    } catch {
+      await reload();
+    } catch (err) {
       setError('Não foi possível cancelar o conserto.');
+      if (isStaleServiceOrderError(err)) await reload();
     }
   }
 

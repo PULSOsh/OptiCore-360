@@ -113,6 +113,10 @@ export default function NovaVendaConsertoPage() {
       setError('Descreva cada serviço/item do conserto.');
       return;
     }
+    if (createOs && !expectedDate) {
+      setError('Informe a previsão de entrega para acompanhar o conserto no quadro de OS.');
+      return;
+    }
     setLoading(true);
     try {
       const payloadItems: CreateSaleItemInput[] = items.map((item) => ({
@@ -327,10 +331,11 @@ export default function NovaVendaConsertoPage() {
           </div>
           {createOs && (
             <div className="field">
-              <label htmlFor="expected-date">Previsão de entrega</label>
+              <label htmlFor="expected-date">Previsão de entrega (obrigatória)</label>
               <input
                 id="expected-date"
                 type="date"
+                required={createOs}
                 value={expectedDate}
                 onChange={(e) => setExpectedDate(e.target.value)}
               />

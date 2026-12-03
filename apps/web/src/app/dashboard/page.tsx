@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMe } from '@/lib/me-context';
-import { api, type Lead, type FinanceSummary } from '@/lib/api';
+import { api, type Lead, type FinanceSummary, type OperationsHealth } from '@/lib/api';
 import { EmptyState } from '@/lib/brand/EmptyState';
 
 function currency(value: number) {
@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const [customerCount, setCustomerCount] = useState<number | null>(null);
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [finance, setFinance] = useState<FinanceSummary | null>(null);
+  const [operationsHealth, setOperationsHealth] = useState<OperationsHealth | null>(null);
   const [financeAllowed, setFinanceAllowed] = useState(true);
   const primaryRole = me.memberships[0]?.role;
 
@@ -39,6 +40,7 @@ export default function DashboardPage() {
       .getFinanceSummary()
       .then(setFinance)
       .catch(() => setFinanceAllowed(false));
+    api.getOperationsHealth().then(setOperationsHealth).catch(() => setOperationsHealth(null));
   }, []);
 
   return (
@@ -78,20 +80,76 @@ export default function DashboardPage() {
         </div>
 
         <div className="card kpi neu">
-          <span className="kpi-label">Faturamento do mês</span>
-          <div className="kpi-value">{finance ? currency(finance.revenueThisMonth) : '—'}</div>
+          <span className="kpi-label">Vendas de óculos e lentes</span>
+          <div className="kpi-value sensitive-value">{finance ? currency(finance.byType.VENDA.revenue) : '—'}</div>
           <span className="trend">
-            {finance ? `${finance.salesCountThisMonth} venda(s)` : !financeAllowed ? 'Sem acesso' : 'Carregando...'}
+            {finance ? `${finance.byType.VENDA.salesCount} venda(s) · base da meta` : !financeAllowed ? 'Sem acesso' : 'Carregando...'}
           </span>
         </div>
 
         <div className="card kpi neu">
           <span className="kpi-label">A receber em aberto</span>
-          <div className="kpi-value">{finance ? currency(finance.receivableOutstanding) : '—'}</div>
+          <div className="kpi-value sensitive-value">{finance ? currency(finance.receivableOutstanding) : '—'}</div>
           <span className="trend warn">
             {finance ? '' : !financeAllowed ? 'Sem acesso' : 'Carregando...'}
           </span>
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-title">
+          <div>
+            <h3>Saúde operacional</h3>
+            <p className="muted">Pendências que precisam de ação da equipe hoje.</p>
+          </div>
+          <Link href="/dashboard/caixa" className="btn-link">Abrir operação →</Link>
+        </div>
+        {!operationsHealth ? (
+          <div className="empty-state">Carregando pendências...</div>
+        ) : (
+          <div className="grid grid-4">
+            <Link href="/dashboard/caixa" className="list-row" style={{ textDecoration: 'none' }}>
+              <span className="rank-num">CX</span>
+              <div>
+                <b style={{ fontSize: 11 }}>Caixas em atenção</b>
+                <small className="muted" style={{ display: 'block' }}>abertos há mais de 24h</small>
+              </div>
+              <strong style={{ color: operationsHealth.cash.requiringAttention ? 'var(--danger)' : 'var(--success)' }}>
+                {operationsHealth.cash.requiringAttention}
+              </strong>
+            </Link>
+            <Link href="/dashboard/os" className="list-row" style={{ textDecoration: 'none' }}>
+              <span className="rank-num">OS</span>
+              <div>
+                <b style={{ fontSize: 11 }}>OS atrasadas</b>
+                <small className="muted" style={{ display: 'block' }}>fora do prazo previsto</small>
+              </div>
+              <strong style={{ color: operationsHealth.serviceOrders.overdue ? 'var(--danger)' : 'var(--success)' }}>
+                {operationsHealth.serviceOrders.overdue}
+              </strong>
+            </Link>
+            <Link href="/dashboard/os" className="list-row" style={{ textDecoration: 'none' }}>
+              <span className="rank-num">PR</span>
+              <div>
+                <b style={{ fontSize: 11 }}>OS sem prazo</b>
+                <small className="muted" style={{ display: 'block' }}>precisam de previsão</small>
+              </div>
+              <strong style={{ color: operationsHealth.serviceOrders.withoutDeadline ? 'var(--warning)' : 'var(--success)' }}>
+                {operationsHealth.serviceOrders.withoutDeadline}
+              </strong>
+            </Link>
+            <Link href="/dashboard/clientes" className="list-row" style={{ textDecoration: 'none' }}>
+              <span className="rank-num">LG</span>
+              <div>
+                <b style={{ fontSize: 11 }}>Cadastro pendente</b>
+                <small className="muted" style={{ display: 'block' }}>sem consentimento registrado</small>
+              </div>
+              <strong style={{ color: operationsHealth.customers.withoutConsent ? 'var(--warning)' : 'var(--success)' }}>
+                {operationsHealth.customers.withoutConsent}
+              </strong>
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 16 }}>
@@ -184,23 +242,57 @@ export default function DashboardPage() {
               <div className="list-row">
                 <span className="rank-num">R$</span>
                 <div>
-                  <b style={{ fontSize: 11 }}>Faturamento do mês</b>
+                  <b style={{ fontSize: 11 }}>Faturamento total do mês</b>
                 </div>
-                <span style={{ fontSize: 11 }}>{currency(finance.revenueThisMonth)}</span>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.revenueThisMonth)}</span>
+              </div>
+              <div className="list-row">
+                <span className="rank-num">OL</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>Óculos e lentes</b>
+                </div>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.byType.VENDA.revenue)}</span>
+              </div>
+              <div className="list-row">
+                <span className="rank-num">C</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>Consertos</b>
+                </div>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.byType.CONSERTO.revenue)}</span>
+              </div>
+              <div className="list-row">
+                <span className="rank-num">R$</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>Pagamentos brutos no mês</b>
+                  <small className="muted" style={{ display: 'block' }}>
+                    {finance.paymentExceptions.count > 0
+                      ? `${finance.paymentExceptions.count} pagamento(s) de canceladas a conciliar`
+                      : 'Pela data do pagamento; não é nova venda'}
+                  </small>
+                </div>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.receivedThisMonth)}</span>
+              </div>
+              <div className="list-row">
+                <span className="rank-num">R$</span>
+                <div>
+                  <b style={{ fontSize: 11 }}>Recebido líquido registrado</b>
+                  <small className="muted" style={{ display: 'block' }}>Pagamentos menos {currency(finance.refundsThisMonth)} em devoluções lançadas</small>
+                </div>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.netReceivedThisMonth)}</span>
               </div>
               <div className="list-row">
                 <span className="rank-num">R$</span>
                 <div>
                   <b style={{ fontSize: 11 }}>A receber</b>
                 </div>
-                <span style={{ fontSize: 11 }}>{currency(finance.receivableOutstanding)}</span>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.receivableOutstanding)}</span>
               </div>
               <div className="list-row">
                 <span className="rank-num">R$</span>
                 <div>
                   <b style={{ fontSize: 11 }}>A pagar</b>
                 </div>
-                <span style={{ fontSize: 11 }}>{currency(finance.payablePending)}</span>
+                <span className="sensitive-value" style={{ fontSize: 11 }}>{currency(finance.payablePending)}</span>
               </div>
               <span className="trend" style={{ display: 'block', marginTop: 8 }}>
                 <Link href="/dashboard/financeiro" style={{ color: 'inherit' }}>

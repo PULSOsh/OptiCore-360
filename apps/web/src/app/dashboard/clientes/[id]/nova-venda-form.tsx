@@ -10,11 +10,10 @@ type ItemRow = OpticalItemRow;
 
 const emptyItem = emptyOpticalItem;
 
-function toMeasurement(item: ItemRow) {
-  const values = [item.dnpOd, item.dnpOe, item.alturaOd, item.alturaOe, item.aro, item.ponte, item.diagonalMaior, item.distanciaVertice, item.anguloPantoscopico, item.measurementNotes];
-  if (!values.some(Boolean)) return undefined;
-  const numberOrUndefined = (value: string) => value ? Number(value) : undefined;
-  return { frameId: item.frameId || undefined, dnpOd: numberOrUndefined(item.dnpOd), dnpOe: numberOrUndefined(item.dnpOe), alturaOd: numberOrUndefined(item.alturaOd), alturaOe: numberOrUndefined(item.alturaOe), aro: numberOrUndefined(item.aro), ponte: numberOrUndefined(item.ponte), diagonalMaior: numberOrUndefined(item.diagonalMaior), distanciaVertice: numberOrUndefined(item.distanciaVertice), anguloPantoscopico: numberOrUndefined(item.anguloPantoscopico), notes: item.measurementNotes || undefined };
+function localDateInputValue(): string {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
 }
 
 export function NovaVendaForm({
@@ -26,12 +25,13 @@ export function NovaVendaForm({
   prescriptions?: Prescription[];
   onCreated: () => void;
 }) {
-  const activePrescription = prescriptions?.find((prescription) => !prescription.archivedAt) ?? null;
+  const activePrescription = prescriptions?.[0] ?? null;
   const [frames, setFrames] = useState<Frame[]>([]);
   const [lenses, setLenses] = useState<Lens[]>([]);
   const [items, setItems] = useState<ItemRow[]>([{ ...emptyItem }]);
   const [payments, setPayments] = useState<CreatePaymentInput[]>([]);
   const [couponCode, setCouponCode] = useState('');
+  const [saleDate, setSaleDate] = useState(localDateInputValue);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -71,13 +71,13 @@ export function NovaVendaForm({
         quantity: Number(item.quantity) || 1,
         unitPrice: Number(item.unitPrice) || 0,
         discount: Number(item.discount) || 0,
-        measurement: toMeasurement(item),
       }));
 
       await api.createDirectSale(customerId, {
         items: payloadItems,
         payments,
         couponCode: couponCode.trim() || undefined,
+        saleDate: saleDate || undefined,
       });
       onCreated();
     } catch (err) {
@@ -105,6 +105,20 @@ export function NovaVendaForm({
 
       <div className="card-title">
         <h3>Venda direta (PDV)</h3>
+      </div>
+
+      <div className="form-grid" style={{ marginBottom: 12 }}>
+        <div className="field">
+          <label htmlFor="sale-date">Data da venda</label>
+          <input
+            id="sale-date"
+            type="date"
+            value={saleDate}
+            onChange={(event) => setSaleDate(event.target.value)}
+            required
+          />
+          <small className="muted">Use a data do mês correto quando a venda foi registrada depois.</small>
+        </div>
       </div>
 
       {items.map((item, index) => (

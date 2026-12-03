@@ -1,9 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { prisma, SaleStatus } from '@opticore/database';
+import { prisma, SaleStatus, SaleType } from '@opticore/database';
 import { requireAuth, hasPermission } from '../lib/auth-guard';
 import { writeAudit } from '../lib/audit';
 import { computeSaleTotals } from '../lib/sale-totals';
+import { businessMonthRange, currentBusinessMonth } from '../lib/business-calendar';
+
+const goalQuerySchema = z.object({
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+});
 
 const upsertGoalSchema = z.object({
   unitId: z.string().uuid(),
@@ -21,10 +27,14 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(403).send({ error: 'sem_permissao' });
     }
 
-    const query = request.query as { year?: string; month?: string };
-    const now = new Date();
-    const year = query.year ? Number(query.year) : now.getFullYear();
-    const month = query.month ? Number(query.month) : now.getMonth() + 1;
+    const parsed = goalQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'filtros_invalidos', details: parsed.error.flatten() });
+    }
+    const [currentYear, currentMonth] = currentBusinessMonth().split('-').map(Number);
+    const year = parsed.data.year ?? currentYear;
+    const month = parsed.data.month ?? currentMonth;
+    const { start, end } = businessMonthRange(year, month);
 
     const [goals, sales] = await Promise.all([
       prisma.salesGoal.findMany({
@@ -36,7 +46,8 @@ export async function goalRoutes(app: FastifyInstance): Promise<void> {
           tenantId: user.tenantId,
           unitId: { in: unitIds },
           status: { not: SaleStatus.CANCELADA },
-          createdAt: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) },
+          type: SaleType.VENDA,
+          saleDate: { gte: start, lt: end },
         },
         include: { items: true, payments: true },
       }),

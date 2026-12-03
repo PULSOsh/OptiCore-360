@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError, type Expense, type Sale, type FinanceSummary } from '@/lib/api';
 import { useMe } from '@/lib/me-context';
@@ -14,10 +14,13 @@ const SALE_STATUS_LABEL: Record<string, { label: string; className: string }> = 
   CANCELADA: { label: 'Cancelada', className: 'critical' },
 };
 
-function csvEscape(value: string): string {
-  if (/[",\n;]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
+function csvEscape(value: string, protectFormula = true): string {
+  const safe = protectFormula && /^[\s\u0000-\u001f]*[=+\-@]/.test(value) ? `'${value}` : value;
+  if (/[",\r\n;]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+  return safe;
 }
+
+type ReportFilters = { from: string; to: string; type: '' | 'VENDA' | 'CONSERTO'; sellerId: string; unitId: string; search: string };
 
 const EXPENSE_STATUS: Record<string, { label: string; className: string }> = {
   PENDENTE: { label: 'Pendente', className: 'attention' },
@@ -30,26 +33,48 @@ function currency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+const businessDateFormatter = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza' });
+
+function formatBusinessDate(value: string): string {
+  return businessDateFormatter.format(new Date(value));
+}
+
+function businessToday(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (part: 'year' | 'month' | 'day') => parts.find((item) => item.type === part)?.value ?? '';
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
+
 export default function FinanceiroPage() {
   const me = useMe();
   const units = me.memberships.map((m) => m.unit);
+  const financeUnits = me.memberships.filter((m) => m.permissions.includes('financial.view')).map((m) => m.unit);
+  const expenseUnits = me.memberships.filter((m) => m.permissions.includes('financial.manage')).map((m) => m.unit);
+  const reportUnits = me.memberships.filter((m) => m.permissions.includes('sale.view')).map((m) => m.unit);
 
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const summaryRequest = useRef(0);
   const [receivables, setReceivables] = useState<Sale[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showNewExpense, setShowNewExpense] = useState(false);
+  const [summaryMonth, setSummaryMonth] = useState(() => businessToday().slice(0, 7));
+  const [summaryUnitId, setSummaryUnitId] = useState('');
 
-  const [unitId, setUnitId] = useState(units[0]?.id ?? '');
+  const [unitId, setUnitId] = useState(expenseUnits[0]?.id ?? '');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const firstDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessToday();
+  const firstDayOfMonth = `${today.slice(0, 7)}-01`;
   const [report, setReport] = useState<Sale[] | null>(null);
+  const [reportCount, setReportCount] = useState<number | null>(null);
+  const [loadedReportFilters, setLoadedReportFilters] = useState<ReportFilters | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportFrom, setReportFrom] = useState(firstDayOfMonth);
@@ -62,21 +87,27 @@ export default function FinanceiroPage() {
   async function loadReport() {
     setReportError(null);
     setReportLoading(true);
+    const filters: ReportFilters = {
+      from: reportFrom, to: reportTo, type: reportType, sellerId: reportSellerId,
+      unitId: reportUnitId, search: reportSearch.trim(),
+    };
     try {
-      const { sales } = await api.listAllSales({
-        from: reportFrom ? new Date(reportFrom).toISOString() : undefined,
-        to: reportTo ? new Date(reportTo).toISOString() : undefined,
-        type: reportType || undefined,
-        sellerId: reportSellerId || undefined,
-        unitId: reportUnitId || undefined,
-        search: reportSearch.trim() || undefined,
+      const { sales, totalCount } = await api.listAllSales({
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+        type: filters.type || undefined,
+        sellerId: filters.sellerId || undefined,
+        unitId: filters.unitId || undefined,
+        search: filters.search || undefined,
       });
       setReport(sales);
+      setReportCount(totalCount);
+      setLoadedReportFilters(filters);
     } catch (err) {
       setReportError(
         err instanceof ApiError && err.status === 403
-          ? 'Você não tem permissão para consultar o relatório de vendas.'
-          : 'Não foi possível carregar o relatório de vendas.',
+          ? 'Você não tem permissão para consultar o relatório de operações.'
+          : 'Não foi possível carregar o relatório de operações.',
       );
     } finally {
       setReportLoading(false);
@@ -96,14 +127,22 @@ export default function FinanceiroPage() {
     return Array.from(map, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [report]);
 
-  const reportTotal = (report ?? []).reduce((sum, s) => sum + s.total, 0);
+  const reportTotal = (report ?? []).filter((sale) => sale.status !== 'CANCELADA').reduce((sum, sale) => sum + sale.total, 0);
+  const reportTruncated = report !== null && reportCount !== null && reportCount > report.length;
+  const reportFiltersChanged = loadedReportFilters !== null && (
+    loadedReportFilters.from !== reportFrom || loadedReportFilters.to !== reportTo || loadedReportFilters.type !== reportType ||
+    loadedReportFilters.sellerId !== reportSellerId || loadedReportFilters.unitId !== reportUnitId ||
+    loadedReportFilters.search !== reportSearch.trim()
+  );
+  const visibleReceivables = summaryUnitId ? receivables.filter((sale) => sale.unitId === summaryUnitId) : receivables;
+  const visibleExpenses = summaryUnitId ? expenses.filter((expense) => expense.unitId === summaryUnitId) : expenses;
 
   function exportReportCsv() {
-    if (!report || report.length === 0) return;
+    if (!report || report.length === 0 || reportFiltersChanged) return;
     const rows = [
       ['Data', 'Cliente', 'Itens', 'Vendedor', 'Unidade', 'Tipo', 'Total', 'Pago', 'Status'],
       ...report.map((s) => [
-        new Date(s.createdAt).toLocaleDateString('pt-BR'),
+        formatBusinessDate(s.saleDate),
         s.customer?.name ?? '—',
         s.items.map((i) => `${i.description} x${i.quantity}`).join(' | '),
         s.soldBy?.name ?? '—',
@@ -114,38 +153,46 @@ export default function FinanceiroPage() {
         SALE_STATUS_LABEL[s.status]?.label ?? s.status,
       ]),
     ];
-    const csv = rows.map((r) => r.map((c) => csvEscape(String(c))).join(';')).join('\n');
+    const csv = rows.map((r) => r.map((c, index) => csvEscape(String(c), index !== 6 && index !== 7)).join(';')).join('\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `relatorio-vendas-${reportFrom || 'inicio'}-a-${reportTo || 'fim'}.csv`;
+    a.download = `relatorio-operacoes-${loadedReportFilters?.from || 'inicio'}-a-${loadedReportFilters?.to || 'fim'}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
   async function reload() {
+    const request = ++summaryRequest.current;
+    setSummary(null);
+    setError(null);
     try {
       const [summaryRes, receivablesRes, expensesRes] = await Promise.all([
-        api.getFinanceSummary(),
+        api.getFinanceSummary({ month: summaryMonth, unitId: summaryUnitId || undefined }),
         api.listReceivables(),
         api.listExpenses(),
       ]);
-      setSummary(summaryRes);
-      setReceivables(receivablesRes.receivables);
-      setExpenses(expensesRes.expenses);
+      if (summaryRequest.current === request) {
+        setSummary(summaryRes);
+        setReceivables(receivablesRes.receivables);
+        setExpenses(expensesRes.expenses);
+      }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setError('Você não tem permissão para consultar dados financeiros.');
-      } else {
-        setError('Não foi possível carregar os dados financeiros.');
+      if (summaryRequest.current === request) {
+        if (err instanceof ApiError && err.status === 403) {
+          setError('Você não tem permissão para consultar dados financeiros.');
+        } else {
+          setError('Não foi possível carregar os dados financeiros.');
+        }
       }
     }
   }
 
   useEffect(() => {
     reload();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summaryMonth, summaryUnitId]);
 
   async function handleCreateExpense(event: React.FormEvent) {
     event.preventDefault();
@@ -190,7 +237,12 @@ export default function FinanceiroPage() {
           <p>Contas a pagar, a receber e resumo do período</p>
         </div>
         <div className="actions">
-          <button className="btn btn-primary" onClick={() => setShowNewExpense((v) => !v)}>
+          {financeUnits.length > 0 && (
+            <Link className="btn btn-secondary" href="/dashboard/financeiro/conciliacao">
+              <OptiCoreIcon name="receipt" size={16} aria-hidden="true" /> Conciliação manual
+            </Link>
+          )}
+          {expenseUnits.length > 0 && <button className="btn btn-primary" onClick={() => setShowNewExpense((v) => !v)}>
             {showNewExpense ? (
               'Cancelar'
             ) : (
@@ -198,36 +250,68 @@ export default function FinanceiroPage() {
                 <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova despesa
               </>
             )}
-          </button>
+          </button>}
         </div>
       </div>
 
-      {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
+      {error && <div className="auth-error" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
 
-      <div className="grid grid-3" style={{ marginBottom: 8 }}>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="toolbar" style={{ alignItems: 'end', flexWrap: 'wrap', gap: 12 }}>
+          <div className="field" style={{ minWidth: 160 }}>
+            <label htmlFor="finance-month">Mês da apuração</label>
+            <input id="finance-month" type="month" value={summaryMonth} onChange={(event) => setSummaryMonth(event.target.value)} />
+          </div>
+          {financeUnits.length > 1 && (
+            <div className="field" style={{ minWidth: 190 }}>
+              <label htmlFor="finance-unit">Unidade</label>
+              <select id="finance-unit" value={summaryUnitId} onChange={(event) => setSummaryUnitId(event.target.value)}>
+                <option value="">Todas as unidades permitidas</option>
+                {financeUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
+              </select>
+            </div>
+          )}
+          <p className="muted" style={{ margin: 0, flex: 1, minWidth: 220 }}>
+            Faturado pela data da venda; recebido pela data do pagamento. São apurações diferentes.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-4" style={{ marginBottom: 8 }}>
         <div className="card kpi neu">
-          <span className="kpi-label">Saldo real do mês</span>
+          <span className="kpi-label">Saldo registrado no período</span>
           <div className="kpi-value">{summary ? currency(summary.netThisMonth) : '—'}</div>
           <span className={`trend ${summary && summary.netThisMonth < 0 ? 'danger' : ''}`}>
-            {summary ? 'Recebido menos despesas pagas' : ''}
+            {summary ? 'Recebido líquido menos despesas pagas; não é saldo bancário' : ''}
           </span>
         </div>
         <div className="card kpi neu">
-          <span className="kpi-label">Recebido no mês</span>
+          <span className="kpi-label">Pagamentos originais registrados</span>
           <div className="kpi-value">{summary ? currency(summary.receivedThisMonth) : '—'}</div>
-          <span className="trend">{summary ? `${summary.salesCountThisMonth} venda(s) no período` : ''}</span>
+          <span className="trend">{summary ? 'Pela data do pagamento; a receita da venda permanece' : ''}</span>
         </div>
         <div className="card kpi neu">
-          <span className="kpi-label">Despesas pagas no mês</span>
-          <div className="kpi-value">{summary ? currency(summary.expensesPaidThisMonth) : '—'}</div>
+          <span className="kpi-label">Devoluções registradas</span>
+          <div className="kpi-value">{summary ? currency(summary.refundsThisMonth) : '—'}</div>
+          <span className="trend">{summary ? 'Devoluções já feitas fora do sistema, lançadas neste mês' : ''}</span>
+        </div>
+        <div className="card kpi neu">
+          <span className="kpi-label">Recebido líquido registrado</span>
+          <div className="kpi-value">{summary ? currency(summary.netReceivedThisMonth) : '—'}</div>
+          <span className="trend">{summary ? `Pagamentos menos devoluções; despesas pagas ${currency(summary.expensesPaidThisMonth)}` : ''}</span>
         </div>
       </div>
 
-      <div className="grid grid-3" style={{ marginBottom: 16 }}>
+      <div className="grid grid-4" style={{ marginBottom: 16 }}>
         <div className="card kpi neu">
-          <span className="kpi-label">Faturado no mês (bruto)</span>
+          <span className="kpi-label">Faturamento total do período</span>
           <div className="kpi-value">{summary ? currency(summary.revenueThisMonth) : '—'}</div>
-          <span className="trend warn">{summary ? 'Inclui vendas ainda não recebidas' : ''}</span>
+          <span className="trend warn">{summary ? 'Vendas + consertos pela data da venda' : ''}</span>
+        </div>
+        <div className="card kpi neu">
+          <span className="kpi-label">Venda de óculos/lentes</span>
+          <div className="kpi-value">{summary ? currency(summary.byType.VENDA.revenue) : '—'}</div>
+          <span className="trend">{summary ? `${summary.byType.VENDA.salesCount} venda(s) · base da meta` : ''}</span>
         </div>
         <div className="card kpi neu">
           <span className="kpi-label">A receber (em aberto)</span>
@@ -239,14 +323,65 @@ export default function FinanceiroPage() {
         </div>
       </div>
 
+      <section className="card finance-origin-section" aria-labelledby="finance-origin-title">
+        <div className="card-title finance-origin-heading">
+          <div>
+            <h3 id="finance-origin-title">Faturamento e recebimentos por origem</h3>
+            <span className="muted">Separado pela data da venda: óculos/lentes e consertos.</span>
+          </div>
+          <span className="finance-origin-total">Total {summary ? currency(summary.revenueThisMonth) : '—'}</span>
+        </div>
+        <div className="finance-origin-grid">
+          <div className="finance-origin-card optical">
+            <div className="finance-origin-card-head">
+              <span className="finance-origin-icon"><OptiCoreIcon name="lens" size={16} aria-hidden="true" /></span>
+              <div><strong>Óculos e lentes</strong><small>{summary ? `${summary.byType.VENDA.salesCount} venda(s)` : 'Carregando...'}</small></div>
+            </div>
+            <div className="finance-origin-values">
+              <div><span>Faturado</span><b>{summary ? currency(summary.byType.VENDA.revenue) : '—'}</b></div>
+              <div><span>Pagamentos originais</span><b>{summary ? currency(summary.byType.VENDA.received) : '—'}</b></div>
+              <div><span>Devoluções registradas</span><b>{summary ? currency(summary.byType.VENDA.refunded) : '—'}</b></div>
+              <div><span>Recebido líquido</span><b>{summary ? currency(summary.byType.VENDA.received - summary.byType.VENDA.refunded) : '—'}</b></div>
+              <div><span>Da competência</span><b>{summary ? currency(summary.byType.VENDA.receivedFromPeriod) : '—'}</b></div>
+              <div><span>De vendas de outros meses</span><b>{summary ? currency(summary.byType.VENDA.receivedFromOtherPeriods) : '—'}</b></div>
+              {summary && summary.byType.VENDA.receivedFromCancelled > 0 && <div><span>Pagamentos de vendas canceladas</span><b>{currency(summary.byType.VENDA.receivedFromCancelled)}</b></div>}
+            </div>
+          </div>
+          <div className="finance-origin-card repair">
+            <div className="finance-origin-card-head">
+              <span className="finance-origin-icon"><OptiCoreIcon name="repair" size={16} aria-hidden="true" /></span>
+              <div><strong>Consertos</strong><small>{summary ? `${summary.byType.CONSERTO.salesCount} conserto(s)` : 'Carregando...'}</small></div>
+            </div>
+            <div className="finance-origin-values">
+              <div><span>Faturado</span><b>{summary ? currency(summary.byType.CONSERTO.revenue) : '—'}</b></div>
+              <div><span>Pagamentos originais</span><b>{summary ? currency(summary.byType.CONSERTO.received) : '—'}</b></div>
+              <div><span>Devoluções registradas</span><b>{summary ? currency(summary.byType.CONSERTO.refunded) : '—'}</b></div>
+              <div><span>Recebido líquido</span><b>{summary ? currency(summary.byType.CONSERTO.received - summary.byType.CONSERTO.refunded) : '—'}</b></div>
+              <div><span>Da competência</span><b>{summary ? currency(summary.byType.CONSERTO.receivedFromPeriod) : '—'}</b></div>
+              <div><span>De consertos de outros meses</span><b>{summary ? currency(summary.byType.CONSERTO.receivedFromOtherPeriods) : '—'}</b></div>
+              {summary && summary.byType.CONSERTO.receivedFromCancelled > 0 && <div><span>Pagamentos de consertos cancelados</span><b>{currency(summary.byType.CONSERTO.receivedFromCancelled)}</b></div>}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {summary && summary.paymentExceptions.count > 0 && (
+        <div className="card" role="status" style={{ marginTop: 12, marginBottom: 16 }}>
+          <strong>Pagamentos originais em operações canceladas: {currency(summary.paymentExceptions.amount)}</strong>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            {summary.paymentExceptions.count} lançamento(s) originais permanecem no histórico. Devoluções e conferências manuais são registradas separadamente; consulte a <Link href="/dashboard/financeiro/conciliacao">conciliação manual</Link> para ver o que ainda está pendente.
+          </p>
+        </div>
+      )}
+
       {showNewExpense && (
         <form className="card" style={{ marginBottom: 16 }} onSubmit={handleCreateExpense}>
           <div className="form-grid">
-            {units.length > 1 && (
+            {expenseUnits.length > 1 && (
               <div className="field">
                 <label htmlFor="unit">Unidade</label>
                 <select id="unit" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-                  {units.map((u) => (
+                  {expenseUnits.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name}
                     </option>
@@ -291,7 +426,7 @@ export default function FinanceiroPage() {
           <div className="card-title">
             <h3>Contas a receber</h3>
           </div>
-          {receivables.length === 0 ? (
+          {visibleReceivables.length === 0 ? (
             <EmptyState illustration="empty-finance" title="Nenhuma conta em aberto" description="Vendas com saldo pendente aparecerão aqui." />
           ) : (
             <div className="table-scroll">
@@ -304,7 +439,7 @@ export default function FinanceiroPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {receivables.map((r) => (
+                  {visibleReceivables.map((r) => (
                     <tr key={r.id}>
                       <td>{r.customer?.name ?? '—'}</td>
                       <td>{currency(r.balance)}</td>
@@ -325,16 +460,16 @@ export default function FinanceiroPage() {
           <div className="card-title">
             <h3>Contas a pagar</h3>
           </div>
-          {expenses.length === 0 ? (
+          {visibleExpenses.length === 0 ? (
             <EmptyState
               illustration="empty-finance"
               title="Nenhuma despesa registrada"
               description="Registre contas a pagar para acompanhar o fluxo de caixa."
-              action={
+              action={expenseUnits.length > 0 ? (
                 <button className="btn btn-secondary" style={{ width: 'auto' }} onClick={() => setShowNewExpense(true)}>
                   <OptiCoreIcon name="add" size={16} aria-hidden="true" /> Nova despesa
                 </button>
-              }
+              ) : undefined}
             />
           ) : (
             <div className="table-scroll">
@@ -349,7 +484,7 @@ export default function FinanceiroPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {expenses.map((e) => {
+                  {visibleExpenses.map((e) => {
                     const statusInfo = EXPENSE_STATUS[e.status] ?? { label: e.status, className: 'info' };
                     return (
                       <tr key={e.id}>
@@ -378,9 +513,9 @@ export default function FinanceiroPage() {
 
       <div className="card table-card" style={{ marginTop: 16 }}>
         <div className="card-title">
-          <h3>Relatório de vendas</h3>
+          <h3>Relatório de operações</h3>
           <span className="muted" style={{ fontSize: 11 }}>
-            O que foi vendido, pra quem, quem vendeu e em qual dia
+            Vendas de óculos/lentes e consertos, pela data da venda
           </span>
         </div>
 
@@ -414,12 +549,12 @@ export default function FinanceiroPage() {
               </select>
             </div>
           )}
-          {units.length > 1 && (
+          {reportUnits.length > 1 && (
             <div className="field" style={{ minWidth: 140 }}>
               <label htmlFor="reportUnit">Unidade</label>
               <select id="reportUnit" value={reportUnitId} onChange={(e) => setReportUnitId(e.target.value)}>
                 <option value="">Todas</option>
-                {units.map((u) => (
+                {reportUnits.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.name}
                   </option>
@@ -443,25 +578,33 @@ export default function FinanceiroPage() {
             className="btn btn-secondary"
             style={{ width: 'auto', alignSelf: 'flex-end' }}
             onClick={exportReportCsv}
-            disabled={!report || report.length === 0}
+            disabled={!report || report.length === 0 || reportFiltersChanged}
           >
-            Exportar CSV
+            {reportTruncated ? 'Exportar CSV (visíveis)' : 'Exportar CSV'}
           </button>
         </div>
 
         {reportError && <div className="auth-error" style={{ marginTop: 8 }}>{reportError}</div>}
 
+        {reportFiltersChanged && <p className="muted" role="status" style={{ margin: '8px 0' }}>Filtros alterados. Clique em Filtrar para atualizar a lista e liberar o CSV.</p>}
+
         {report && report.length > 0 && (
           <p className="muted" style={{ fontSize: 12, margin: '8px 0' }}>
-            {report.length} venda(s) · total {currency(reportTotal)}
+            {reportCount ?? report.length} operação(ões) encontrada(s) · {reportTruncated ? `subtotal das ${report.length} exibidas` : 'total sem canceladas'} {currency(reportTotal)}
           </p>
+        )}
+
+        {reportTruncated && (
+          <div className="auth-error" role="status" style={{ marginBottom: 12 }}>
+            A lista mostra apenas as primeiras {report.length} operações. Refine as datas ou filtros para conferir o período completo; o CSV exporta somente as linhas exibidas.
+          </div>
         )}
 
         {report === null ? null : report.length === 0 ? (
           <EmptyState
             illustration="empty-finance"
-            title="Nenhuma venda no período"
-            description="Ajuste os filtros de data, tipo ou vendedor para ver os resultados."
+            title="Nenhuma operação no período"
+            description="Ajuste os filtros de data, tipo ou vendedor para ver vendas e consertos."
           />
         ) : (
           <div className="table-scroll">
@@ -482,7 +625,7 @@ export default function FinanceiroPage() {
                   const statusInfo = SALE_STATUS_LABEL[s.status] ?? { label: s.status, className: 'info' };
                   return (
                     <tr key={s.id}>
-                      <td>{new Date(s.createdAt).toLocaleDateString('pt-BR')}</td>
+                      <td>{formatBusinessDate(s.saleDate)}</td>
                       <td>
                         {s.customer ? (
                           <Link className="btn-link" href={`/dashboard/clientes/${s.customerId}`}>

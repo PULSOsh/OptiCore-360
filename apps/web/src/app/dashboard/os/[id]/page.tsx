@@ -55,6 +55,33 @@ function nextStage(stages: { value: string }[], stage: string): string | null {
   return order[index + 1];
 }
 
+function statusErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Não foi possível atualizar a ordem de serviço.';
+  const messages: Record<string, string> = {
+    salto_de_etapa: 'Essa OS só pode avançar para a próxima etapa válida.',
+    entrega_antes_de_pronto: 'A entrega só pode ser confirmada depois de “Pronto para entrega”.',
+    os_entregue: 'Esta OS já foi entregue e não pode mais avançar.',
+    os_cancelada: 'Esta OS está cancelada e não pode mais avançar.',
+    os_arquivada: 'Esta OS está arquivada e não pode mais ser alterada.',
+    os_terminal: 'Consertos entregues ou cancelados não podem mais ser alterados.',
+    prazo_nao_informado: 'Informe o prazo da OS antes de iniciar a montagem.',
+    transicao_concorrente: 'A OS foi atualizada por outra pessoa. Recarregue os dados antes de tentar novamente.',
+    estagio_atual: 'A OS já está nesta etapa.',
+    nao_encontrado: 'Esta OS não existe mais. O detalhe foi atualizado.',
+    atualizacao_concorrente: 'A OS foi atualizada por outra pessoa. O detalhe foi recarregado.',
+  };
+  return messages[error.code] ?? 'Não foi possível atualizar a ordem de serviço.';
+}
+
+function dateForInput(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export default function OsDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -70,6 +97,12 @@ export default function OsDetailPage() {
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesSaved, setNotesSaved] = useState(false);
+  const [laboratory, setLaboratory] = useState('');
+  const [professional, setProfessional] = useState('');
+  const [drawer, setDrawer] = useState('');
+  const [expectedDate, setExpectedDate] = useState('');
+  const [savingOperations, setSavingOperations] = useState(false);
+  const [operationsSaved, setOperationsSaved] = useState(false);
 
   useSetCrumb(order?.customer?.name ? `OS · ${order.customer.name}` : undefined);
 
@@ -80,6 +113,10 @@ export default function OsDetailPage() {
       setBrokenPart((serviceOrder.brokenPart as GlassesPart | null) ?? null);
       setIntakeNotes(serviceOrder.notes ?? '');
       setResolutionNotes(serviceOrder.resolutionNotes ?? '');
+      setLaboratory(serviceOrder.laboratory ?? '');
+      setProfessional(serviceOrder.professional ?? '');
+      setDrawer(serviceOrder.drawer ?? '');
+      setExpectedDate(dateForInput(serviceOrder.expectedDate));
 
       if (serviceOrder.customerId) {
         api
@@ -107,12 +144,15 @@ export default function OsDetailPage() {
     const stages = order.workflow === 'CONSERTO' ? CONSERTO_STAGES : MONTAGEM_STAGES;
     const next = nextStage(stages, order.status);
     if (!next) return;
+    if (next === 'CONFERENCIA' && !window.confirm('Confirma que a montagem foi concluída e a OS deve ir para conferência?')) return;
+    if (next === 'ENTREGUE' && !window.confirm('Confirma a entrega desta OS ao cliente?')) return;
     setActionError(null);
     try {
       await api.updateServiceOrderStatus(order.id, next);
-      reload();
-    } catch {
-      setActionError('Não foi possível mover a ordem de serviço.');
+      await reload();
+    } catch (err) {
+      setActionError(statusErrorMessage(err));
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) await reload();
     }
   }
 
@@ -127,33 +167,58 @@ export default function OsDetailPage() {
   }
 
   async function handleSaveNotes() {
-    if (!order) return;
+    if (!order || order.status === 'ENTREGUE' || order.status === 'CANCELADA') return;
     setActionError(null);
     setSavingNotes(true);
     setNotesSaved(false);
     try {
       await api.updateServiceOrder(order.id, {
-        notes: intakeNotes.trim() || undefined,
-        resolutionNotes: resolutionNotes.trim() || undefined,
+        notes: intakeNotes.trim() || null,
+        resolutionNotes: resolutionNotes.trim() || null,
         brokenPart,
       });
       setNotesSaved(true);
-      reload();
-    } catch {
-      setActionError('Não foi possível salvar as observações.');
+      await reload();
+    } catch (err) {
+      setActionError(statusErrorMessage(err));
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) await reload();
     } finally {
       setSavingNotes(false);
     }
   }
 
+  async function handleSaveOperations() {
+    if (!order || order.status === 'ENTREGUE' || order.status === 'CANCELADA') return;
+    setActionError(null);
+    setSavingOperations(true);
+    setOperationsSaved(false);
+    try {
+      await api.updateServiceOrder(order.id, {
+        laboratory: laboratory.trim() || null,
+        professional: professional.trim() || null,
+        drawer: drawer.trim() || null,
+        expectedDate: expectedDate ? new Date(`${expectedDate}T12:00:00`).toISOString() : null,
+      });
+      setOperationsSaved(true);
+      await reload();
+    } catch (err) {
+      setActionError(statusErrorMessage(err));
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) await reload();
+    } finally {
+      setSavingOperations(false);
+    }
+  }
+
   async function handleCancel() {
     if (!order) return;
+    if (!window.confirm('Confirma o cancelamento desta OS? Essa ação não poderá ser desfeita.')) return;
     setActionError(null);
     try {
       await api.updateServiceOrderStatus(order.id, 'CANCELADA');
-      reload();
-    } catch {
-      setActionError('Não foi possível cancelar a ordem de serviço.');
+      await reload();
+    } catch (err) {
+      setActionError(statusErrorMessage(err));
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) await reload();
     }
   }
 
@@ -236,6 +301,11 @@ export default function OsDetailPage() {
             <span style={{ fontSize: 11 }}>Laboratório / profissional</span>
             <b style={{ fontSize: 11 }}>{order.laboratory ?? order.professional ?? '—'}</b>
           </div>
+          <div className="list-row">
+            <span />
+            <span style={{ fontSize: 11 }}>Gaveta</span>
+            <b style={{ fontSize: 11 }}>{order.drawer ?? '—'}</b>
+          </div>
           {!isConserto && order.notes && (
             <div className="list-row">
               <span />
@@ -285,6 +355,74 @@ export default function OsDetailPage() {
         </div>
       </div>
 
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-title">
+          <div>
+            <h3>Produção óptica</h3>
+            <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              Laboratório, responsável, gaveta e prazo usados no acompanhamento desta OS.
+            </p>
+          </div>
+          <span className={`status ${status.className}`}>{status.label}</span>
+        </div>
+        <div className="grid grid-2">
+          <div className="field">
+            <label htmlFor="os-laboratory">Laboratório</label>
+            <input
+              id="os-laboratory"
+              className="input"
+              value={laboratory}
+              onChange={(event) => setLaboratory(event.target.value)}
+              placeholder="Ex.: Laboratório Central"
+              disabled={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="os-professional">Responsável pela montagem</label>
+            <input
+              id="os-professional"
+              className="input"
+              value={professional}
+              onChange={(event) => setProfessional(event.target.value)}
+              placeholder="Nome do profissional"
+              disabled={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="os-drawer">Gaveta / localização</label>
+            <input
+              id="os-drawer"
+              className="input"
+              value={drawer}
+              onChange={(event) => setDrawer(event.target.value)}
+              placeholder="Ex.: G-12"
+              disabled={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="os-expected-date">Prazo de entrega</label>
+            <input
+              id="os-expected-date"
+              className="input"
+              type="date"
+              value={expectedDate}
+              onChange={(event) => setExpectedDate(event.target.value)}
+              disabled={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+            />
+          </div>
+        </div>
+        <div className="actions" style={{ marginLeft: 0, marginTop: 12 }}>
+          {operationsSaved && <span className="status ok" style={{ marginRight: 8 }}>Salvo</span>}
+          <button
+            className="btn btn-primary"
+            onClick={handleSaveOperations}
+            disabled={savingOperations || order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+          >
+            {savingOperations ? 'Salvando...' : 'Salvar dados de produção'}
+          </button>
+        </div>
+      </div>
+
       {isConserto && (
         <div className="grid grid-2" style={{ marginTop: 16 }}>
           <div className="card">
@@ -316,6 +454,7 @@ export default function OsDetailPage() {
                 placeholder="O que o cliente relatou / o que precisa ser feito"
                 value={intakeNotes}
                 onChange={(e) => setIntakeNotes(e.target.value)}
+                disabled={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
               />
             </div>
             <div className="field" style={{ marginTop: 8 }}>
@@ -325,11 +464,16 @@ export default function OsDetailPage() {
                 placeholder="O que foi feito pra resolver"
                 value={resolutionNotes}
                 onChange={(e) => setResolutionNotes(e.target.value)}
+                disabled={order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
               />
             </div>
             <div className="actions" style={{ marginLeft: 0, marginTop: 10 }}>
               {notesSaved && <span className="status ok" style={{ marginRight: 8 }}>Salvo</span>}
-              <button className="btn btn-primary" onClick={handleSaveNotes} disabled={savingNotes}>
+              <button
+                className="btn btn-primary"
+                onClick={handleSaveNotes}
+                disabled={savingNotes || order.status === 'ENTREGUE' || order.status === 'CANCELADA'}
+              >
                 {savingNotes ? 'Salvando...' : 'Salvar observações'}
               </button>
             </div>
